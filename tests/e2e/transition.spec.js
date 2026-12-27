@@ -106,11 +106,15 @@ test("a reviewer approves one transition and the administrator reconciles a lost
       })
     ).json();
     const link = "/#approvals?reference=" + review.id;
+    // A signed-in hash change can consume the reference before a reload.
+    await page.goto("about:blank");
     await page.goto(link);
-    await page.reload();
+    await expect(page).toHaveURL(link);
+    await expect(page.getByLabel("Operator token")).toBeVisible();
     await expect(page.getByRole("dialog")).toBeHidden();
     await fill("Operator token", operator);
     await page.getByRole("button", { name: /Open console/ }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
     await page.getByLabel("Decision").selectOption("Approve");
     await click("Record decision");
     await expect(page.getByRole("dialog")).toBeHidden();
