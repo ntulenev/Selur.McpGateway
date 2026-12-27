@@ -2,8 +2,8 @@
 
 Follow [backup and recovery](recovery.md) before upgrading. Keep the original application discriminator,
 database and key ring. Follow the [compatibility contract](compatibility.md) for host and client requirements.
-Cumulative upgrade checks use `./build/Test-Pilot.ps1 -FromVersion v1.0.0 -Selkie ../Selkie`.
-Repeat with the previous stable tag. Omit the Selkie path for the portable workload alone.
+Cumulative upgrade checks use `./build/Test-Pilot.ps1 -FromVersion v1.0.0`.
+Repeat with the previous stable tag. Historical client checks are optional.
 
 ## 1.1.0 · Read-only OpenAPI
 
@@ -368,3 +368,14 @@ history deltas, excluding database indexes and page overhead. Comparing the resu
 against its pinned version took 1.010 ms at p95 over 100 in-process comparisons after five
 warmups. The comparison made no downstream requests. Reproduce the local measurements with
 `dotnet test src -c Release --filter Category=Measurement --logger "console;verbosity=detailed"`.
+
+## 1.15.1 · Standalone agent pilot
+
+Run the [release example](../README.md#try-the-agent-demo) with a fresh gateway and two independent MCP servers.
+The standalone agent uses offline model responses in CI and supports opt-in OpenAI calls locally.
+The demo projects are excluded from the gateway publish directory. Gateway APIs, permissions and storage
+formats are unchanged. The backoffice and `/version` identify this patch.
+
+Verification uses pinned GitHub Actions. Storage assertions inspect the database and write-ahead log
+while holding the writer lock and skip SQLite's shared index on Windows and Linux.
+Before production use, complete the [independent review](pilot.md#production-review).

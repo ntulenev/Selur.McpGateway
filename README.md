@@ -8,7 +8,45 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
+[Try the agent demo](#try-the-agent-demo) · [Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
+
+## Try the agent demo
+
+**Can CORE ship?** The [release agent](src/Demo/ReleaseAgent) asks for open blockers and the next release window. Both servers publish a tool called `read`. The agent discovers two qualified names through a single Selur connection.
+
+```text
+OpenAI Responses API or offline replay
+                ↕
+        ReleaseAgent ──→ Selur /mcp ─┬─ issues__read   → Issues /mcp   → CORE-42 is open
+                                     └─ releases__read → Releases /mcp → 14 May, 16:00 UTC
+```
+
+From the repository root, use the .NET 10 SDK and PowerShell 7.4 or newer. The first build may download packages. The default run uses scripted model replies and real local MCP traffic. It requires no API key, Codex installation or Selkie checkout.
+
+```powershell
+./demo/Start-Demo.ps1
+```
+
+For a live report, set `OPENAI_API_KEY` in the current shell and opt in with `-Live`. The agent makes up to three billable [Responses API requests](https://developers.openai.com/api/docs/guides/function-calling) with `store: false`. OpenAI receives the synthetic question, function definitions and tool results. The local MCP endpoints and bearer credentials stay on your machine.
+
+```powershell
+# Skip this line if your key is already set.
+$env:OPENAI_API_KEY = Read-Host 'OpenAI API key' -MaskInput
+./demo/Start-Demo.ps1 -Live -Model gpt-4.1-mini
+```
+
+The [runner](demo/Start-Demo.ps1) launches [Issues](src/Demo/Issues), [Releases](src/Demo/Releases) and a private Selur instance on random loopback ports. The [setup script](demo/Initialize-Selur.ps1) registers each service with a separate key, grants both reads to `reporting` and assigns that role to `reporter` for `CORE`. Only the agent's scoped token and Selur endpoint are needed for MCP.
+
+Add `-Inspect` to pause after the report. Use the temporary operator token printed to your private terminal to inspect **Services**, **Access** and **Audit log** in the backoffice. Press Enter to continue without changing the policy.
+
+```text
+Hold the 14 May 16:00 UTC release until CORE-42 is resolved.
+Denied issues__read in OTHER.
+Denied releases__read in CORE.
+Verified two successful reads, two denials and zero upstream requests for denied calls.
+```
+
+The final checks try another project, revoke the assignment and retry a previously discovered name. The runner checks Selur's audit records and both servers' request counters, then stops the processes and deletes the temporary database and key ring. Build outputs remain available for `-NoBuild`. The [pilot guide](docs/pilot.md) covers the test boundaries and upgrade checks.
 
 ## Backoffice
 
@@ -219,7 +257,7 @@ See [backup, upgrade and recovery](docs/recovery.md) before changing versions or
 This release supports a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers, narrowly mapped REST services and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
-including [role comparison in 1.15.0](docs/releases-1.x.md#1150--role-comparison-and-reconciliation).
+including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot).
 
 ## Feature roadmap
 
@@ -249,13 +287,15 @@ dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
 ./build/Test-Clean.ps1
 npm ci
+./build/Test-Pilot.ps1 -FromVersion v1.15.0
+./demo/Start-Demo.ps1
 npm test
 npx playwright install chromium
 dotnet publish src/Selur.McpGateway -c Release -o artifacts/publish
 npm run test:e2e
 ```
 
-Node.js is needed only for browser tooling and JavaScript tests. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
+Node.js runs the browser tests, JavaScript checks and upgrade drill. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
 
 To refresh the screenshots after publishing, run `npx playwright test guide.spec.js`. The [guide test](tests/e2e/guide.spec.js) supplies synthetic directory and audit responses to the published UI. Review the PNGs in `artifacts/backoffice/` before copying them into `docs/backoffice/`.
 
