@@ -19,6 +19,7 @@ const tools = [
   source,
   tool,
   description,
+  review: tool === "transition",
   parameters: ["project", ...extras],
   required: ["project", ...extras],
 }));
@@ -41,6 +42,8 @@ const grants = [
 }));
 
 export const directory = {
+  budgets: [{ name: "release-bot", limit: 60, used: 8 }],
+  capacity: [{ name: "jira", limit: 8, used: 2 }],
   agents: [...new Set(assignments.map((a) => a.agent)), "support-agent"],
   assignments,
   tools,
@@ -71,3 +74,46 @@ export const entries = [
     Date.UTC(2026, 11, 27, 9, 38, 12 - index * 47),
   ).toISOString(),
 }));
+
+export const operations = {
+  operators: [
+    { name: "inga", permission: "Administrator" },
+    { name: "ops-watch", permission: "ReadOnly" },
+    { name: "sigrun", permission: "Reviewer" },
+  ],
+  changes: [
+    ["inga", "Require approval", "jira__transition"],
+    ["inga", "Grant", "development/jira__transition"],
+    ["inga", "Assign", "release-bot/APP/development"],
+    ["@bootstrap", "Create Administrator", "inga"],
+  ].map(([actor, action, target], i) => ({
+    actor,
+    action,
+    target,
+    at: new Date(Date.UTC(2026, 11, 27, 9, 30 - i * 4)).toISOString(),
+  })),
+  approvals: [
+    ["release-bot", "APP", "Waiting", null, null],
+    ["build-assistant", "CORE", "Rejected", "sigrun", "Outside scope"],
+    ["release-bot", "APP", "Consumed", "sigrun", "Verified"],
+  ].map(([agent, project, status, reviewer, reason], index) => ({
+    agent,
+    project,
+    status,
+    reviewer,
+    reason,
+    tool: "jira__transition",
+    fields: "project, status",
+    id: [
+      "607cc0f075e74b37b0ede0d89ce01f21",
+      "a49fba83f3614886a1a77117024ea947",
+      "58e4dad6055b46bb9d20062dab100ff0",
+    ][index],
+    expires: new Date(Date.UTC(2026, 11, 27, 9, 48 - index * 13)).toISOString(),
+  })),
+  metrics: [
+    { source: "git", calls: 165, failures: 1, averageMs: 41.78 },
+    { source: "jira", calls: 480, failures: 6, averageMs: 18.37 },
+    { source: "wiki", calls: 305, failures: 0, averageMs: 12.81 },
+  ],
+};

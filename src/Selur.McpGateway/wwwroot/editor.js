@@ -202,7 +202,9 @@ export function createEditor(document, view, send, copy, request) {
   }
 
   function expiry(existing) {
-    const value = existing?.expires?.slice(0, 19);
+    const value = existing?.expires
+      ? new Date(existing.expires).toISOString().slice(0, 19)
+      : "";
     const input = field("Expires (UTC)", "expires", {
       type: "datetime-local",
       value,
