@@ -13,6 +13,15 @@ Selur runs as a single ASP.NET Core process. Kestrel serves the operator console
 | Analyzers | Error-level source rules for the compiler and IDE | Roslyn only |
 | Gateway.Tests | Domain, storage, loopback HTTP and latency checks | Gateway host and runtime projects |
 
+## Backoffice modules
+
+The console composes the directory and editor in the browser. The directory owns common
+table helpers. Its resource, permission, audit and review modules render the relevant
+views. Audit search state belongs to the active history view so late responses cannot
+replace the current export. Account, service and policy editors share one dialog. Closing it
+clears the fields and submit handler before the next operation. Access rules and decisions
+are enforced again by the gateway.
+
 ## HTTP and storage compatibility
 
 The operator routes map domain values to explicit transport records. The API preserves
