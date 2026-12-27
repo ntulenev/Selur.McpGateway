@@ -410,6 +410,10 @@ export function createDirectory(
   }
   function audit(entries) {
     const paging = node("section", null, "paging");
+    const scope = node("select");
+    scope.setAttribute("aria-label", "History scope");
+    scope.append(node("option", "All outcomes"), node("option", "Unresolved"));
+    scope.onchange = () => load(false);
     const query = node("input");
     query.placeholder = "Search all history";
     query.maxLength = 128;
@@ -427,7 +431,10 @@ export function createDirectory(
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
     async function load(older) {
-      const params = new URLSearchParams({ query: term });
+      const params = new URLSearchParams({
+        query: term,
+        unresolved: scope.selectedIndex === 1,
+      });
       if (older) params.set("before", page.at(-1).sequence);
       try {
         page = await request("audit?" + params);
@@ -469,7 +476,7 @@ export function createDirectory(
       if (e.key === "Enter") search();
     };
     paging.append(
-      group(query, button("Search history", search, "open")),
+      group(scope, query, button("Search history", search, "open")),
       archive,
     );
     const history = () => {
@@ -483,7 +490,26 @@ export function createDirectory(
     const header = title(
       "Audit log",
       "Latest 200 tool calls, shown in local time.",
-      button("Full history", history, "open"),
+      button(
+        "Unresolved",
+        () => {
+          scope.selectedIndex = 1;
+          paging.hidden = false;
+          search();
+        },
+        "open",
+      ),
+      button(
+        "Full history",
+        () => {
+          if (scope.selectedIndex === 1) {
+            scope.selectedIndex = 0;
+            paging.hidden = true;
+          }
+          history();
+        },
+        "open",
+      ),
     );
     const columns = ["Time", "Agent", "Tool", "Decision", "Result", "Duration"];
     if (!entries.length)

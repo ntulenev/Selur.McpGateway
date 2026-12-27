@@ -191,7 +191,8 @@ public sealed class Administration : IAdministration, IAgentIdentity
     }
 
     /// <inheritdoc/>
-    public ImmutableArray<CallRecord> Search(long? before, string? query) => _audit.Search(before, query);
+    public ImmutableArray<CallRecord> Search(long? before, string? query, bool unresolved = false) =>
+        _audit.Search(before, query, unresolved);
 
     /// <inheritdoc/>
     public ImmutableArray<ServiceMetric> Metrics() => _audit.Metrics();
@@ -226,6 +227,10 @@ public sealed class Administration : IAdministration, IAgentIdentity
 
     /// <inheritdoc/>
     public Timeline Timeline(string correlation) => _audit.Timeline(correlation);
+
+    /// <inheritdoc/>
+    public void RecordFinding(string correlation, string result, string evidence) =>
+        _audit.RecordFinding(correlation, result, evidence);
 
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));

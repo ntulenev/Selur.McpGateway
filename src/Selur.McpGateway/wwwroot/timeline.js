@@ -1,5 +1,6 @@
 export function createTimeline({
   show,
+  field,
   node,
   dialog,
   fields,
@@ -46,7 +47,47 @@ export function createTimeline({
           call.dispatchOutcome || "No retained result",
           call.dispatch,
         );
+      for (const entry of call.findings) {
+        row(
+          new Date(entry.at).toLocaleString() + " · " + entry.actor,
+          entry.result,
+          entry.evidence,
+        );
+      }
       if (
+        call.unresolved &&
+        document.querySelector("#console").dataset.permission ===
+          "Administrator"
+      ) {
+        const resolve = node("button", "Record finding", "link");
+        resolve.type = "button";
+        resolve.onclick = () => {
+          show("Record finding", "Save finding", async (data) => {
+            await send(
+              "audit/" + encodeURIComponent(correlation) + "/findings",
+              data,
+            );
+          });
+          fields.append(
+            node("code", correlation),
+            node(
+              "p",
+              "Verify the result at the service. This adds a note without repeating the call.",
+            ),
+          );
+          field("Observed result", "result", {
+            items: ["Still unknown", "Applied", "Not applied"],
+          });
+          field("Case reference", "evidence", {
+            pattern: "[A-Z]{1,12}-[0-9]{1,12}",
+            hint: "OPS-14",
+            help: "Use a case ID only. Applied and Not applied close the investigation.",
+          });
+        };
+        panel.append(resolve);
+      }
+      if (
+        call.unresolved &&
         [
           "Failed",
           "Cancelled",

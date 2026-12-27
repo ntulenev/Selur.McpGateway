@@ -250,7 +250,10 @@ public interface IAdministration
     /// <param name="query">
     /// Optional agent, tool or reference fragment.
     /// </param>
-    ImmutableArray<CallRecord> Search(long? before, string? query);
+    /// <param name="unresolved">
+    /// Restrict the page to dispatches requiring investigation.
+    /// </param>
+    ImmutableArray<CallRecord> Search(long? before, string? query, bool unresolved = false);
 
     /// <summary>
     /// Summarizes retained service dispatches.
@@ -278,4 +281,18 @@ public interface IAdministration
     /// The exact audit reference.
     /// </param>
     Timeline Timeline(string correlation);
+
+    /// <summary>
+    /// Appends a finding to an unresolved dispatch.
+    /// </summary>
+    /// <param name="correlation">
+    /// The exact audit reference.
+    /// </param>
+    /// <param name="result">
+    /// The observed effect.
+    /// </param>
+    /// <param name="evidence">
+    /// A case identifier without payloads.
+    /// </param>
+    void RecordFinding(string correlation, string result, string evidence);
 }

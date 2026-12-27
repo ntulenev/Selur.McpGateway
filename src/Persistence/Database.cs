@@ -118,6 +118,15 @@ public sealed class Database : IDatabase
         ALTER TABLE calls ADD COLUMN review_id TEXT;
         CREATE INDEX review_dispatch ON approvals(dispatch);
         CREATE INDEX calls_by_review ON calls(review_id);
+        """,
+        """
+        UPDATE calls SET correlation='legacy-'||id WHERE correlation IS NULL;
+        ALTER TABLE calls ADD COLUMN resolved INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE findings(id INTEGER PRIMARY KEY, correlation TEXT NOT NULL REFERENCES calls(correlation)
+            ON DELETE CASCADE, at TEXT NOT NULL, actor TEXT NOT NULL, result TEXT NOT NULL, evidence TEXT NOT NULL);
+        CREATE INDEX finding_history ON findings(correlation,id);
+        CREATE VIEW unresolved AS SELECT * FROM calls WHERE allowed=1 AND resolved=0
+            AND outcome IN ('Failed','Cancelled','Response withheld','Outcome unknown');
         """
     ];
 }

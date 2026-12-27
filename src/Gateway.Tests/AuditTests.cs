@@ -1,3 +1,6 @@
+using System.Net;
+using System.Net.Http.Json;
+
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Audit;
 using Selur.McpGateway.Persistence;
@@ -33,6 +36,24 @@ public sealed class AuditTests
         var count = jira.Requests;
         await host.RestartAsync();
         Assert.Equal("Outcome unknown", Assert.Single(host.Admin.History()).Outcome);
+        var id = Assert.Single(host.Admin.Search(null, null, true)).Correlation;
+        var path = "/api/audit/" + id + "/findings";
+        using var reader = host.Client(host.Admin.Issue(new(new("reader"), "ReadOnly")));
+        using var admin = host.Client(host.OperatorToken);
+        var report = new { result = "Applied", evidence = "CASE-14" };
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync(path, report)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(path, new { report.result, evidence = "private body" })).StatusCode);
+        host.Admin.RecordFinding(id, "Still unknown", "OPS-5");
+        host.Resolve<IAuditTrail>().Purge(DateTimeOffset.UtcNow.AddDays(1));
+        Assert.Single(host.Admin.Search(null, null, true));
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync(path, report)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(path, report)).StatusCode);
+        await host.RestartAsync();
+        Assert.Empty(host.Admin.Search(null, null, true));
+        var trace = host.Admin.Timeline(id);
+        Assert.Equal("Outcome unknown", trace.Outcome);
+        Assert.Equal("Applied", trace.Findings[1].Result);
+        Assert.Equal("@bootstrap", trace.Findings[1].Actor);
         Assert.Equal(count, jira.Requests);
     }
 

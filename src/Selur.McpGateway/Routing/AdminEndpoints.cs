@@ -25,8 +25,8 @@ internal static class AdminEndpoints
         app.MapGet("/version", () => Results.Text($"v{version}"));
         var read = app.MapGroup("/api").RequireAuthorization(GatewayAuthentication.OPERATOR);
         read.MapGet("/state", (IAdministration admin) => AdminMapper.Directory(admin.Read()));
-        read.MapGet("/audit", (IAdministration admin, long? before, string? query) =>
-            admin.Search(before, query).Select(AdminMapper.Call));
+        read.MapGet("/audit", (IAdministration admin, long? before, string? query, bool? unresolved) =>
+            admin.Search(before, query, unresolved == true).Select(AdminMapper.Call));
         read.MapGet("/audit/{correlation}", (string correlation, IAdministration admin) =>
             admin.Timeline(correlation));
         read.MapGet("/metrics", (IAdministration admin) => admin.Metrics());
@@ -120,6 +120,11 @@ internal static class AdminEndpoints
         api.MapPost("/openapi", (ImportRequest input, IAdministration admin) =>
         {
             admin.Import(input.Bind(), input.Key == null ? null : new(input.Key), true);
+            return Results.NoContent();
+        });
+        api.MapPost("/audit/{correlation}/findings", (string correlation, FindingRequest input, IAdministration admin) =>
+        {
+            admin.RecordFinding(correlation, input.Result, input.Evidence);
             return Results.NoContent();
         });
         api.MapPost("/services", ConnectAsync);
