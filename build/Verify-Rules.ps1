@@ -41,11 +41,17 @@ internal sealed class Unguarded
     internal Unguarded(ILogger<Unguarded>? logger = null) { }
 }
 "@
+$child = @"
+namespace Selur.McpGateway.Transport.Contracts.Details;
+public sealed record ProbeChild(
+    Selur.McpGateway.Models.Access.Usage Value, ProbeChild? Next);
+"@
 $contract = @"
 namespace Selur.McpGateway.Transport.Contracts;
 public sealed record LeakingContract(
     Selur.McpGateway.Models.Access.Usage Direct,
-    IReadOnlyList<Selur.McpGateway.Models.Access.Usage[]> Nested);
+    IReadOnlyList<Selur.McpGateway.Models.Access.Usage[]> Nested,
+    Details.ProbeChild Child);
 "@
 $response = @"
 using Microsoft.AspNetCore.Builder;
@@ -55,6 +61,11 @@ internal static class LeakingResponse
 {
     private static void Map(WebApplication app)
     {
+        Func<IAdministration, Selur.McpGateway.Models.Access.DirectorySnapshot> read =
+            admin => admin.Read();
+        app.MapGet("/delegate", read);
+        app.MapGet("/named", () => new Selur.McpGateway.Transport.Contracts.Details.ProbeChild(
+            new Selur.McpGateway.Models.Access.Usage("example", 1, 0), null));
         app.MapGet("/raw", (IAdministration admin) => admin.Read());
         app.MapGet("/nested", (IAuditAdministration admin) => Task.FromResult(admin.Metrics()));
         app.MapGet("/wrapped", (IAdministration admin) => Results.Ok(new { state = admin.Read() }));
@@ -68,6 +79,8 @@ internal static class LeakingRoute
 {
     private static void Map(WebApplication app)
     {
+        Func<IRegistry, long> handler = registry => registry.Read().Revision;
+        app.MapGet("/local", handler);
         app.MapGet("/probe", (IRegistry registry) => registry.Read());
         app.MapGet("/many", ([Microsoft.AspNetCore.Mvc.FromServices] IEnumerable<IRegistry> repositories) => repositories.Count());
         app.MapGet("/array", ([Microsoft.AspNetCore.Mvc.FromServices] IRegistry[] repositories) => repositories.Length);
@@ -78,6 +91,7 @@ internal static class LeakingRoute
 foreach ($project in 'src/Selur.McpGateway', 'src/Gateway.Tests') {
     $directory = Join-Path $root $project
     $path = Join-Path $directory "Probe_$([guid]::NewGuid().ToString('N')).cs"
+    $childPath = Join-Path $directory "Child_$([guid]::NewGuid().ToString('N')).cs"
     $configuration = @"
 /// <summary>
 /// Raw configuration must stay in the composition root.
@@ -92,15 +106,16 @@ internal class MisplacedConfiguration
         @{ Source = $missing; Rule = 'SEL001'; Count = 9 }
         @{ Source = $publicDocs; Rule = 'SEL001'; Count = 2 }
         @{ Source = $logger; Rule = 'SEL003'; Count = 2 }
-        @{ Source = $route; Rule = 'SEL007'; Count = 4 }
-        @{ Source = $contract; Rule = 'SEL008'; Count = 2 }
-        @{ Source = $response; Rule = 'SEL009'; Count = 3 }
+        @{ Source = $route; Rule = 'SEL007'; Count = 5 }
+        @{ Source = $contract; Rule = 'SEL008'; Count = 4; Child = $true }
+        @{ Source = $response; Rule = 'SEL009'; Count = 5; Child = $true }
         @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
         @{ Source = 'internal class Magic { private int Read() => 47; }'; Rule = 'SEL005'; Count = 1 }
         @{ Source = 'internal interface IFirst { } internal interface ISecond { }'; Rule = 'SEL006'; Count = 1 }
         @{ Source = 'internal class Outer { private class Inner { } }'; Rule = 'SEL006'; Count = 1 }
     )) {
         try {
+            if ($sample.Child) { Set-Content -LiteralPath $childPath -Value $child }
             Set-Content -LiteralPath $path -Value $sample.Source
             if ($MSBuild) {
                 $file = Get-ChildItem -LiteralPath $directory -Filter '*.csproj'
@@ -118,6 +133,7 @@ internal class MisplacedConfiguration
                 }
             }
         } finally {
+            if ($sample.Child) { Remove-Item -LiteralPath $childPath }
             Remove-Item -LiteralPath $path
         }
     }
