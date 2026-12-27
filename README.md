@@ -8,7 +8,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [Roadmap to 1.0](docs/roadmap.md)
+[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.0.0 release notes](docs/release-1.0.0.md) · [Roadmap](docs/roadmap.md)
 
 ## Backoffice
 
@@ -23,7 +23,7 @@ Open `/` and sign in with the operator token. The examples below use synthetic d
 | [![Effective access for release-bot in APP and CORE](docs/backoffice/effective-access.png)](docs/backoffice/effective-access.png) | **Effective access** shows which tools each role grants in each project and which argument values are allowed. For example, `release-bot` can change issue status in `APP` but can only read issues in `CORE`. [View the mobile layout](docs/backoffice/mobile-preview.png). |
 | [![Connected services and tool catalog with a closed publishing tool](docs/backoffice/services.png)](docs/backoffice/services.png) | **Services** lets you connect MCP servers, refresh their catalogs and rotate service keys. Filter by source or search descriptions and roles. A tool marked **Closed** has no grants. Select **Grant access** to approve it for a role. |
 | [![Development assignments and grants with permitted input values](docs/backoffice/access.png)](docs/backoffice/access.png) | **Access** lets you assign or revoke roles and edit or remove tool grants. Filter by role to review affected agents alongside their permissions. Here the `development` role can set `status` to `In progress` or `Done`. |
-| [![Audit log showing permitted calls, denials, failures and durations](docs/backoffice/audit.png)](docs/backoffice/audit.png) | **Audit log** shows the newest 200 calls. Search by agent or tool, filter by outcome, or sort by duration. **Denied** means Selur blocked the call locally. **Allowed** with **Failed** means the policy passed but execution failed. |
+| [![Audit log showing permitted calls, denials, failures and durations](docs/backoffice/audit.png)](docs/backoffice/audit.png) | **Audit log** opens on the newest 200 calls. Use **Full history** to search older pages and export redacted JSON. Search by agent or tool, filter by outcome, or sort by duration. **Denied** means Selur blocked the call locally. **Allowed** with **Failed** means the policy passed but execution failed. |
 | [![Named operators and changes](docs/backoffice/operators.png)](docs/backoffice/operators.png) | **Operators** lets administrators issue credentials, revoke access and see who changed a policy. |
 | [![Sensitive operations awaiting a decision](docs/backoffice/approvals.png)](docs/backoffice/approvals.png) | **Approvals** lets reviewers and administrators check a reference and record a reason for approval or rejection. |
 | [![Service failures and response times](docs/backoffice/metrics.png)](docs/backoffice/metrics.png) | **Metrics** compares dispatch counts, failure rates and average latency by service. |
@@ -59,7 +59,7 @@ and disable bootstrap again. Keep the token out of command history.
 ## Connect a client
 
 1. Open **Services** and choose **Connect service**. Enter a permanent source prefix such as `jira`, the full HTTP MCP endpoint, and the service bearer key. Discovery must succeed before Selur saves anything. Use a separate service credential for each integration.
-2. Open **Agents** and register a client. Save the agent token immediately. Selur keeps a SHA-256 digest and cannot show the token again. Remove the agent to invalidate its token and delete all of its assignments.
+2. Open **Agents** and register a client. Save the agent token immediately. Selur keeps a SHA-256 digest and cannot show the token again. Use **Manage** to rotate or suspend the token. Removing the agent also deletes its assignments.
 3. Choose **Assign role**. For example, assign `reporting` in project `CORE`. Role and project names are case-sensitive. A role is created by using its name in an assignment or a grant.
 4. Open **Access** and choose **Grant tool**. Allow `jira__read` for `reporting`. For a development role, grant read separately and grant `jira__transition` with `status` restricted to `Done`. Every role starts without tools.
 5. Copy the MCP URL from the toolbar. Configure the client for Streamable HTTP with the header `Authorization: Bearer <agent-token>`. Keep the operator token and service keys out of client configuration.
@@ -143,8 +143,11 @@ a write ran without returning a result. Check the source before retrying.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
+| `Operator__BootstrapEnabled` | `true` | Enable the shared setup credential. Disable it after verifying a named administrator login. |
 | `Operator__Token` | Required with bootstrap | High-entropy printable token of at least 32 characters. |
 | `Storage__Path` | `.selur/gateway.db` | SQLite database path, relative to the process working directory unless absolute. |
+| `Storage__KeyRing` | Host default | Absolute private directory for Data Protection keys. Preserve it together with the database. |
+| `Storage__ApplicationName` | Host default | Stable application discriminator for decrypting stored keys after relocation. |
 | `Storage__RetentionDays` | `0` | Keep all history. A positive value up to 36500 purges older resolved entries daily. |
 | `Downstream__Timeout` | `00:00:15` | Timeout for downstream setup and execution, up to one minute. |
 | `AllowedHosts` | Loopback hostnames | Set explicitly for the hostname used by operators and clients. |
@@ -166,7 +169,7 @@ See [backup, upgrade and recovery](docs/recovery.md) before changing versions or
 
 This release supports a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
 
-The [roadmap](docs/roadmap.md) tracks the release criteria. OpenAPI conversion, multi-instance coordination, tenant isolation, nested argument policies and a built-in OAuth authorization server remain outside the 1.0 scope.
+See the [release notes](docs/release-1.0.0.md) for upgrade instructions and the [roadmap](docs/roadmap.md) for the release checks. OpenAPI conversion, multi-instance coordination, tenant isolation, nested argument policies and a built-in OAuth authorization server remain outside the 1.0 scope.
 
 ## Development
 

@@ -1,26 +1,24 @@
 # Roadmap to Selur 1.0.0
 
-**Proposed scope** · One self-hosted gateway, one SQLite database and trusted Streamable HTTP MCP services.
+**1.0 scope** · One self-hosted gateway, one SQLite database and trusted Streamable HTTP MCP services.
 An operator can connect a service, delegate limited access to Codex, Selkie or a custom agent, review sensitive
 writes, revoke access and identify calls that need investigation after a failure. The first stable contract covers tools
 with flat scalar inputs and text results.
 
-The milestones below describe future work. Version numbers indicate delivery order. Each milestone needs
-evidence from a running gateway before release. Deliver each feature through a separate `feature/*` branch,
-merge into `main` and verify the SemVer tag against the published UI for each release.
+The milestones below preserve the acceptance criteria used for 1.0. Each feature was developed on a
+separate `feature/*` branch and merged into `main`. See the [release notes](release-1.0.0.md) for
+upgrade instructions and the [1.x contract](compatibility.md) for supported operations.
 
 ## Starting point · v0.2.1
 
-Selur already filters discovery, checks every call against current grants, separates service credentials
-from agent tokens, and provides a [backoffice](../README.md#backoffice) for access and call history.
-The [two-service experiment](experiments.md) is the regression baseline. Keep its reporting and development
-agents, identical tool names on different services, key rotation and project substitution checks.
+Selur v0.2.1 filtered discovery, checked grants on each call and separated service keys from agent
+tokens. The [two-service experiment](experiments.md) established a regression baseline for identical
+tool names, key rotation and project isolation. The [backoffice](../README.md#backoffice) managed
+access and call history.
 
-Start with recovery because [database initialization](../src/Persistence/Database.cs) only creates missing tables.
-New persistent features need versioned upgrades and a tested way back to a working installation. Operators also
-need to suspend access without deleting assignments. The next priority is audit reliability.
-[Dispatch](../src/Logic/Gateway.cs) appends an audit record after execution. A crash after a remote write
-can leave the operator unsure whether another attempt would duplicate the change.
+At that point the database had no upgrade path and a crash after a remote write could leave no audit
+record. The first milestones added transactional upgrades, a tested rollback path and a durable record
+before dispatch. Later milestones built review, usage limits and service controls on that foundation.
 
 ## Delivery sequence
 
@@ -121,20 +119,24 @@ work, that the operator can identify the failing source, and that retention pres
 
 ## 1.0.0 Release checklist
 
-Cut a `v1.0.0-rc.1` candidate from merged feature branches. Resolve any failed gate and repeat the affected
-checks on the next candidate. Tag `v1.0.0` only after all of the following hold.
+The first release candidate passed the automated suite. An additional upgrade rehearsal exceeded the
+latency budget. The [second candidate](https://github.com/ntulenev/Selur.McpGateway/actions/runs/52088555742)
+serialized SQLite writes and repeated the checks. The [pilot report](pilot.md#release-candidate-testing)
+records measurements from both upgrade paths.
 
-- [ ] CI passes the [build and test suite](../README.md#development), analyzer probes, cleanup safety checks,
-      browser workflows and a clean publish on every supported host.
-- [ ] All supported clients pass discovery, allowed calls and revocation. Hidden tools, wrong projects,
-      expired grants and unapproved operations produce zero downstream requests.
-- [ ] Reviewers have checked credential isolation and audit redaction. No known access bypass, credential
-      disclosure, data loss or duplicate dispatch defect remains open.
-- [ ] A second installation restores the previous release's backup, upgrades and completes a permitted call.
-      A rollback drill restores the original installation.
-- [ ] The pilot meets the recorded performance budget. Install, recovery, release notes, compatibility and
-      breaking-change policies are published with synthetic examples.
-- [ ] The published artifact reports the release tag at `/version`, on sign-in and in the backoffice.
+- [x] The [build and test suite](../README.md#development), analyzer probes, cleanup safety checks,
+      browser workflows and a clean publish pass on Windows and Ubuntu.
+- [x] [Client checks](pilot.md#client-matrix) cover discovery, permitted calls and revocation. Integration tests
+      verify zero downstream requests for hidden tools, wrong projects, expired grants and unapproved operations.
+- [x] Code review and regression tests cover [credential isolation](../src/Gateway.Tests/CredentialTests.cs),
+      [audit records](../src/Gateway.Tests/AuditTests.cs) and [approval consumption](../src/Gateway.Tests/ApprovalTests.cs).
+      No known access bypass, credential disclosure, data loss or duplicate dispatch issue remains open.
+- [x] The [restore drill](recovery.md) and pilot verify a second installation, authenticated reads and rollback
+      using the original backup and binary.
+- [x] The reference host meets the budget. The [release notes](release-1.0.0.md), installation instructions,
+      recovery steps and compatibility policy document the supported configuration.
+- [x] The [published UI check](../tests/e2e/console.spec.js) verifies the tag at `/version`, on sign-in and
+      in the backoffice.
 
 ## After 1.0
 
