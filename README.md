@@ -118,6 +118,8 @@ The [roadmap to 1.0](docs/roadmap.md) proposes recovery and emergency access con
 
 ## Development
 
+[Continuous integration](.github/workflows/verify.yml) runs on Windows and Linux for pull requests, main and version tags. Each tag must match the published version. Successful tag builds retain a framework-dependent publish directory alongside test reports.
+
 See [architecture and build rules](docs/architecture.md) and [experiments and outcomes](docs/experiments.md).
 
 ```powershell
