@@ -55,6 +55,7 @@ public static class Composition
             .WithCallToolHandler(McpHandlers.CallAsync);
 
         var app = builder.Build();
+        _ = app.Services.GetRequiredService<IDatabase>();
         app.Use(RequestBoundary.HandleAsync);
         app.UseDefaultFiles();
         app.UseStaticFiles();
