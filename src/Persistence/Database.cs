@@ -103,6 +103,10 @@ public sealed class Database : IDatabase
         ALTER TABLE tools ADD COLUMN projection TEXT NOT NULL DEFAULT '[]';
         CREATE INDEX call_budget ON calls(agent,allowed,started);
         CREATE INDEX call_capacity ON calls(source,outcome);
+        """,
+        """
+        ALTER TABLE services ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE services ADD COLUMN discovered INTEGER;
         """
     ];
 }

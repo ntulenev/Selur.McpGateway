@@ -46,8 +46,12 @@ public sealed class Registry : IRegistry, ISecretStore
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
         var agents = tx.Query("SELECT id FROM agents ORDER BY id", r => new AgentId(r.GetString(0)));
-        var services = tx.Query("SELECT id, endpoint FROM services ORDER BY id",
-            r => new Service(new(r.GetString(0)), new(new Uri(r.GetString(1)))));
+        var services = tx.Query("SELECT id,endpoint,disabled,discovered FROM services ORDER BY id",
+            r => new Service(new(r.GetString(0)), new(new Uri(r.GetString(1))))
+            {
+                Disabled = (long)r["disabled"] != 0,
+                Discovered = r["discovered"] is long value ? DateTimeOffset.FromUnixTimeMilliseconds(value) : null
+            });
         var tools = tx.Query("SELECT * FROM tools ORDER BY source, name", ReadTool);
         var assignments = tx.Query("SELECT * FROM assignments ORDER BY agent, role, project",
             r => new Assignment(new((string)r["agent"]), new((string)r["role"]), new((string)r["project"]))
@@ -162,6 +166,11 @@ public sealed class Registry : IRegistry, ISecretStore
                 tx.Execute("INSERT INTO services(id,endpoint) VALUES ($p0,$p1)", source, service.Endpoint.Address.AbsoluteUri);
             }
 
+            if (tx.Execute("UPDATE services SET discovered=$p0 WHERE id=$p1 AND endpoint=$p2",
+                _clock.GetUtcNow().ToUnixTimeMilliseconds(), source, service.Endpoint.Address.AbsoluteUri) != 1)
+            {
+                throw new ConflictException("The registration changed during discovery.");
+            }
             tx.Execute("INSERT OR REPLACE INTO secrets VALUES ($p0,$p1)", source, encrypted);
             var prior = tx.Query("SELECT name, schema FROM tools WHERE source=$p0",
                 r => (Name: r.GetString(0), Schema: r.GetString(1)), source);
@@ -327,6 +336,31 @@ public sealed class Registry : IRegistry, ISecretStore
             {
                 throw new ConflictException("Unknown target.");
             }
+        });
+    }
+
+    /// <inheritdoc/>
+    public void Disable(SourceId source, bool disabled)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        Write(disabled ? "Suspend service" : "Resume service", source.Value, tx =>
+        {
+            if (tx.Execute("UPDATE services SET disabled=$p0 WHERE id=$p1", disabled, source.Value) != 1)
+            {
+                throw new ConflictException("Unknown service.");
+            }
+        });
+    }
+
+    /// <inheritdoc/>
+    public void Disconnect(SourceId source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        Write("Remove service", source.Value, tx =>
+        {
+            tx.Execute("DELETE FROM tools WHERE source=$p0", source.Value);
+            tx.Execute("DELETE FROM secrets WHERE source=$p0", source.Value);
+            tx.Execute("DELETE FROM services WHERE id=$p0", source.Value);
         });
     }
 

@@ -97,6 +97,10 @@ A tool call from a client using the Jira example would carry this JSON-RPC paylo
 | Multiple assignments | One assignment and grant must cover the whole request. Permissions on different roles are never combined to authorize individual fields. |
 | Tool removed or schema changed on rediscovery | Selur removes the previous grants. The operator must review and approve the new definition. |
 
+Use **Services → Manage** to suspend, resume or permanently remove a service. Removal also deletes the
+credential, definitions and grants. **Rediscover** previews catalog changes and affected roles. Applying
+fetches the catalog again and records the last successful discovery time.
+
 The console separates **Rediscover** from **Rotate key**. Both fetch the catalog before committing a change. Failed discovery leaves the previous registration intact. An unchanged schema keeps its grants. Agent tokens are independent of service key rotation. Refresh the catalog after upstream changes.
 
 ### Temporary permissions and preview

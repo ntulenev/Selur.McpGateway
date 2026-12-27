@@ -41,6 +41,9 @@ jobs:
       - run: npm test
       - run: npx prettier --check "src/Selur.McpGateway/wwwroot/*.{css,html,js}" tests
       - run: npx playwright install --with-deps chromium
+        if: runner.os == 'Linux'
+      - run: npx playwright install chromium
+        if: runner.os == 'Windows'
       - run: dotnet publish src/Selur.McpGateway -c Release --no-restore -o artifacts/publish
       - run: npx playwright test --reporter=list,html
         env:

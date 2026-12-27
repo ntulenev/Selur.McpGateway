@@ -202,4 +202,23 @@ public interface IRegistry
     /// Maximum concurrent calls, zero to disable.
     /// </param>
     void Capacity(SourceId source, int limit);
+
+    /// <summary>
+    /// Suspends or resumes a destination.
+    /// </summary>
+    /// <param name="source">
+    /// The service.
+    /// </param>
+    /// <param name="disabled">
+    /// Whether agent use is blocked.
+    /// </param>
+    void Disable(SourceId source, bool disabled);
+
+    /// <summary>
+    /// Removes a destination, its key, catalog and grants.
+    /// </summary>
+    /// <param name="source">
+    /// The service.
+    /// </param>
+    void Disconnect(SourceId source);
 }

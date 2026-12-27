@@ -154,6 +154,39 @@ public sealed class Administration : IAdministration, IAgentIdentity
     /// <inheritdoc/>
     public void Capacity(SourceId source, int limit) => _registry.Capacity(source, limit);
 
+    /// <inheritdoc/>
+    public void Disable(SourceId source, bool disabled) => _registry.Disable(source, disabled);
+
+    /// <inheritdoc/>
+    public void Disconnect(SourceId source) => _registry.Disconnect(source);
+
+    /// <inheritdoc/>
+    public async Task<CatalogChange[]> CompareAsync(SourceId source, CancellationToken cancellationToken)
+    {
+        var current = Read();
+        var service = current.Services.SingleOrDefault(s => s.Id == source)
+            ?? throw new ConflictException("Unknown service.");
+        var catalog = await _servers.DiscoverAsync(service, _secrets.Get(service.Id), cancellationToken)
+            .ConfigureAwait(false);
+        var prior = current.Tools.Where(t => t.Id.Source == source).ToDictionary(t => t.Id);
+        var result = new List<CatalogChange>();
+        foreach (var item in catalog)
+        {
+            if (!prior.Remove(item.Id, out var previous))
+            {
+                result.Add(new(item.Id.Qualified, "Added", []));
+            }
+            else if (item.Schema != previous.Schema)
+            {
+                result.Add(new(item.Id.Qualified, "Schema changed", Roles(item.Id)));
+            }
+        }
+        result.AddRange(prior.Keys.Select(id => new CatalogChange(id.Qualified, "Removed", Roles(id))));
+        return [..result];
+
+        string[] Roles(ToolId id) => [.. current.Grants.Where(g => g.Tool.Id == id).Select(g => g.Role.Value)];
+    }
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

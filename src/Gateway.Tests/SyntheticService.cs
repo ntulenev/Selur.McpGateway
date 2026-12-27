@@ -56,7 +56,7 @@ internal sealed class SyntheticService : IAsyncDisposable
                 InputSchema = JsonSerializer.SerializeToElement(new
                 {
                     type = "object",
-                    properties = new { project = new { type = "string" } },
+                    properties = new { project = new { type = "string", description = Revision } },
                     required = new[] { "project" }
                 })
             }
@@ -93,6 +93,7 @@ internal sealed class SyntheticService : IAsyncDisposable
         return new CallToolResult { Content = [new TextContentBlock { Text = text }], IsError = Fail };
     }
 
+    internal string Revision { get; set; } = "Original";
     internal string Name { get; }
     internal Uri Endpoint => new(_app.Urls.Single() + "/mcp");
     internal int Requests => Volatile.Read(ref _requests);

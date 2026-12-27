@@ -150,8 +150,8 @@ export function createDirectory(
 
   function services(state) {
     const rows = state.services.map((s) => [
-      node("strong", s.source),
-      code(s.endpoint),
+      node("strong", s.source+(s.disabled?" · Suspended":"")),
+      node("span",s.endpoint+(s.discovered?" · "+new Date(s.discovered).toLocaleString():"")),
       String(state.tools.filter((t) => t.source === s.source).length),
       group(
         button("Rediscover", async (event) => {
@@ -159,7 +159,7 @@ export function createDirectory(
           target.disabled = true;
           target.textContent = "Discovering…";
           try {
-            await send("refresh", { source: s.source, key: null });
+            await editor.diff(s);
           } catch (error) {
             notify(error.message, true);
           } finally {
@@ -168,7 +168,7 @@ export function createDirectory(
           }
         }),
         budget(state.capacity, s.source, true),
-        button("Rotate key", () => editor.service(s.source)),
+        button("Manage",()=>editor.destination(s)),button("Rotate key", () => editor.service(s.source)),
       ),
     ]);
     const header = title(
