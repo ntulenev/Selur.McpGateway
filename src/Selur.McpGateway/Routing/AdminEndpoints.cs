@@ -113,9 +113,11 @@ internal static class AdminEndpoints
         });
         api.MapPost("/openapi/inspect", (string[] documents) =>
             documents.Length == 1 ? OpenApiReader.Inspect(documents[0]) : throw new ArgumentException("Provide one definition."));
-        api.MapPost("/openapi", async (ImportRequest input, IAdministration admin, CancellationToken token) =>
+        api.MapPost("/openapi/preview", (ImportRequest input, IAdministration admin) =>
+            admin.Import(input.Bind(), input.Key == null ? null : new(input.Key), false));
+        api.MapPost("/openapi", (ImportRequest input, IAdministration admin) =>
         {
-            await admin.ConnectAsync(input.Bind(), new(input.Key ?? ""), token);
+            admin.Import(input.Bind(), input.Key == null ? null : new(input.Key), true);
             return Results.NoContent();
         });
         api.MapPost("/services", ConnectAsync);

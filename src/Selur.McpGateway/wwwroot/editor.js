@@ -172,10 +172,10 @@ export function createEditor(document, view, send, copy, request) {
     );
     dialog.showModal();
   }
-  function service(source) {
+  function service(source, imported) {
     show(
       source ? "Rotate key for " + source : "Connect service",
-      source ? "Verify and rotate" : "Connect",
+      imported ? "Rotate key" : source ? "Verify and rotate" : "Connect",
       async (data) => {
         await send(
           source ? "refresh" : "services",
@@ -197,7 +197,9 @@ export function createEditor(document, view, send, copy, request) {
     }
     field(source ? "New bearer key" : "Service bearer key", "key", {
       type: "password",
-      help: "Selur verifies the key by requesting the tool list.",
+      help: imported
+        ? "REST keys are used on the next dispatch. Verify the key at the destination first."
+        : "Selur verifies the key by requesting the tool list.",
     });
     dialog.showModal();
   }
@@ -414,7 +416,7 @@ export function createEditor(document, view, send, copy, request) {
     });
     dialog.showModal();
   }
-  function controls(tool) {
+  function controls(tool, imported) {
     show("Controls for " + qualified(tool), "Save controls", async (data) => {
       if (data.mode === "Selected fields" && !data.projection.trim())
         throw new Error("Select at least one result field.");
@@ -422,8 +424,11 @@ export function createEditor(document, view, send, copy, request) {
         source: tool.source,
         tool: tool.tool,
         review: data.review === "Required",
-        projection:
-          data.mode === "Selected fields" ? parseValues(data.projection) : [],
+        projection: imported
+          ? null
+          : data.mode === "Selected fields"
+            ? parseValues(data.projection)
+            : [],
       });
     });
     field("Human approval", "review", {
@@ -431,6 +436,14 @@ export function createEditor(document, view, send, copy, request) {
       value: tool.review ? "Required" : "Off",
       help: "When required, one approval permits one matching retry within ten minutes.",
     });
+    if (imported) {
+      fields.append(
+        node("p", "Reimport the definition to change the selected fields."),
+        node("code", imported.join(", ")),
+      );
+      dialog.showModal();
+      return;
+    }
     const mode = field("Response", "mode", {
       items: ["Selected fields", "Trusted text"],
       value: tool.projection?.length ? "Selected fields" : "Trusted text",

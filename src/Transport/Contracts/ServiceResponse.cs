@@ -22,4 +22,9 @@ public sealed record ServiceResponse(
     /// Gets the time of the last successful catalog update.
     /// </summary>
     public DateTimeOffset? Discovered { get; init; }
+
+    /// <summary>
+    /// Gets the fixed response selection for an imported operation.
+    /// </summary>
+    public string[]? ImportedFields { get; init; }
 }

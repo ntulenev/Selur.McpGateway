@@ -41,4 +41,9 @@ public sealed record DirectoryResponse(
     /// Gets in-flight dispatches per service.
     /// </summary>
     public Usage[] Capacity { get; init; } = [];
+
+    /// <summary>
+    /// Gets the version used to detect stale changes.
+    /// </summary>
+    public long Revision { get; init; }
 }

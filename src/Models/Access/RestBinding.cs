@@ -79,6 +79,16 @@ public sealed class RestBinding
     /// </summary>
     public string Schema { get; }
 
+    /// <summary>
+    /// Tests whether existing grants still refer to the same operation.
+    /// </summary>
+    /// <param name="other">
+    /// The proposed mapping.
+    /// </param>
+    public bool Matches(RestBinding other) =>
+        other != null && Operation == other.Operation && Route == other.Route && Parameter == other.Parameter &&
+        Schema == other.Schema && Fields.SequenceEqual(other.Fields);
+
     private const int MAX_PATH = 512;
     private const int MAX_FIELDS = 32;
     private static readonly Regex _segment = new(@"\A[a-zA-Z0-9_-][a-zA-Z0-9._-]*\z", RegexOptions.CultureInvariant);

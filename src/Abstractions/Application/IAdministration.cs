@@ -256,4 +256,18 @@ public interface IAdministration
     /// Summarizes retained service dispatches.
     /// </summary>
     ImmutableArray<ServiceMetric> Metrics();
+
+    /// <summary>
+    /// Compares or applies an explicit REST binding.
+    /// </summary>
+    /// <param name="service">
+    /// The proposed mapping and preview revision.
+    /// </param>
+    /// <param name="replacement">
+    /// A credential for a new source.
+    /// </param>
+    /// <param name="apply">
+    /// Whether to commit the comparison.
+    /// </param>
+    CatalogChange Import(Service service, ServiceKey? replacement, bool apply);
 }

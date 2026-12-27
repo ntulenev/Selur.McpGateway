@@ -3,14 +3,14 @@
 .SYNOPSIS
 Build the two releases and rehearse a loopback upgrade, load test and rollback.
 .PARAMETER FromVersion
-Published baseline for upgrade and rollback. Use v0.2.1 for migrations or v0.9.0 for the latest pilot.
+Published baseline for upgrade and rollback. Use the previous stable tag or v1.0.0 to check cumulative upgrades.
 .PARAMETER Selkie
 Optional local Selkie checkout. Include the real inspector and Codex app-server protocol in the pilot.
 #>
 [CmdletBinding()]
 param(
     [string]$Selkie,
-    [ValidateSet('v0.2.1', 'v0.9.0', IgnoreCase = $false)]
+    [ValidatePattern('^v(0\.(2\.1|9\.0)|1\.\d+\.\d+)\z', Options = 'None')]
     [string]$FromVersion = 'v0.2.1'
 )
 
@@ -20,7 +20,7 @@ $previous = $env:SELUR_CLIENT_PROBE
 Push-Location -LiteralPath $root
 try {
     $pilot = Join-Path $root 'artifacts/pilot'
-    $baseline = if ($FromVersion -ceq 'v0.2.1') { 'legacy' } else { 'v090' }
+    $baseline = if ($FromVersion -ceq 'v0.2.1') { 'legacy' } elseif ($FromVersion -ceq 'v0.9.0') { 'v090' } else { $FromVersion }
     $null = New-Item -ItemType Directory -Force -Path "$pilot/$baseline-source"
     git archive --format=zip -o "$pilot/$baseline.zip" $FromVersion src NuGet.Config
     if ($LASTEXITCODE) { throw "Cannot archive $FromVersion. Fetch the release tag." }

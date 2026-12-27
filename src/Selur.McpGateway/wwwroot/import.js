@@ -7,7 +7,7 @@ export function createImport({
   send,
   request,
 }) {
-  return function importApi(service) {
+  return function importApi(revision, service) {
     show("Import OpenAPI", "Inspect operations", async ({ file }) => {
       if (file.size > 256 * 1024)
         throw new Error("Choose a JSON file up to 256 KiB.");
@@ -19,7 +19,7 @@ export function createImport({
         .map((c) => (c.name || "Missing ID") + " · " + c.reason);
       if (!valid.length)
         throw new Error(excluded.join(" ") || "No operations found.");
-      show("Map an operation", "Import tool", async (data) => {
+      show("Map an operation", "Preview changes", async (data) => {
         const payload = {
           document,
           source: data.source,
@@ -28,11 +28,30 @@ export function createImport({
           parameter: data.parameter,
           fields: selected.filter((row) => row.checked).map((row) => row.value),
           key: data.key || null,
-          revision: 0,
+          revision,
         };
         if (!payload.fields.length)
           throw new Error("Choose at least one result field.");
-        await send("openapi", payload);
+        const preview = await request("openapi/preview", "POST", payload);
+        show("Review catalog change", "Import tool", async () => {
+          await send("openapi", payload);
+        });
+        fields.append(
+          node("strong", preview.change + " · " + preview.tool),
+          node("code", route.textContent),
+          node("p", "Destination · " + payload.endpoint),
+          node("p", "Project parameter · " + payload.parameter),
+          node("p", "Result fields · " + payload.fields.join(", ")),
+          node(
+            "p",
+            preview.roles.length
+              ? "Revokes grants for " + preview.roles.join(", ")
+              : preview.change === "Unchanged"
+                ? "Existing grants stay active."
+                : "The tool starts closed.",
+          ),
+        );
+        return true;
       });
       const source = field("Source prefix", "source", {
         value: service?.source,

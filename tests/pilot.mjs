@@ -149,11 +149,13 @@ async function invoke(name = "read") {
 }
 const bind = { agent: "pilot", project: "CORE", role: "development" };
 const baselineVersion = process.argv[2] ?? "v0.2.1";
-assert.ok(["v0.2.1", "v0.9.0"].includes(baselineVersion));
+assert.match(baselineVersion, /^v(0\.(2\.1|9\.0)|1\.\d+\.\d+)$/);
 const old =
     baselineVersion === "v0.2.1"
       ? "artifacts/pilot/legacy"
-      : "artifacts/pilot/v090",
+      : baselineVersion === "v0.9.0"
+        ? "artifacts/pilot/v090"
+        : "artifacts/pilot/" + baselineVersion,
   current = "artifacts/publish";
 async function check() {
   const state = await admin("state");

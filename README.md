@@ -89,6 +89,18 @@ A tool call from a client using the Jira example would carry this JSON-RPC paylo
 }
 ```
 
+## Import an OpenAPI operation
+
+In **Services → Import OpenAPI**, upload the [synthetic tracker definition](docs/examples/tracker.json).
+Choose the source `tracker`, the trusted API origin, an independent bearer credential and the
+`summary` operation. Confirm the project path parameter and select only `project` and `openCount`.
+Preview and import. The tool starts closed. Grant `tracker__summary` to reporting in `CORE` and use
+**Test access** with `{"project":"CORE"}` before connecting an agent.
+
+One imported source binds one operation. Use **Reimport** to review changes and affected grants.
+REST keys are used on dispatch. Import and rotation make no verification request to the destination.
+Check the [release notes](docs/releases-1.x.md) for the supported subset and operating limits.
+
 ## Access rules
 
 | Condition | Behavior |

@@ -183,9 +183,14 @@ public sealed class Registry : IRegistry, ISecretStore
             }
             tx.Execute("INSERT OR REPLACE INTO secrets VALUES ($p0,$p1)", source, encrypted);
             var binding = service.Binding == null ? null : JsonSerializer.Serialize(service.Binding);
+            if (binding != null && binding.Contains(key.Value, StringComparison.Ordinal))
+            {
+                throw new ConflictException("Keep credentials out of operation definitions.");
+            }
             var priorBinding = tx.Query("SELECT binding FROM services WHERE id=$p0",
                 row => row["binding"] as string, source).Single();
-            if (priorBinding != binding)
+            if (priorBinding == null ? binding != null :
+                service.Binding == null || !JsonSerializer.Deserialize<RestBinding>(priorBinding)!.Matches(service.Binding))
             {
                 if (replace && (priorBinding == null || binding == null))
                 {
@@ -292,6 +297,11 @@ public sealed class Registry : IRegistry, ISecretStore
         ArgumentNullException.ThrowIfNull(tool);
         Write(required ? "Require approval" : "Disable approval", tool.Qualified, tx =>
         {
+            if (!projection.IsDefault && !tx.Query("SELECT 1 FROM services WHERE id=$p0 AND binding IS NOT NULL",
+                row => row.GetInt32(0), tool.Source.Value).IsEmpty)
+            {
+                throw new ConflictException("Reimport the operation to change selected fields.");
+            }
             if (tx.Execute("UPDATE tools SET review=$p0,projection=COALESCE($p3,projection) WHERE source=$p1 AND name=$p2",
                 required, tool.Source.Value, tool.Name.Value, projection.IsDefault ? null : Encode(projection)) == 0)
             {

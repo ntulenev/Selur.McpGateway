@@ -1,0 +1,21 @@
+# Selur 1.x release notes
+
+Follow [backup and recovery](recovery.md) before upgrading. Keep the original application discriminator,
+database and key ring. Follow the [compatibility contract](compatibility.md) for host and client requirements.
+Cumulative upgrade checks use `./build/Test-Pilot.ps1 -FromVersion v1.0.0 -Selkie ../Selkie`.
+Repeat with the previous stable tag. Omit the Selkie path for the portable workload alone.
+
+## 1.1.0 · Read-only OpenAPI
+
+Administrators can [import a REST operation](../README.md#import-an-openapi-operation). Supply inline
+OpenAPI 3.0 or 3.1 JSON up to 256 KiB and 100 operations. Use a unique operationId, a fixed origin and
+a single required string path parameter on the GET operation. Supported input constraints are enum and
+length limits. Define an application/json object response for HTTP 200. Select 1–32 scalar fields.
+External references, additional request parameters and dynamic destinations are unsupported.
+New tools start closed. Replacing a route, project binding, operation, input constraint or field selection
+revokes old grants. Missing fields withhold the response. Existing MCP sources need no changes.
+
+Use administrator POST requests under `/api`. Send an array containing one JSON document string to
+`/openapi/inspect`. Use the [import request](../src/Transport/Contracts/ImportRequest.cs) with the revision
+from `/state` for `/openapi/preview` and `/openapi`. Supply a key only for a new registration.
+The database stores the selected binding and protected credential. The original document stays out of storage.
