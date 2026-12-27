@@ -124,6 +124,7 @@ dotnet build src --no-restore
 dotnet test src -c Release --no-restore
 dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
+./build/Test-Clean.ps1
 npm ci
 npm test
 npx playwright install chromium
@@ -134,6 +135,23 @@ npm run test:e2e
 Node.js is needed only for browser tooling and JavaScript tests. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
 
 To refresh the screenshots after publishing, run `npx playwright test guide.spec.js`. The [guide test](tests/e2e/guide.spec.js) supplies synthetic directory and audit responses to the published UI. Review the PNGs in `artifacts/backoffice/` before copying them into `docs/backoffice/`.
+
+### Reclaim build space
+
+Stop the app, tests and active builds. In PowerShell 7, preview the paths and their sizes before applying cleanup.
+
+```powershell
+./build/Clean.ps1
+./build/Clean.ps1 -Apply
+dotnet restore src
+```
+
+[Clean.ps1](build/Clean.ps1) reads the solution files (`.slnx`) at the repository root and in `src/`.
+It removes only the `bin` and `obj` directories beside listed .NET projects, across all build configurations.
+It checks for links, paths outside the checkout and Git-tracked files before deleting anything.
+Published builds in `artifacts/`, the default `.selur/` database and `node_modules/` stay intact.
+Restore packages before the next build that uses `--no-restore`.
+The [cleanup tests](build/Test-Clean.ps1) use a disposable Git checkout.
 
 ## License
 
