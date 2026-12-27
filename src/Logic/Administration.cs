@@ -139,6 +139,15 @@ public sealed class Administration : IAdministration, IAgentIdentity
         return token;
     }
 
+    /// <inheritdoc/>
+    public ImmutableArray<Approval> Approvals() => _registry.Approvals();
+
+    /// <inheritdoc/>
+    public void Review(ToolId tool, bool required) => _registry.Review(tool, required);
+
+    /// <inheritdoc/>
+    public void Decide(Guid id, bool approve, string reason) => _registry.Decide(id, approve, reason);
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

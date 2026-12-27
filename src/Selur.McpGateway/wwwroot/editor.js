@@ -341,6 +341,52 @@ export function createEditor(document, view, send, copy, request) {
     fields.append(node("p", description));
     dialog.showModal();
   }
+  function controls(tool) {
+    show("Controls for " + qualified(tool), "Save controls", async (data) => {
+      await send("review", {
+        source: tool.source,
+        tool: tool.tool,
+        review: data.review === "Required",
+      });
+    });
+    field("Human approval", "review", {
+      items: ["Required", "Off"],
+      value: tool.review ? "Required" : "Off",
+      help: "When required, one approval permits one matching retry within ten minutes.",
+    });
+    dialog.showModal();
+  }
+  function decision(item) {
+    show("Review " + item.tool, "Record decision", async (data) => {
+      await send("approvals/" + item.id, {
+        approve: data.decision === "Approve",
+        reason: data.reason,
+      });
+    });
+    fields.append(
+      node("p", item.agent + " · " + item.project + " · " + item.fields),
+      node("code", item.id),
+      node(
+        "p",
+        "Verify the reference and intended operation with the requester. Argument values are hidden.",
+      ),
+    );
+    const choice = field("Decision", "decision", {
+      items: ["Reject", "Approve"],
+    });
+    const reason = field("Reason", "reason", {
+      items: [
+        "Insufficient evidence",
+        "Outside scope",
+        "Verified",
+        "Scheduled change",
+      ],
+    });
+    choice.onchange = () => {
+      reason.value = choice.value === "Approve" ? "Verified" : "Outside scope";
+    };
+    dialog.showModal();
+  }
   function operator() {
     show("Add operator", "Issue token", async (data) =>
       reveal((await send("operators", data)).token, "operator"),
@@ -352,6 +398,8 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
   return {
+    decision,
+    controls,
     preview,
     operator,
     manage,

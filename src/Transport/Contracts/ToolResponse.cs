@@ -29,4 +29,9 @@ public sealed record ToolResponse(
     /// Indicates that the gateway understands every input constraint.
     /// </summary>
     public bool Supported { get; init; }
+
+    /// <summary>
+    /// Gets whether a reviewer must authorize dispatch.
+    /// </summary>
+    public bool Review { get; init; }
 }

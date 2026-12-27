@@ -939,11 +939,18 @@ td .actions {
 #console:is([data-permission="Reviewer"], [data-permission="ReadOnly"])
   #work
   :is(
-    header .actions,
+    header .actions:not(:has(.open)),
     td .actions,
     button.danger,
     button.primary,
     button.link:not(.inspect)
   ):not(.open) {
   display: none;
+}
+
+#console[data-permission="ReadOnly"] .decision {
+  display: none;
+}
+#work td code {
+  overflow-wrap: anywhere;
 }

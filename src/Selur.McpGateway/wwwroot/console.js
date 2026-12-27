@@ -78,7 +78,7 @@ export function createConsole(document, window) {
     const data =
       name === "operators"
         ? await Promise.all([request("operators"), request("changes")])
-        : await request(name === "audit" ? "audit" : "state");
+        : await request(["audit", "approvals"].includes(name) ? name : "state");
     if (current !== generation) return;
     for (const link of document.querySelectorAll("nav a")) {
       if (link.hash === "#" + name) link.setAttribute("aria-current", "page");

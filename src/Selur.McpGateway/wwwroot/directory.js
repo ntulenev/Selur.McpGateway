@@ -208,7 +208,12 @@ export function createDirectory(
                     : node("span", "Closed", "status"),
                   t.supported === false
                     ? node("span", "Unsupported schema", "failed")
-                    : button("Grant access", () => editor.policy(state, t)),
+                    : group(
+                        button("Grant access", () => editor.policy(state, t)),
+                        button(t.review ? "Approval on" : "Controls", () =>
+                          editor.controls(t),
+                        ),
+                      ),
                 ],
               ];
             });
@@ -391,6 +396,7 @@ export function createDirectory(
             "Failed",
             "Cancelled",
             "Pending",
+            "Awaiting review",
             "Outcome unknown",
           ],
           "Outcomes",
@@ -480,5 +486,30 @@ export function createDirectory(
       ),
     ];
   }
-  return { operators, agents, services, access, audit };
+  function approvals(items) {
+    return [
+      title(
+        "Approvals",
+        "Review an operation before the agent retries it. References expire after ten minutes.",
+      ),
+      table(
+        ["Agent", "Tool / project", "Reference", "Expires", "Decision", ""],
+        items.map((a) => [
+          agentLabel(a.agent),
+          code(a.tool + " / " + a.project),
+          code(a.id),
+          new Date(a.expires).toLocaleString(),
+          a.reviewer
+            ? a.status + " · " + a.reviewer + " · " + a.reason
+            : a.status,
+          a.status === "Waiting"
+            ? button("Review", () => editor.decision(a), "link open decision")
+            : "",
+        ]),
+        "No requests",
+        "Enable human approval in Services → Controls.",
+      ),
+    ];
+  }
+  return { approvals, operators, agents, services, access, audit };
 }

@@ -36,4 +36,15 @@ public interface IAuditTrail
     /// The elapsed time.
     /// </param>
     void Finish(string correlation, string outcome, TimeSpan duration);
+
+    /// <summary>
+    /// Records intent and consumes any required approval before dispatch.
+    /// </summary>
+    /// <param name="entry">
+    /// The pending call.
+    /// </param>
+    /// <param name="intent">
+    /// The complete policy binding.
+    /// </param>
+    string? Reserve(CallRecord entry, DispatchIntent intent);
 }

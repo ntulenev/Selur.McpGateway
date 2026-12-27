@@ -62,8 +62,9 @@ public sealed class Registry : IRegistry, ISecretStore
             { Expires = Expiry(r) };
         });
         var suspended = tx.Query("SELECT id FROM agents WHERE suspended=1", r => new AgentId(r.GetString(0)));
+        var revision = tx.Revision();
         tx.Commit();
-        return new(agents, services, tools, assignments, grants) { Suspended = suspended, AsOf = _clock.GetUtcNow() };
+        return new(agents, services, tools, assignments, grants) { Suspended = suspended, Revision = revision, AsOf = _clock.GetUtcNow() };
     }
 
     /// <inheritdoc/>
@@ -168,7 +169,7 @@ public sealed class Registry : IRegistry, ISecretStore
             foreach (var tool in tools)
             {
                 tx.Execute("""
-                    INSERT INTO tools VALUES ($p0,$p1,$p2,$p3,$p4,$p5)
+                    INSERT INTO tools(source,name,description,schema,parameters,required) VALUES ($p0,$p1,$p2,$p3,$p4,$p5)
                     ON CONFLICT(source,name) DO UPDATE SET description=excluded.description
                     """, source, tool.Id.Name.Value, tool.Description, tool.Schema,
                     Encode(tool.Parameters), Encode(tool.Required));
@@ -246,6 +247,55 @@ public sealed class Registry : IRegistry, ISecretStore
 
     private static OperatorAccount ReadOperator(SqliteDataReader row) => new(new(row.GetString(0)), row.GetString(1));
 
+    /// <inheritdoc/>
+    public void Review(ToolId tool, bool required)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        Write(required ? "Require approval" : "Disable approval", tool.Qualified, tx =>
+        {
+            if (tx.Execute("UPDATE tools SET review=$p0 WHERE source=$p1 AND name=$p2",
+                required, tool.Source.Value, tool.Name.Value) == 0)
+            {
+                throw new ConflictException("Unknown tool.");
+            }
+        });
+    }
+
+    /// <inheritdoc/>
+    public ImmutableArray<Approval> Approvals()
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("""
+            SELECT *, CASE WHEN status IN ('Approved','Waiting') AND (expires<=$p0 OR revision<>$p1)
+                THEN 'Expired' ELSE status END AS current_state
+            FROM approvals ORDER BY rowid DESC LIMIT 200
+            """, r => new Approval((string)r["id"], (string)r["agent"], (string)r["tool"], (string)r["project"],
+            (string)r["fields"], DateTimeOffset.FromUnixTimeMilliseconds((long)r["expires"]),
+            (string)r["current_state"], r["reviewer"] as string, r["reason"] as string),
+            _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision());
+    }
+
+    /// <inheritdoc/>
+    public void Decide(Guid id, bool approve, string reason)
+    {
+        if (reason is not ("Verified" or "Scheduled change" or "Outside scope" or "Insufficient evidence"))
+        {
+            throw new ArgumentException("Select a review reason.");
+        }
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        if (tx.Execute("""
+            UPDATE approvals SET status=$p0,reviewer=$p1,reason=$p2,decided=$p3
+            WHERE id=$p4 AND status='Waiting' AND expires>$p3 AND revision=$p5
+            """, approve ? "Approved" : "Rejected", _actor.Name, reason, _clock.GetUtcNow().ToUnixTimeMilliseconds(),
+            id.ToString("N"), tx.Revision()) != 1)
+        {
+            throw new ConflictException("This request is no longer waiting.");
+        }
+        tx.Commit();
+    }
+
     private void Write(string action, string target, Action<SqliteTransaction> change)
     {
         using var connection = _database.Open();
@@ -269,7 +319,8 @@ public sealed class Registry : IRegistry, ISecretStore
     private static ToolDefinition ReadTool(SqliteDataReader row) =>
         new(new(new((string)row["source"]), new((string)row["name"])),
             (string)row["description"], (string)row["schema"],
-            Decode((string)row["parameters"]), Decode((string)row["required"]));
+            Decode((string)row["parameters"]), Decode((string)row["required"]))
+        { Review = (long)row["review"] != 0 };
 
     private static ImmutableArray<ParameterName> Decode(string fields) =>
         [.. JsonSerializer.Deserialize<string[]>(fields)!.Select(name => new ParameterName(name))];

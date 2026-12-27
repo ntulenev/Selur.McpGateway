@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
 
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Abstractions.Ports;
@@ -49,22 +51,34 @@ public sealed class Gateway : IGateway
     public async Task<ToolReply> CallAsync(AgentId agent, string name, ImmutableArray<Argument> arguments,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(agent);
         var started = DateTimeOffset.UtcNow;
         var timer = Stopwatch.StartNew();
         var directory = _registry.Read();
         var tool = directory.Tools.SingleOrDefault(t => t.Id.Qualified == name);
-        var allowed = tool != null && directory.Match(agent, name, arguments) != null;
+        var match = directory.Match(agent, name, arguments);
+        var allowed = match.HasValue;
         var entry = new CallRecord(started, agent, tool?.Id, allowed, allowed ? "Pending" : "Denied", timer.Elapsed);
-        _audit.Append(entry);
-        if (!allowed || tool is null)
+        if (match is not { } binding || tool is null)
         {
+            _audit.Append(entry);
             return new("Access denied.", true);
+        }
+        var service = directory.Services.Single(s => s.Id == tool.Id.Source);
+        var key = _secrets.Get(service.Id);
+        var ordered = arguments.OrderBy(a => a.Name.Value, StringComparer.Ordinal).ToArray();
+        var fingerprint = tool.Review ? Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+            new { agent.Value, name, tool.Schema, directory.Revision, ordered }))) : null;
+        var intent = new DispatchIntent(directory.Revision,
+            new[] { binding.Assignment.Expires, binding.Grant.Expires }.Min(), binding.Assignment.Project.Value,
+            fingerprint, string.Join(", ", ordered.Select(a => a.Name.Value)));
+        if (_audit.Reserve(entry, intent) is { } blocked)
+        {
+            return new(blocked, true);
         }
         var outcome = "Failed";
         try
         {
-            var service = directory.Services.Single(s => s.Id == tool.Id.Source);
-            var key = _secrets.Get(service.Id);
             var reply = await _servers.InvokeAsync(service, key, tool.Id.Name, arguments, cancellationToken)
                 .ConfigureAwait(false);
             outcome = reply.Failed ? "Failed" : "Succeeded";
