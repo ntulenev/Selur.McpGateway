@@ -1145,3 +1145,14 @@ dialog:has(.access-report) {
     display: block;
   }
 }
+
+dialog:has(.policy-list) { width:min(820px,95vw); }
+.policy-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:12px}
+.policy-list {margin-top:16px; max-height:52dvh; overflow:auto; overflow-wrap:anywhere}
+.policy-list > details,.policy-list > section {border-bottom:1px solid var(--line);padding:12px 4px}
+.policy-list summary{cursor:pointer;font-weight:600;color:var(--accent)}
+.policy-list section {padding:10px 12px;background:var(--mist);margin-top:12px;border-radius:8px}
+.policy-list code {white-space:normal;overflow-wrap:anywhere}
+.policy-list .actions{margin-top:10px;justify-content:flex-start;flex-wrap:wrap}
+.policy-list label {margin:0;cursor:pointer}
+.policy-list details[open] > summary{margin-bottom:8px}

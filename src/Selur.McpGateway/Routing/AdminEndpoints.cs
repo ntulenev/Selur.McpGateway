@@ -172,6 +172,9 @@ internal static class AdminEndpoints
             SuiteRequest.From(admin.SaveSuite(input.ToSuite())));
         api.MapPost("/access-review/drafts", (ReviewSelection input, IPolicyEditor editor) =>
             editor.StageReview(input.Revision, input.Days, [.. input.Versions ?? []], input.Until));
+        api.MapGet("/policy-history", (IPolicyEditor editor, long? before, long? revision, string? actor,
+            string? agent, string? role, string? tool, string? version) =>
+            editor.History(new(before, revision, actor, agent, role, tool, version)));
         api.MapPost("/drafts", (DraftRequest input, IPolicyEditor editor) =>
         {
             ArgumentNullException.ThrowIfNull(input.Edits);

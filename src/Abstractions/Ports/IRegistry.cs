@@ -343,4 +343,17 @@ public interface IRegistry
     /// The rolling period in days, from one to 365.
     /// </param>
     AccessReport AccessReview(int days);
+
+    /// <summary>
+    /// Reads the directory with its durable target identities.
+    /// </summary>
+    PolicyWorkspace Workspace();
+
+    /// <summary>
+    /// Pages through retained changes and versioned details.
+    /// </summary>
+    /// <param name="query">
+    /// The exact search filters.
+    /// </param>
+    ImmutableArray<PolicyRevision> History(HistoryQuery query);
 }

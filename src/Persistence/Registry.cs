@@ -128,7 +128,8 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         ArgumentNullException.ThrowIfNull(assignment);
         Write(enabled ? "Assign" : "Revoke",
-            $"{assignment.Agent.Value}/{assignment.Project.Value}/{assignment.Role.Value}", tx => SaveAssignment(tx, assignment, enabled));
+            $"{assignment.Agent.Value}/{assignment.Project.Value}/{assignment.Role.Value}", tx => SaveAssignment(tx, assignment, enabled),
+            edits: [new(assignment, null, null, [], null, enabled)]);
     }
 
     private static void SaveAssignment(SqliteTransaction tx, Assignment assignment, bool enabled) =>
@@ -155,7 +156,8 @@ public sealed class Registry : IRegistry, ISecretStore
     public void Permit(Grant grant)
     {
         ArgumentNullException.ThrowIfNull(grant);
-        Write("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}", tx => SaveGrant(tx, grant));
+        Write("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}", tx => SaveGrant(tx, grant),
+            edits: [new(null, grant.Tool.Id, grant.Role, grant.Rules, grant.Expires, true)]);
     }
 
     /// <inheritdoc/>
@@ -164,7 +166,7 @@ public sealed class Registry : IRegistry, ISecretStore
         ArgumentNullException.ThrowIfNull(role);
         ArgumentNullException.ThrowIfNull(tool);
         Write("Withdraw", $"{role.Value}/{tool.Qualified}", tx => tx.Execute("DELETE FROM grants WHERE role=$p0 AND source=$p1 AND tool=$p2",
-            role.Value, tool.Source.Value, tool.Name.Value));
+            role.Value, tool.Source.Value, tool.Name.Value), edits: [new(null, tool, role, [], null, false)]);
     }
 
     /// <inheritdoc/>
@@ -356,7 +358,7 @@ public sealed class Registry : IRegistry, ISecretStore
             {
                 throw new ConflictException("Unknown tool.");
             }
-        });
+        }, edits: [new(null, tool, null, [], null, required)]);
     }
 
     /// <inheritdoc/>
@@ -528,7 +530,7 @@ public sealed class Registry : IRegistry, ISecretStore
                     SaveGrant(tx, draft.After.Grants.Single(g => g.Role == edit.Role && g.Tool.Id == edit.Tool));
                 }
             }
-        }, draft.Preview.Review);
+        }, draft.Preview.Review, draft.Edits);
     }
 
     /// <inheritdoc/>
@@ -736,18 +738,55 @@ public sealed class Registry : IRegistry, ISecretStore
             rows.Where(r => r.Version != null).ToDictionary(r => r.Version!, r => r.Usage));
     }
 
-    private long Write(string action, string target, Action<SqliteTransaction> change, ReviewEvidence? review = null)
+    /// <inheritdoc/>
+    public PolicyWorkspace Workspace()
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return Workspace(tx);
+    }
+
+    private PolicyWorkspace Workspace(SqliteTransaction tx)
+    {
+        var ids = tx.Query("""
+            SELECT 'agent/'||id,registration FROM agents
+            UNION ALL SELECT 'tool/'||source||'__'||name,registration FROM tools
+            UNION ALL SELECT 'controls/'||source||'__'||name,controls FROM tools
+            """, r => (Key: r.GetString(0), Value: r.GetString(1)));
+        var revisions = tx.Query("SELECT target,revision FROM target_revisions", r => (Key: r.GetString(0), Value: r.GetInt64(1)));
+        return new(Read(tx), ids.ToImmutableDictionary(p => p.Key, p => p.Value),
+            revisions.ToImmutableDictionary(p => p.Key, p => p.Value));
+    }
+
+    /// <inheritdoc/>
+    public ImmutableArray<PolicyRevision> History(HistoryQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return PolicyJournal.Search(tx, query);
+    }
+
+    private long Write(string action, string target, Action<SqliteTransaction> change,
+        ReviewEvidence? review = null, ImmutableArray<PolicyEdit> edits = default)
     {
         using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
         try
         {
+            var before = edits.IsDefaultOrEmpty ? null : Workspace(tx);
             change(tx);
             tx.Execute("INSERT INTO changes(at,actor,action,target,review_evidence) VALUES ($p0,$p1,$p2,$p3,$p4)",
                 _clock.GetUtcNow().ToString("O"), _actor.Name, action, target,
                 review == null ? null : JsonSerializer.Serialize(review));
             var revision = tx.Revision();
+            if (before != null)
+            {
+                foreach (var edit in edits)
+                    tx.Execute("INSERT OR REPLACE INTO target_revisions VALUES ($p0,$p1)", edit.Key, revision);
+                PolicyJournal.Record(tx, revision, before, Workspace(tx), edits);
+            }
             tx.Commit();
             return revision;
         }

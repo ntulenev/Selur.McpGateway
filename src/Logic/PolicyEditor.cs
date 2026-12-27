@@ -32,6 +32,9 @@ public sealed class PolicyEditor : IPolicyEditor
     }
 
     /// <inheritdoc/>
+    public ImmutableArray<PolicyRevision> History(HistoryQuery query) => _registry.History(query);
+
+    /// <inheritdoc/>
     public PolicyPreview Stage(long revision, ImmutableArray<PolicyEdit> edits) =>
         StageCore(_registry.Read(), revision, edits, null, null);
 

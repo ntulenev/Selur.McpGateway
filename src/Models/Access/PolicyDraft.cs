@@ -44,7 +44,7 @@ public sealed record PolicyDraft(
     public static PolicyDraft Create(DirectorySnapshot state, ImmutableArray<PolicyEdit> edits, ImmutableArray<Approval> pending)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (edits.IsDefaultOrEmpty || edits.Length > MAX_EDITS || edits.Select(e => e.Target).Distinct().Count() != edits.Length)
+        if (edits.IsDefaultOrEmpty || edits.Length > MAX_EDITS || edits.Select(e => e.Key).Distinct().Count() != edits.Length)
         {
             throw new ArgumentException("Stage up to 32 distinct policy targets.");
         }

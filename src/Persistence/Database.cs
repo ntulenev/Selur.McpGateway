@@ -218,6 +218,28 @@ public sealed class Database : IDatabase
         """,
         """
         ALTER TABLE changes ADD COLUMN review_evidence TEXT;
+        """,
+        """
+        ALTER TABLE agents ADD COLUMN registration TEXT;
+        UPDATE agents SET registration=lower(hex(randomblob(16)));
+        CREATE TRIGGER agent_identity AFTER INSERT ON agents BEGIN
+         UPDATE agents SET registration=lower(hex(randomblob(16))) WHERE id=NEW.id;
+        END;
+        ALTER TABLE tools ADD COLUMN registration TEXT;
+        ALTER TABLE tools ADD COLUMN controls TEXT;
+        UPDATE tools SET registration=lower(hex(randomblob(16))),controls=lower(hex(randomblob(16)));
+        CREATE TRIGGER tool_identity AFTER INSERT ON tools BEGIN
+         UPDATE tools SET registration=lower(hex(randomblob(16))),controls=lower(hex(randomblob(16)))
+         WHERE source=NEW.source AND name=NEW.name;
+        END;
+        CREATE TRIGGER control_identity AFTER UPDATE OF review,projection ON tools
+        WHEN OLD.review<>NEW.review OR OLD.projection<>NEW.projection BEGIN
+         UPDATE tools SET controls=lower(hex(randomblob(16))) WHERE source=NEW.source AND name=NEW.name;
+        END;
+        CREATE TABLE target_revisions(target TEXT PRIMARY KEY,revision INTEGER NOT NULL);
+        CREATE TABLE policy_history(revision INTEGER REFERENCES changes(id) ON DELETE CASCADE,
+         target TEXT,agent TEXT,role TEXT,tool TEXT,version TEXT,delta TEXT NOT NULL, PRIMARY KEY(revision,target));
+        CREATE INDEX policy_version ON policy_history(version);
         """
     ];
 }

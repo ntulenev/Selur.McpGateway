@@ -107,4 +107,9 @@ public sealed record PolicyEdit(
             Enabled = existing != null && !(existing.Expires <= state.AsOf)
         });
     }
+
+    /// <summary>
+    /// Distinguishes approval settings from grants to a role named review.
+    /// </summary>
+    public string Key => (Assignment != null ? "membership/" : Role == null ? "control/" : "grant/") + Target;
 }
