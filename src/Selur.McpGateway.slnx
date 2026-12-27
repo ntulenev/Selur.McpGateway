@@ -7,4 +7,9 @@
   <Project Path="Transport/Transport.csproj" />
   <Project Path="Selur.McpGateway/Selur.McpGateway.csproj" />
   <Project Path="Gateway.Tests/Gateway.Tests.csproj" />
+  <Folder Name="/Demo/">
+    <Project Path="Demo/DemoServer/DemoServer.csproj" />
+    <Project Path="Demo/Issues/Issues.csproj" />
+    <Project Path="Demo/Releases/Releases.csproj" />
+  </Folder>
 </Solution>
