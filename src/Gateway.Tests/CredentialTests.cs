@@ -10,6 +10,22 @@ namespace Selur.McpGateway.Gateway.Tests;
 public sealed class CredentialTests
 {
     [Fact]
+    public async Task DetectsPersistedValuesBeforeAndAfterCheckpointAsync()
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        const string marker = "persisted-test-agent";
+        host.Admin.Create(new(marker));
+        Assert.Throws<Xunit.Sdk.EqualException>(() => host.AssertNotPersisted(marker));
+
+        using var connection = host.Resolve<Persistence.IDatabase>().Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE)";
+        command.ExecuteNonQuery();
+        Assert.Throws<Xunit.Sdk.EqualException>(() => host.AssertNotPersisted(marker));
+    }
+
+    [Fact]
     public async Task RotatesInPlaceWithNoCredentialsInResponsesAuditLogsOrDatabaseAsync()
     {
         await using var jira = new SyntheticService("jira");

@@ -36,7 +36,7 @@ Service credentials live in a dedicated table as ASP.NET Core Data Protection ci
 updates verify the observed policy revision before committing. A second administrator's concurrent change
 requires a fresh discovery. The administrator chooses trusted downstream destinations. Restrict network egress and protect console access accordingly.
 
-Only the source, local name, description, schema and input field names are cached from discovery. No scheduled rediscovery runs. Refresh a service after upstream changes. Granting a tool assumes that its implementation respects the declared scope. Operators should avoid unrestricted query parameters for scoped roles.
+Only the source, local name, description, schema and input field names are cached from discovery. Operators can schedule read-only catalog comparisons for MCP services. A comparison reports drift and leaves the published catalog and grants unchanged. Review the impact and refresh the service to apply changes. Granting a tool assumes that its implementation respects the declared scope. Operators should avoid unrestricted query parameters for scoped roles.
 
 ## Imported services, reviews and delivery
 
