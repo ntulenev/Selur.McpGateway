@@ -41,6 +41,17 @@ Open [the console](http://127.0.0.1:5080/) and paste the operator token. Clear t
 
 The database starts empty. For a self-contained exercise with two synthetic servers, run the [integration tests](docs/experiments.md). No external accounts or keys are required for the tests.
 
+## Named operators
+
+Use **Operators** to issue an individual one-time bearer credential. Administrators manage the gateway.
+Reviewers can inspect records and review requests. ReadOnly operators can inspect records. Revocation applies
+on the next request. The change log records the operator, action and target with each committed edit.
+
+Migrate from the shared bootstrap token by creating an administrator and testing that login in another
+browser. Then set `Operator__BootstrapEnabled=false`, remove `Operator__Token` and restart. For recovery,
+restrict access to loopback, enable bootstrap with a new random token, issue a replacement administrator
+and disable bootstrap again. Keep the token out of command history.
+
 ## Connect a client
 
 1. Open **Services** and choose **Connect service**. Enter a permanent source prefix such as `jira`, the full HTTP MCP endpoint, and the service bearer key. Discovery must succeed before Selur saves anything. Use a separate service credential for each integration.

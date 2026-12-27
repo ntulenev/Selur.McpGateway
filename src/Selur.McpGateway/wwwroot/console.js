@@ -59,6 +59,10 @@ export function createConsole(document, window) {
       },
       body: data ? JSON.stringify(data) : undefined,
     });
+    const permission = response.headers.get("X-Selur-Permission");
+    if (permission) workspace.dataset.permission = permission;
+    if (response.status === 403)
+      throw new Error("Your operator role does not allow this action.");
     if (!response.ok) {
       if (response.status === 401 || response.status === 403)
         throw new Error("The operator token was not accepted.");
@@ -71,7 +75,10 @@ export function createConsole(document, window) {
   async function load() {
     const current = ++generation;
     const name = page();
-    const data = await request(name === "audit" ? "audit" : "state");
+    const data =
+      name === "operators"
+        ? await Promise.all([request("operators"), request("changes")])
+        : await request(name === "audit" ? "audit" : "state");
     if (current !== generation) return;
     for (const link of document.querySelectorAll("nav a")) {
       if (link.hash === "#" + name) link.setAttribute("aria-current", "page");
@@ -90,7 +97,7 @@ export function createConsole(document, window) {
       if (token)
         notify(
           method === "DELETE"
-            ? "Agent removed."
+            ? "Access removed."
             : path === "refresh" && data.key
               ? "Service key rotated."
               : messages[path] || "",
@@ -124,6 +131,7 @@ export function createConsole(document, window) {
     ++generation;
     token = "";
     workspace.hidden = true;
+    delete workspace.dataset.permission;
     explorer.reset();
     inspector.close();
     work.replaceChildren();
