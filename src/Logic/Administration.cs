@@ -348,6 +348,9 @@ public sealed class Administration : IAdministration, IAgentIdentity
     public void CloseHandover(AgentId agent, Guid current, bool cancel) =>
         _registry.CloseHandover(agent, current, cancel);
 
+    /// <inheritdoc/>
+    public AccessReport AccessReview(int days) => _registry.AccessReview(days);
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

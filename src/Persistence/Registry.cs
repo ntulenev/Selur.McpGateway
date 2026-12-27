@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Text.Json;
 
 using Microsoft.AspNetCore.DataProtection;
@@ -45,6 +46,11 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
+        return Read(tx);
+    }
+
+    private DirectorySnapshot Read(SqliteTransaction tx)
+    {
         var agents = tx.Query("SELECT id FROM agents ORDER BY id", r => new AgentId(r.GetString(0)));
         var revision = tx.Revision();
         var services = tx.Query("SELECT id,endpoint,disabled,discovered,binding,binding_id FROM services ORDER BY id",
@@ -83,7 +89,6 @@ public sealed class Registry : IRegistry, ISecretStore
             SELECT s.id,s.capacity,(SELECT count(*) FROM calls c
             WHERE c.source=s.id AND c.outcome='Pending') FROM services s
             """, ReadUsage);
-        tx.Commit();
         return new(agents, services, tools, assignments, grants) { Budgets = budgets, Capacity = capacity, Suspended = suspended, Revision = revision, AsOf = _clock.GetUtcNow() };
     }
 
@@ -698,6 +703,34 @@ public sealed class Registry : IRegistry, ISecretStore
                 throw new ConflictException("This handover is no longer active.");
             }
         });
+    }
+
+    /// <inheritdoc/>
+    public AccessReport AccessReview(int days)
+    {
+        const int maximumDays = 365;
+        if (days is < 1 or > maximumDays)
+        {
+            throw new ArgumentOutOfRangeException(nameof(days));
+        }
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        var state = Read(tx);
+        var from = state.AsOf.AddDays(-days);
+        var coverage = tx.Query("SELECT since FROM attribution_coverage",
+            r => DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(0))).Single();
+        var rows = tx.Query("""
+            WITH identifiers(version,started) AS (
+                SELECT assignment_version,started FROM calls WHERE allowed=1 AND started BETWEEN $p0 AND $p1
+                UNION ALL
+                SELECT grant_version,started FROM calls WHERE allowed=1 AND started BETWEEN $p0 AND $p1
+            )
+            SELECT version,count(*) AS total,max(started) AS latest FROM identifiers GROUP BY version
+            """, r => (Version: r["version"] as string,
+                Usage: new AccessUse((long)r["total"], DateTimeOffset.Parse((string)r["latest"], CultureInfo.InvariantCulture))),
+            from.ToString("O", CultureInfo.InvariantCulture), state.AsOf.ToString("O", CultureInfo.InvariantCulture));
+        return AccessReport.Create(state, from, coverage, rows.Any(r => r.Version == null),
+            rows.Where(r => r.Version != null).ToDictionary(r => r.Version!, r => r.Usage));
     }
 
     private long Write(string action, string target, Action<SqliteTransaction> change)

@@ -24,6 +24,7 @@ internal static class AdminEndpoints
             .InformationalVersion.Split('+')[0];
         app.MapGet("/version", () => Results.Text($"v{version}"));
         var read = app.MapGroup("/api").RequireAuthorization(GatewayAuthentication.OPERATOR);
+        read.MapGet("/access-review", (IAdministration admin, int days) => admin.AccessReview(days));
         read.MapGet("/state", (IAdministration admin) => AdminMapper.Directory(admin.Read()));
         read.MapGet("/audit", (IAdministration admin, long? before, string? query, bool? unresolved) =>
             admin.Search(before, query, unresolved == true).Select(AdminMapper.Call));

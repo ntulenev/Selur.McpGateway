@@ -1,3 +1,4 @@
+import { createAccessReport } from "./access-review.js";
 import { createSuites } from "./suites.js";
 import { createDrafts } from "./drafts.js";
 import { createTimeline } from "./timeline.js";
@@ -681,6 +682,16 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
   return {
+    accessReport: createAccessReport({
+      show,
+      field,
+      fields,
+      dialog,
+      view,
+      request,
+      submit,
+      document,
+    }),
     suites: createSuites({ show, field, fields, view, dialog, request }),
     drafts: createDrafts({
       field,
