@@ -58,7 +58,7 @@ public static class OpenApiReader
                     }
                     try
                     {
-                        result.Add(Read(path, method, name));
+                        result.Add(Read(root, path, method, name));
                     }
                     catch (Exception error) when (error is NotSupportedException or InvalidOperationException or ArgumentException or KeyNotFoundException)
                     {
@@ -75,19 +75,21 @@ public static class OpenApiReader
         }
     }
 
-    private static OperationChoice Read(JsonProperty path, JsonProperty method, string name)
+    private static OperationChoice Read(JsonElement root, JsonProperty path, JsonProperty method, string name)
     {
         var operation = method.Value;
-        if (method.Name != "get" || operation.TryGetProperty("requestBody", out _))
+        var writes = method.Name == "post";
+        if (path.Name == RestBinding.OutcomePath || !writes && (method.Name != "get" || operation.TryGetProperty("requestBody", out _)))
         {
-            throw new NotSupportedException("Only a GET without a body is supported.");
+            throw new NotSupportedException("Use a scoped GET or an explicitly supported status transition.");
         }
+        const int writeParameters = 2;
         if (path.Value.TryGetProperty("parameters", out _) ||
-            !operation.TryGetProperty("parameters", out var parameters) || parameters.GetArrayLength() != 1)
+            !operation.TryGetProperty("parameters", out var parameters) || parameters.GetArrayLength() != (writes ? writeParameters : 1))
         {
             throw new NotSupportedException("Declare one project path parameter on the operation.");
         }
-        var parameter = parameters[0];
+        var parameter = parameters.EnumerateArray().Single(p => p.GetProperty("in").GetString() == "path");
         var field = parameter.GetProperty("name").GetString()!;
         var input = parameter.GetProperty("schema");
         if (parameter.GetProperty("in").GetString() != "path" || !parameter.GetProperty("required").GetBoolean() ||
@@ -103,6 +105,11 @@ public static class OpenApiReader
             required = new[] { "project" },
             additionalProperties = false
         });
+        var retention = 0;
+        if (writes)
+        {
+            (schema, retention) = Transition(root, operation, input, parameters);
+        }
         var shape = operation.GetProperty("responses").GetProperty("200").GetProperty("content")
             .GetProperty("application/json").GetProperty("schema");
         var fields = shape.GetProperty("properties").EnumerateObject()
@@ -112,8 +119,44 @@ public static class OpenApiReader
         {
             throw new NotSupportedException("The 200 response needs scalar JSON properties.");
         }
-        _ = new RestBinding(name, path.Name, field, [fields[0]], schema);
-        return new(name, path.Name, field, fields, schema, null);
+        _ = new RestBinding(name, path.Name, field, [fields[0]], schema, retention);
+        return new(name, path.Name, field, fields, schema, null) { RetentionHours = retention };
+    }
+
+    private static (string Schema, int Hours) Transition(JsonElement root, JsonElement operation,
+        JsonElement project, JsonElement parameters)
+    {
+        if (!operation.TryGetProperty("x-selur-idempotency-hours", out var window) ||
+            !window.TryGetInt32(out var hours) || hours <= 0 ||
+            !operation.TryGetProperty("x-selur-outcome-path", out var path) || path.GetString() != RestBinding.OutcomePath ||
+            !root.GetProperty("paths").TryGetProperty(RestBinding.OutcomePath, out var lookup) ||
+            !lookup.TryGetProperty("get", out _) ||
+            !parameters.EnumerateArray().Any(p => p.GetProperty("name").GetString() == "Idempotency-Key"
+                && p.GetProperty("in").GetString() == "header" && p.GetProperty("required").GetBoolean()
+                && p.GetProperty("schema").GetProperty("type").GetString() == "string"))
+        {
+            throw new NotSupportedException("Declare a verified idempotency window, header and independent outcome lookup.");
+        }
+        var body = operation.GetProperty("requestBody");
+        var shape = body.GetProperty("content").GetProperty("application/json").GetProperty("schema");
+        var properties = shape.GetProperty("properties");
+        var status = properties.GetProperty("status");
+        if (!body.GetProperty("required").GetBoolean() || shape.GetProperty("type").GetString() != "object" ||
+            shape.EnumerateObject().Any(p => p.Name is not ("properties" or "type" or "required" or "additionalProperties")) ||
+            shape.GetProperty("required").EnumerateArray().Single().GetString() != "status" ||
+            properties.EnumerateObject().Count() != 1 || status.GetProperty("type").GetString() != "string" ||
+            status.EnumerateObject().Any(p => p.Name is not ("type" or "enum")) ||
+            status.GetProperty("enum").EnumerateArray().Any(v => string.IsNullOrWhiteSpace(v.GetString())))
+        {
+            throw new NotSupportedException("Require exactly one status field with an explicit string enum.");
+        }
+        return (JsonSerializer.Serialize(new
+        {
+            type = "object",
+            properties = new { project, status },
+            required = new[] { "project", "status" },
+            additionalProperties = false
+        }), hours);
     }
 
     private static void RejectReferences(JsonElement value)

@@ -28,10 +28,12 @@ export function createImport({
           parameter: data.parameter,
           fields: selected.filter((row) => row.checked).map((row) => row.value),
           key: data.key || null,
+          confirmWrite: confirmation.checked,
           revision,
         };
         if (!payload.fields.length)
           throw new Error("Choose at least one result field.");
+        const summary = notice.textContent;
         const preview = await request("openapi/preview", "POST", payload);
         show("Review catalog change", "Import tool", async () => {
           await send("openapi", payload);
@@ -39,6 +41,7 @@ export function createImport({
         fields.append(
           node("strong", preview.change + " · " + preview.tool),
           node("code", route.textContent),
+          ...(payload.confirmWrite ? [node("p", summary)] : []),
           node("p", "Destination · " + payload.endpoint),
           node("p", "Project parameter · " + payload.parameter),
           node("p", "Result fields · " + payload.fields.join(", ")),
@@ -78,10 +81,24 @@ export function createImport({
       const parameter = field("Bind project to", "parameter", { items: [] });
       const output = node("div", null, "selection");
       fields.append(node("strong", "Release these fields"), output);
+      const warning = node("label", null, "check");
+      const confirmation = node("input");
+      confirmation.type = "checkbox";
+      const notice = node("span");
+      warning.append(confirmation, notice);
+      fields.append(warning);
       let selected = [];
       operation.onchange = () => {
         const choice = valid.find((c) => c.name === operation.value);
-        route.textContent = "GET " + choice.route;
+        const writes = choice.retentionHours > 0;
+        route.textContent = (writes ? "POST " : "GET ") + choice.route;
+        warning.hidden = !writes;
+        confirmation.required = writes;
+        confirmation.checked = false;
+        notice.textContent =
+          "I verified independent lookup and " +
+          choice.retentionHours +
+          " hours of duplicate protection. Every write requires approval.";
         parameter.replaceChildren(node("option", choice.parameter));
         output.replaceChildren();
         selected = choice.fields.map((name) => {

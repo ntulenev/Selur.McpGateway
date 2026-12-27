@@ -39,4 +39,9 @@ public sealed record ToolResponse(
     /// Gets the approved structured result fields.
     /// </summary>
     public string[] Projection { get; init; } = [];
+
+    /// <summary>
+    /// Gets whether disabling human review is prohibited.
+    /// </summary>
+    public bool MandatoryReview { get; init; }
 }

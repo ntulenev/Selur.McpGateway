@@ -41,5 +41,8 @@ public interface IToolServer
     /// <param name="cancellationToken">
     /// Signals cancellation.
     /// </param>
-    Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolDefinition tool, ImmutableArray<Argument> arguments, CancellationToken cancellationToken);
+    /// <param name="correlation">
+    /// The persisted attempt identifier.
+    /// </param>
+    Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolDefinition tool, ImmutableArray<Argument> arguments, string correlation, CancellationToken cancellationToken);
 }

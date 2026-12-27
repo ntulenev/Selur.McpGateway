@@ -27,4 +27,11 @@ public sealed record OperationChoice(
     string Parameter,
     string[] Fields,
     string Schema,
-    string? Reason);
+    string? Reason)
+{
+
+    /// <summary>
+    /// Gets the destination idempotency window, zero for a read.
+    /// </summary>
+    public int RetentionHours { get; init; }
+}

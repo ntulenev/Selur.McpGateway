@@ -25,7 +25,7 @@ public static class AdminMapper
             [.. state.Services.Select(s => new ServiceResponse(s.Id.Value, s.Endpoint.Address.AbsoluteUri)
             { Disabled = s.Disabled, Discovered = s.Discovered, ImportedFields = s.Binding?.Fields.ToArray() })],
             [.. state.Tools.Select(t => new ToolResponse(t.Id.Source.Value, t.Id.Name.Value, t.Description,
-                [.. t.Parameters.Select(p => p.Value)], [.. t.Required.Select(p => p.Value)]) { Supported = t.Supported, Review = t.Review, Projection = [.. t.Projection.Select(f => f.Value)] })],
+                [.. t.Parameters.Select(p => p.Value)], [.. t.Required.Select(p => p.Value)]) { MandatoryReview = t.MandatoryReview, Supported = t.Supported, Review = t.Review, Projection = [.. t.Projection.Select(f => f.Value)] })],
             [.. state.Assignments.Select(a => new AssignmentRequest(a.Agent.Value, a.Role.Value, a.Project.Value) { Expires = a.Expires })],
             [.. state.Grants.Select(g => new PolicyContract(g.Role.Value, g.Tool.Id.Source.Value, g.Tool.Id.Name.Value,
                 [.. g.Rules.Select(r => new RuleContract(r.Name.Value, [.. r.Values]))]) { Expires = g.Expires })])

@@ -26,8 +26,15 @@ public sealed class RestBinding
     /// <param name="schema">
     /// The validated flat input schema.
     /// </param>
-    public RestBinding(string operation, string route, string parameter, ImmutableArray<string> fields, string schema)
+    /// <param name="retentionHours">
+    /// The verified idempotency window, zero for a read.
+    /// </param>
+    public RestBinding(string operation, string route, string parameter, ImmutableArray<string> fields, string schema, int retentionHours = 0)
     {
+        const int maxHours = 8760;
+        ArgumentOutOfRangeException.ThrowIfNegative(retentionHours);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(retentionHours, maxHours);
+        RetentionHours = retentionHours;
         Operation = new ToolName(operation).Value;
         Parameter = new ParameterName(parameter).Value;
         var placeholder = "{" + Parameter + "}";
@@ -51,8 +58,26 @@ public sealed class RestBinding
     /// The immutable source prefix.
     /// </param>
     public ToolDefinition Definition(SourceId source) =>
-        new(new(source, new(Operation)), $"GET {Route}", Schema,
-            [ToolDefinition.ProjectParameter], [ToolDefinition.ProjectParameter]);
+        new(new(source, new(Operation)), $"{(Writes ? "POST" : "GET")} {Route}", Schema, Inputs, Inputs)
+        { MandatoryReview = Writes, Review = Writes };
+
+    private ImmutableArray<ParameterName> Inputs => Writes ?
+        [ToolDefinition.ProjectParameter, new("status")] : [ToolDefinition.ProjectParameter];
+
+    /// <summary>
+    /// Gets how long the service stores each operation reference.
+    /// </summary>
+    public int RetentionHours { get; }
+
+    /// <summary>
+    /// Indicates an explicitly bound status change.
+    /// </summary>
+    public bool Writes => RetentionHours > 0;
+
+    /// <summary>
+    /// The independent read endpoint for the transition profile.
+    /// </summary>
+    public static string OutcomePath => "/operations/{reference}";
 
     /// <summary>
     /// Gets the imported operation identifier.
@@ -87,7 +112,7 @@ public sealed class RestBinding
     /// </param>
     public bool Matches(RestBinding other) =>
         other != null && Operation == other.Operation && Route == other.Route && Parameter == other.Parameter &&
-        Schema == other.Schema && Fields.SequenceEqual(other.Fields);
+        RetentionHours == other.RetentionHours && Schema == other.Schema && Fields.SequenceEqual(other.Fields);
 
     private const int MAX_PATH = 512;
     private const int MAX_FIELDS = 32;

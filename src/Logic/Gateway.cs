@@ -79,7 +79,7 @@ public sealed class Gateway : IGateway
         try
         {
             var key = _secrets.Get(service);
-            var reply = await _servers.InvokeAsync(service, key, tool, arguments, cancellationToken)
+            var reply = await _servers.InvokeAsync(service, key, tool, arguments, entry.Correlation, cancellationToken)
                 .ConfigureAwait(false);
             outcome = reply.Withheld ? "Response withheld" : reply.Failed ? "Failed" : "Succeeded";
             return reply;
