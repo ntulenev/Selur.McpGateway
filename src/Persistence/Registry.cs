@@ -487,6 +487,43 @@ public sealed class Registry : IRegistry, ISecretStore
         });
     }
 
+    /// <inheritdoc/>
+    public ImmutableArray<PolicySuite> Suites()
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("SELECT * FROM current_suites ORDER BY name",
+            r => new PolicySuite((string)r["name"], (long)r["version"], (long)r["required"] != 0,
+                JsonSerializer.Deserialize<ImmutableArray<PolicyCase>>((string)r["examples"])));
+    }
+
+    /// <inheritdoc/>
+    public PolicySuite SaveSuite(PolicySuite suite)
+    {
+        ArgumentNullException.ThrowIfNull(suite);
+        suite.Validate();
+        const int maxSuites = 20;
+        var examples = JsonSerializer.Serialize(suite.Cases);
+        using var writer = _database.Writer.EnterScope();
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        var current = tx.Query("SELECT version FROM current_suites WHERE name=$p0",
+            r => r.GetInt64(0), suite.Name).SingleOrDefault();
+        if (current != suite.Version)
+        {
+            throw new ConflictException("Reload the current test suite before saving.");
+        }
+        if (current == 0 && tx.Query("SELECT count(*) FROM current_suites", r => r.GetInt32(0)).Single() >= maxSuites)
+        {
+            throw new ConflictException("Update one of the existing 20 suites.");
+        }
+        var saved = suite with { Version = current + 1 };
+        tx.Execute("INSERT INTO policy_suites VALUES ($p0,$p1,$p2,$p3,$p4,$p5)",
+            saved.Name, saved.Version, saved.Required, examples, _actor.Name, _clock.GetUtcNow().ToUnixTimeMilliseconds());
+        tx.Commit();
+        return saved;
+    }
+
     private long Write(string action, string target, Action<SqliteTransaction> change)
     {
         using var writer = _database.Writer.EnterScope();

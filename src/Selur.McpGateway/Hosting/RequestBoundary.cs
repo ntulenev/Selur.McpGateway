@@ -22,10 +22,11 @@ internal static class RequestBoundary
     {
         var request = context.Request;
         const int importLimit = 1024 * 1024;
-        if (request.Path.StartsWithSegments("/api/openapi") &&
+        const int suiteLimit = 96 * 1024;
+        if ((request.Path.StartsWithSegments("/api/openapi") || request.Path.StartsWithSegments("/api/suites")) &&
             context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
         {
-            size.MaxRequestBodySize = importLimit;
+            size.MaxRequestBodySize = request.Path.StartsWithSegments("/api/suites") ? suiteLimit : importLimit;
         }
         var local = context.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip);
         var origin = request.Headers.Origin;

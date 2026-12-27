@@ -247,4 +247,17 @@ public interface IRegistry
     /// Whether to include only items due within two minutes.
     /// </param>
     ImmutableArray<Approval> Waiting(bool expiring);
+
+    /// <summary>
+    /// Lists the current revision of each policy test suite.
+    /// </summary>
+    ImmutableArray<PolicySuite> Suites();
+
+    /// <summary>
+    /// Saves a revision after checking the previous version.
+    /// </summary>
+    /// <param name="suite">
+    /// The proposed examples and observed revision.
+    /// </param>
+    PolicySuite SaveSuite(PolicySuite suite);
 }

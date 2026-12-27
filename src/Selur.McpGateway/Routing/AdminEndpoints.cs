@@ -140,6 +140,9 @@ internal static class AdminEndpoints
             admin.RecordFinding(correlation, input.Result, input.Evidence);
             return Results.NoContent();
         });
+        api.MapGet("/suites", (IAdministration admin) => admin.Suites().Select(SuiteRequest.From));
+        api.MapPost("/suites", (SuiteRequest input, IAdministration admin) =>
+            SuiteRequest.From(admin.SaveSuite(input.ToSuite())));
         api.MapPost("/drafts", (DraftRequest input, IPolicyEditor editor) =>
         {
             ArgumentNullException.ThrowIfNull(input.Edits);
