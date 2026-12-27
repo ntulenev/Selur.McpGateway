@@ -1,0 +1,69 @@
+# Selur 1.x compatibility contract
+
+## Deployment
+
+The supported profile is one .NET 10 ASP.NET Core process on Windows x64 or Linux x64, with a private local
+SQLite database and a durable ASP.NET Core Data Protection key ring. Use HTTPS beyond loopback. Use a single
+writer per database. A second process can mistake active dispatches for interrupted calls. The browser
+acceptance target is Chromium on desktop and at 390 CSS pixels. Browser storage never holds the bearer token.
+
+Public probes are `GET /health` (process), `GET /ready` (registry readable) and `GET /version` (plain text
+`vMAJOR.MINOR.PATCH`, including a prerelease suffix when applicable). A ready gateway can have an offline
+service. Use the operator metrics and call history to diagnose individual sources.
+
+[Configuration and deployment](../README.md#deployment-and-storage) and [recovery](recovery.md) cover
+startup, secret storage, upgrade and rollback. Config keys, defaults, API paths and required field meanings
+are stable within 1.x. Minor versions may add endpoints, optional fields and outcome labels. Clients should
+ignore unknown fields and treat unknown outcomes as requiring investigation. Breaking changes require a
+major version with migration notes. Security fixes may close previously accepted unsafe inputs in any
+release. Never downgrade a live database. Internal tables and browser modules are implementation details.
+
+## MCP profile
+
+Use Streamable HTTP at `/mcp` with an agent bearer token on every request. The supported operations are
+initialization, tool discovery and tool calls. Refresh the client inventory after grants change. Revocations
+are checked on the next request even with a cached inventory. Reconnect with the new token after rotation.
+Tools use `source__name`. Only one complete grant can authorize a call. Projects and field names are
+case-sensitive. The project parameter must be a string and exactly match an assignment. The reserved
+`global` assignment is for tools without a project selector.
+
+Inputs are flat objects containing strings, Booleans or decimal numbers. The schema subset includes
+`type`, `properties`, `required`, Boolean `additionalProperties`, scalar `enum`, `minimum`, `maximum`,
+`minLength` and `maxLength`. Unknown arguments are always denied. String allowlists use exact matches.
+Output is text or projected structured JSON returned as text. Use only trusted upstream services.
+Free text can include sensitive content. Field selection cannot anonymize information inside a selected value.
+
+Clients should inspect the tool error indicator. A review reference means no dispatch has occurred.
+After approval, retry the same operation once. A timeout, withheld result or a broken connection can follow
+a successful remote write. Consult the service before another attempt. The gateway makes no exactly-once
+guarantee across systems.
+
+## Operator API
+
+Use an operator bearer token and JSON under `/api`. All three permissions can inspect the following resources.
+The response to an invalid credential is HTTP 401. Insufficient permission returns 403.
+
+| Method and path | Contract |
+| --- | --- |
+| GET `/state` | Accounts, suspension, sources, tools, grants, assignments and usage |
+| GET `/audit?before=123&query=CORE` | Up to 200 rows, newest first. Both parameters are optional. Search agent, qualified tool or correlation ID. Use the last sequence as the exclusive next cursor. |
+| GET `/metrics`, `/operators`, `/changes`, `/approvals` | Service aggregates, named operators, recent changes and redacted review records |
+| POST `/preview` | Supply agent, qualified tool and arguments. Only the access policy is simulated. |
+
+Reviewers and administrators can POST `/approvals/{id}` with an `approve` Boolean and a reason from
+`Verified`, `Scheduled change`, `Outside scope` or `Insufficient evidence`. The reference expires on
+policy change, permission expiry or the ten-minute deadline, whichever comes first.
+
+The remaining routes require Administrator. See the [request types](../src/Transport/Contracts) and
+[endpoint definitions](../src/Selur.McpGateway/Routing/AdminEndpoints.cs) for the JSON contracts.
+
+| Resource | Operations |
+| --- | --- |
+| Operators | POST `/operators` with name and permission (`Administrator`, `Reviewer`, `ReadOnly`). DELETE `/operators/{name}`. |
+| Agents | POST `/agents`, `/agents/{agent}/rotate`, `/agents/{agent}/suspension/{bool}`, `/agents/{agent}/budget/{limit}`. DELETE `/agents/{agent}`. |
+| Services | POST `/services`, `/refresh`, `/services/{source}/compare`, `/services/{source}/suspension/{bool}`, `/services/{source}/capacity/{limit}`. DELETE `/services/{source}`. |
+| Policy | POST `/assign`, `/revoke`, `/grant`, `/deny` or `/review`. Use an ISO 8601 UTC timestamp for optional `expires`. Assignment and grant updates replace the prior rule. |
+
+Account creation and agent rotation return the token once. Keep tokens out of URLs and request logs.
+An operator cannot revoke their own named identity. Use the [bootstrap recovery procedure](../README.md#named-operators)
+to replace a lost administrator.

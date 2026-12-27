@@ -974,3 +974,16 @@ td .actions {
     column-gap: 8px;
   }
 }
+
+#console:is([data-permission="Reviewer"], [data-permission="ReadOnly"])
+  #work
+  header
+  .actions
+  button:not(.open) {
+  display: none;
+}
+@media (max-width: 900px) {
+  td .actions {
+    flex-wrap: wrap;
+  }
+}

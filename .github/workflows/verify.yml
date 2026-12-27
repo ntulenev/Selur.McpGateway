@@ -45,6 +45,13 @@ jobs:
       - run: npx playwright install chromium
         if: runner.os == 'Windows'
       - run: dotnet publish src/Selur.McpGateway -c Release --no-restore -o artifacts/publish
+      - uses: actions/checkout@v4
+        with:
+          ref: 23269dd59e6f205c26ad52866b9d89a6027a3982
+          path: artifacts/legacy-source
+          persist-credentials: false
+      - run: dotnet publish artifacts/legacy-source/src/Selur.McpGateway -c Release -o artifacts/pilot/legacy
+      - run: node tests/pilot.mjs
       - run: npx playwright test --reporter=list,html
         env:
           PLAYWRIGHT_HTML_OPEN: never

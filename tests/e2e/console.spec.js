@@ -12,6 +12,7 @@ test("operator registers a client, connects a service, grants access and revokes
   page,
   request,
 }) => {
+  test.setTimeout(75000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const key = randomUUID();
@@ -178,6 +179,70 @@ test("operator registers a client, connects a service, grants access and revokes
     await click("Reset");
     await expect(page.locator("tbody tr")).toHaveCount(2);
     await expect(page.locator("body")).not.toContainText(key);
+    await click("Full history");
+    await expect(
+      page.getByRole("button", { name: "Export page" }),
+    ).toBeVisible();
+    await nav("Agents");
+    await click("Manage");
+    await click("Suspend");
+    await expect(page.getByText("Suspended", { exact: true })).toBeVisible();
+    await click("Manage");
+    await click("Resume");
+    await click("Budget");
+    await page.getByRole("spinbutton").fill("20");
+    await click("Save limit");
+    await expect(
+      page.getByRole("button", { name: /Budget .*20/ }),
+    ).toBeVisible();
+    await nav("Services");
+    await click("Rediscover");
+    await expect(page.getByText("No changes detected.")).toBeVisible();
+    await click("Cancel");
+    await click("Controls");
+    await page.getByLabel("Human approval").selectOption("Required");
+    await click("Save controls");
+    await expect(page.getByText("Approval on")).toBeVisible();
+    await nav("Access");
+    await click("Assign role");
+    await fill("Role", "development");
+    await fill("Project", "CORE");
+    await click("Assign");
+    await click("Test access");
+    await page
+      .getByLabel("Arguments (JSON)")
+      .fill('{"project":"CORE","status":"Done"}');
+    await click("Check policy");
+    await expect(
+      page.getByText("Granted by development in CORE."),
+    ).toBeVisible();
+    await click("Cancel");
+    expect(await call()).toContain("Approval required");
+    await nav("Approvals");
+    await click("Review");
+    await page.getByLabel("Decision").selectOption("Approve");
+    await click("Record decision");
+    await expect(page.getByText(/Approved · @bootstrap/)).toBeVisible();
+    expect(await call()).toContain("Done");
+    expect(calls).toHaveLength(2);
+    await nav("Metrics");
+    await expect(page.locator("tbody")).toContainText("jira");
+    await nav("Operators");
+    await click("+ Add operator");
+    await fill("Operator name", "auditor");
+    await click("Issue token");
+    const viewer = await page.locator("output").innerText();
+    await click("Done");
+    await click("Sign out");
+    await fill("Operator token", viewer);
+    await page.getByRole("button", { name: /Open console/ }).click();
+    await expect(
+      page.getByText("auditor", { exact: true }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "+ Add operator" }),
+    ).toHaveCount(0);
+    await nav("Audit log");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator("aside .version")).toBeVisible();
     await expect(page.locator("tbody .status").first()).toBeInViewport();
@@ -186,7 +251,9 @@ test("operator registers a client, connects a service, grants access and revokes
       animations: "disabled",
     });
     await click("Sign out");
-    await expect(page.getByLabel("Operator token")).toBeVisible();
+    await expect(
+      page.getByLabel("Operator token", { exact: true }),
+    ).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     server.closeAllConnections();
