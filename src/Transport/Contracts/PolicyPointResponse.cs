@@ -41,6 +41,14 @@ public sealed record PolicyPointResponse(
             item.Registration?.Value,
             item.Version?.Value,
             item.Generation,
-            item.Controls?.Value);
+            item.Controls?.Value)
+        {
+            Projection = item.Projection?.Select(field => field.Value).ToArray()
+        };
     }
+
+    /// <summary>
+    /// Gets recorded output fields, or null when no projection was captured.
+    /// </summary>
+    public string[]? Projection { get; init; }
 }

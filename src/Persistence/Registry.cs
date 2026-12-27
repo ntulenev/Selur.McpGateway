@@ -120,7 +120,10 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         ImmutableArray<ParameterName> projection = default)
     {
         ArgumentNullException.ThrowIfNull(tool);
-        _writer.Write(required ? "Require approval" : "Disable approval",
+        var action = projection.IsDefault
+            ? required ? "Require approval" : "Disable approval"
+            : "Update approval and output settings";
+        _writer.Write(action,
             tool.Qualified, tx =>
         {
             var mapping = tx.Query("SELECT binding FROM services WHERE id=$p0",

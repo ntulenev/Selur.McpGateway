@@ -92,4 +92,41 @@ public sealed class PolicyJournalTests
         host.Accounts.Create(other.Agent);
         Assert.Throws<ConflictException>(() => editor.Revert(beforeRecreation, [extra.Key]));
     }
+
+    [Fact]
+    public async Task HistoryReversesOnlyAnActualApprovalChangeAndKeepsOutputAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        await host.RegisterAsync(jira);
+        var tool = new ToolId(new("jira"), new("read"));
+        host.Admin.Review(tool, false, [new("result")]);
+        await host.RestartAsync();
+        var editor = host.Resolve<IPolicyEditor>();
+        var item = editor.History(new(Tool: "jira__read"))[0];
+        var change = Assert.Single(item.Changes);
+        Assert.Empty(change.Before.Projection!.Value);
+        Assert.Equal("result", Assert.Single(change.After.Projection!.Value).Value);
+        Assert.False(change.SupportsReversal());
+        var legacy = change with
+        {
+            Before = change.Before with { Projection = null },
+            After = change.After with { Projection = null }
+        };
+        Assert.False(legacy.SupportsReversal());
+        Assert.Throws<ConflictException>(() =>
+            editor.Revert(item.Revision, [change.After.Edit.Key]));
+
+        host.Admin.Review(tool, true, [new("other")]);
+        var mixed = editor.History(new(Tool: "jira__read"))[0];
+        var control = Assert.Single(mixed.Changes);
+        Assert.True(control.SupportsReversal());
+        var preview = editor.Revert(mixed.Revision, [control.After.Edit.Key]);
+        editor.Publish(preview.Id);
+        var current = host.Admin.Read().Tools.Single(t => t.Id == tool);
+        Assert.False(current.Review);
+        Assert.Equal("other", Assert.Single(current.Projection).Value);
+    }
 }

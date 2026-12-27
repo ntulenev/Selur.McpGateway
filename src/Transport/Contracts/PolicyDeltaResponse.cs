@@ -26,6 +26,14 @@ public sealed record PolicyDeltaResponse(
         ArgumentNullException.ThrowIfNull(item);
         return new(
             PolicyPointResponse.From(item.Before),
-            PolicyPointResponse.From(item.After));
+            PolicyPointResponse.From(item.After))
+        {
+            SupportsReversal = item.SupportsReversal()
+        };
     }
+
+    /// <summary>
+    /// Indicates that at least one setting is eligible for a reverse comparison.
+    /// </summary>
+    public bool SupportsReversal { get; init; }
 }

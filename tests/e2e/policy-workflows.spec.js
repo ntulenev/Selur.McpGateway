@@ -310,3 +310,53 @@ test("preview, draft comparison and saved tests preserve exact numeric limits", 
     /1\.0000000000000001/,
   );
 });
+
+test("history shows output changes and offers reversal only for changed approval", async ({
+  page,
+  request,
+}) => {
+  const call = api(request);
+  await connect(call, "controls");
+  const settings = {
+    source: "controls",
+    tool: "transition",
+    review: false,
+    projection: ["result"],
+  };
+  await call("review", settings);
+  const revision = (await call("state")).revision;
+  const data = await call("policy-history?revision=" + revision);
+  const change = data[0].changes[0];
+  expect(change.supportsReversal).toBe(false);
+  expect(change.after.projection).toEqual(["result"]);
+  const blocked = await request.post(
+    "/api/policy-history/" + revision + "/reverse",
+    {
+      headers: { Authorization: "Bearer " + process.env.SELUR_TEST_TOKEN },
+      data: [change.after.edit.key],
+    },
+  );
+  expect(blocked.status()).toBe(409);
+  expect((await call("state")).revision).toBe(revision);
+  await call("review", { ...settings, review: true, projection: ["other"] });
+  await openAccess(page);
+  await page.getByRole("link", { name: "Operators", exact: true }).click();
+  await click(page, "Policy history");
+  const entries = page
+    .getByRole("dialog")
+    .locator("details")
+    .filter({ hasText: "review/controls__transition" });
+  await expect(entries).toHaveCount(2);
+  const entry = entries.nth(1);
+  await entry.locator("summary").click();
+  await expect(entry).toContainText("Output · result");
+  await expect(entry).toContainText("Approval was unchanged");
+  await expect(entry.getByRole("checkbox")).toHaveCount(0);
+  await expect(
+    entry.getByRole("button", { name: "Compare reversal" }),
+  ).toHaveCount(0);
+  const mixed = entries.first();
+  await mixed.locator("summary").click();
+  await expect(mixed).toContainText("Reversal changes approval only");
+  await expect(mixed.getByRole("checkbox")).toBeVisible();
+});

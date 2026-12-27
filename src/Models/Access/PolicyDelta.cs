@@ -11,4 +11,13 @@ namespace Selur.McpGateway.Models.Access;
 /// </param>
 public sealed record PolicyDelta(
     PolicyPoint Before,
-    PolicyPoint After);
+    PolicyPoint After)
+{
+
+    /// <summary>
+    /// Determines whether the stored edit can reverse any part of this change.
+    /// </summary>
+    public bool SupportsReversal() =>
+        After.Edit.Assignment != null || After.Edit.Role != null ||
+        Before.Edit.Enabled != After.Edit.Enabled;
+}

@@ -75,22 +75,52 @@ export function createHistory(workspace) {
             section.append(node("small", "Summary only"));
           for (const change of item.changes) {
             const line = node("section");
-            const check = node("input");
-            check.type = "checkbox";
-            check.value = change.after.edit.key;
-            const label = node("label", null, "check");
-            label.append(check, node("strong", change.after.edit.target));
-            line.append(label);
+            const target = node("strong", change.after.edit.target);
+            if (change.supportsReversal) {
+              const check = node("input");
+              check.type = "checkbox";
+              check.value = change.after.edit.key;
+              const label = node("label", null, "check");
+              label.append(check, target);
+              line.append(label);
+            } else {
+              line.append(
+                target,
+                node(
+                  "p",
+                  "Approval was unchanged. Output settings must be edited separately.",
+                ),
+              );
+            }
+            if (
+              change.supportsReversal &&
+              !change.after.edit.assignment &&
+              !change.after.edit.role
+            )
+              line.append(
+                node(
+                  "p",
+                  "Reversal changes approval only. Current output settings will stay in place.",
+                ),
+              );
             for (const [label, point] of [
               ["Before", change.before],
               ["After", change.after],
             ]) {
               line.append(node("p", label + " · " + point.edit.summary));
+              if (point.projection)
+                line.append(
+                  node(
+                    "p",
+                    "Output · " +
+                      (point.projection.join(", ") || "Trusted text"),
+                  ),
+                );
               if (point.version) line.append(node("code", point.version));
             }
             section.append(line);
           }
-          if (item.changes.length) {
+          if (item.changes.some((change) => change.supportsReversal)) {
             const issue = node("p", null, "error");
             const reverse = button("Compare reversal", async () => {
               reverse.disabled = true;
