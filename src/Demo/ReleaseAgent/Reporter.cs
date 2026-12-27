@@ -52,7 +52,7 @@ internal sealed class Reporter(IOptions<AgentOptions> options, IReleaseModel mod
             if (result.IsError == true || result.Content is not [TextContentBlock text])
                 throw new InvalidDataException("Gateway read failed.");
 
-            Console.WriteLine($"Selur / {name} / {PROJECT} → {text.Text}");
+            Console.WriteLine($"Selur / {name} / {PROJECT} -> {text.Text}");
             return text.Text;
         }
 

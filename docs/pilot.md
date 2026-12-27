@@ -1,5 +1,21 @@
 # Compatibility pilot
 
+## Standalone release agent
+
+Follow the [README example](../README.md#try-the-agent-demo) to run all four processes locally. The agent sees a gateway catalog and sends function calls through Selur. An in-memory HTTP handler supplies model responses by default. It checks the strict schemas and both synthetic results before returning a fixed recommendation. The live path uses the same catalog, policy and HTTP request builder. Use a model with strict function calling support. The wording and order of reads may vary.
+
+| Check | Expected evidence |
+| --- | --- |
+| Discovery | Only `issues__read` and `releases__read` appear. Both local tools are named `read`. |
+| Release report | The reporter calls each server once for `CORE`. Both audit rows show `Succeeded`. |
+| Wrong project | A direct MCP call with the agent token for `OTHER` returns `Access denied.` |
+| Revocation | The same token and a known name fail for `CORE` after the role is removed. |
+| Isolation | Both denial rows are present. Neither server receives another MCP request. |
+
+`-Live` requires an API key in the shell. A missing key, failed model request, unexpected catalog, duplicate tool or invalid argument stops the run. There is no fallback to direct service calls. CI uses offline responses on both operating systems. The test verifies dispatch and audit evidence. Evaluate the live recommendation separately. Use synthetic inputs only.
+
+## Upgrade and rollback
+
 The [pilot](../tests/pilot.mjs) starts a loopback MCP server with independent random credentials, restores
 a populated v0.2.1 installation into a fresh directory, upgrades it, verifies an authenticated read and
 issues 50 reads and 50 writes through four concurrent clients. It restores an untouched copy into a third
@@ -67,17 +83,18 @@ the reference host only.
 
 ## Repeat the checks
 
-From the repository root with the v0.2.1 and v0.9.0 Git tags, PowerShell 7, .NET 10 and Node.js installed, run the
-following. Omit the optional Selkie path to run only the portable upgrade and mixed workload.
+For the standalone pilot, use PowerShell 7.4 or newer and .NET 10. For the upgrade drill, also
+install Node.js and fetch the baseline Git tag. From the repository root run
 
 ```powershell
-./build/Test-Pilot.ps1 -Selkie ../Selkie
-./build/Test-Pilot.ps1 -FromVersion v0.9.0 -Selkie ../Selkie
+./demo/Start-Demo.ps1
+./build/Test-Pilot.ps1 -FromVersion v1.15.0
 dotnet test src/Gateway.Tests -c Release --filter Category=Measurement --logger "console;verbosity=detailed"
 ```
 
-The optional check requires Codex CLI on PATH. It creates a temporary local Codex home and uses the
-Selkie source checkout only for the two inspector files. All calls use synthetic services.
+The historical client probe is available separately by adding `-Selkie ../Selkie` to Test-Pilot.ps1.
+That optional probe needs Codex CLI on PATH. It creates a temporary local Codex home and uses
+the Selkie source checkout for the two inspector files. All calls use synthetic services.
 The [verification workflow](../.github/workflows/verify.yml) runs the portable pilot and SDK tests
 on both Windows and Ubuntu.
 
@@ -89,3 +106,12 @@ load the replacement through the environment. The probe checks activity on both 
 finishes early and expects HTTP 401 on the next old-token request. Restart the Codex process
 with the updated environment and reopen the connection in clients that cache the bearer token.
 The inspector test supplies the new token for each call. It does not exercise a running desktop UI.
+
+## Production review
+
+Arrange an independent security review of the intended deployment before using real credentials or data.
+Give the reviewer the tagged source, a redacted deployment diagram and a synthetic policy export.
+Ask them to check the proxy and operator trust boundary, credential isolation and rotation, project
+binding, revocation of cached tools, downstream response handling, audit redaction, and restoration
+with the correct key ring. Record findings, owners and retest evidence against a specific commit.
+The local demo covers the two read paths and their denials. Production sign-off remains separate.

@@ -45,6 +45,8 @@ jobs:
       - run: npx playwright install chromium
         if: runner.os == 'Windows'
       - run: dotnet publish src/Selur.McpGateway -c Release --no-restore -o artifacts/publish
+      - name: Run isolated agent and MCP servers
+        run: ./demo/Start-Demo.ps1 -NoBuild
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: 23269dd59e6f205c26ad52866b9d89a6027a3982
