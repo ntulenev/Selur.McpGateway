@@ -240,6 +240,14 @@ public sealed class Database : IDatabase
         CREATE TABLE policy_history(revision INTEGER REFERENCES changes(id) ON DELETE CASCADE,
          target TEXT,agent TEXT,role TEXT,tool TEXT,version TEXT,delta TEXT NOT NULL, PRIMARY KEY(revision,target));
         CREATE INDEX policy_version ON policy_history(version);
+        """,
+        """
+        ALTER TABLE operators ADD COLUMN registration TEXT;
+        UPDATE operators SET registration=lower(hex(randomblob(16)));
+        CREATE UNIQUE INDEX operator_registration ON operators(registration);
+        CREATE TABLE proposals(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES operators(registration) ON DELETE CASCADE,
+         author TEXT NOT NULL,title TEXT NOT NULL,version INTEGER NOT NULL,updated INTEGER NOT NULL,plan TEXT NOT NULL);
+        CREATE INDEX private_proposals ON proposals(owner,updated);
         """
     ];
 }

@@ -27,4 +27,9 @@ public sealed record OperatorAccount(
     /// Allows inspection only.
     /// </summary>
     public const string READ = "ReadOnly";
+
+    /// <summary>
+    /// Gets the durable identity of a named operator.
+    /// </summary>
+    public string? Registration { get; init; }
 }

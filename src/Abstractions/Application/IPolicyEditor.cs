@@ -88,4 +88,45 @@ public interface IPolicyEditor
     /// The distinct target keys.
     /// </param>
     PolicyPreview Revert(long revision, ImmutableArray<string> keys);
+
+    /// <summary>
+    /// Lists the current administrator's saved proposals.
+    /// </summary>
+    ImmutableArray<Proposal> Proposals();
+
+    /// <summary>
+    /// Renames a proposal if the version still matches.
+    /// </summary>
+    /// <param name="id">
+    /// The saved work item.
+    /// </param>
+    /// <param name="version">
+    /// The expected proposal version.
+    /// </param>
+    /// <param name="title">
+    /// The new label.
+    /// </param>
+    Proposal Rename(Guid id, long version, string title);
+
+    /// <summary>
+    /// Deletes one private version.
+    /// </summary>
+    /// <param name="id">
+    /// The saved work item.
+    /// </param>
+    /// <param name="version">
+    /// The expected proposal version.
+    /// </param>
+    void Discard(Guid id, long version);
+
+    /// <summary>
+    /// Saves the current draft as a private proposal.
+    /// </summary>
+    /// <param name="id">
+    /// The live comparison ID.
+    /// </param>
+    /// <param name="title">
+    /// The private label.
+    /// </param>
+    Proposal Save(Guid id, string title);
 }

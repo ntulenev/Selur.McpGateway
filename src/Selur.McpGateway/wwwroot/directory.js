@@ -268,6 +268,7 @@ export function createDirectory(
 
   function access(state) {
     const actions = [button("Policy tests", editor.suites)];
+    if(editor.named())actions.push(button("Proposals",()=>editor.proposals(state)));
     if (state.agents.length || state.tools.length)
       actions.push(button("Stage changes", () => editor.drafts(state)));
     if (state.agents.length && state.tools.length)

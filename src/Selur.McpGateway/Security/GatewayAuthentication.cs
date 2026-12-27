@@ -65,7 +65,7 @@ internal sealed class GatewayAuthentication : AuthenticationHandler<Authenticati
 
         if (_operators.AuthenticateOperator(token) is { } account)
         {
-            return Task.FromResult(Ticket(account.Id.Value, account.Permission));
+            return Task.FromResult(Ticket(account.Id.Value, account.Permission, account.Registration));
         }
         var agent = _identity.Authenticate(token);
         return Task.FromResult(agent == null
@@ -79,11 +79,16 @@ internal sealed class GatewayAuthentication : AuthenticationHandler<Authenticati
         return base.HandleChallengeAsync(properties);
     }
 
-    private AuthenticateResult Ticket(string name, string role)
+    private AuthenticateResult Ticket(string name, string role, string? registration = null)
     {
         Response.Headers["X-Selur-Permission"] = role;
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.Name, name), new Claim(ClaimTypes.Role, role)], BEARER);
+        if (registration != null)
+        {
+            identity.AddClaim(new(ClaimTypes.NameIdentifier, registration));
+            Response.Headers["X-Selur-Named"] = "true";
+        }
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), BEARER));
     }
 

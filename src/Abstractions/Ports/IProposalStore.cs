@@ -1,0 +1,53 @@
+using System.Collections.Immutable;
+
+using Selur.McpGateway.Models.Access;
+
+namespace Selur.McpGateway.Abstractions.Ports;
+
+/// <summary>
+/// Persists private proposals independently of the live policy revision.
+/// </summary>
+public interface IProposalStore
+{
+
+    /// <summary>
+    /// Lists the current administrator's saved proposals.
+    /// </summary>
+    ImmutableArray<Proposal> Proposals();
+
+    /// <summary>
+    /// Renames a proposal if the version still matches.
+    /// </summary>
+    /// <param name="id">
+    /// The saved work item.
+    /// </param>
+    /// <param name="version">
+    /// The expected proposal version.
+    /// </param>
+    /// <param name="title">
+    /// The new label.
+    /// </param>
+    Proposal Rename(Guid id, long version, string title);
+
+    /// <summary>
+    /// Deletes one private version.
+    /// </summary>
+    /// <param name="id">
+    /// The saved work item.
+    /// </param>
+    /// <param name="version">
+    /// The expected proposal version.
+    /// </param>
+    void Discard(Guid id, long version);
+
+    /// <summary>
+    /// Saves the specified proposal for the acting administrator.
+    /// </summary>
+    /// <param name="title">
+    /// The private label.
+    /// </param>
+    /// <param name="plan">
+    /// The saved policy changes.
+    /// </param>
+    Proposal Save(string title, ProposalPlan plan);
+}

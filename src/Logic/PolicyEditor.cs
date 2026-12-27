@@ -24,8 +24,12 @@ public sealed class PolicyEditor : IPolicyEditor
     /// <param name="clock">
     /// The clock governing review expiration.
     /// </param>
-    public PolicyEditor(IRegistry registry, ICurrentOperator actor, TimeProvider clock)
+    /// <param name="proposals">
+    /// Private proposal storage.
+    /// </param>
+    public PolicyEditor(IRegistry registry, ICurrentOperator actor, TimeProvider clock, IProposalStore proposals)
     {
+        _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _actor = actor ?? throw new ArgumentNullException(nameof(actor));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
@@ -40,7 +44,7 @@ public sealed class PolicyEditor : IPolicyEditor
         var retained = History(new(Revision: revision)).SingleOrDefault()
             ?? throw new ConflictException("This policy revision is no longer available.");
         var state = _registry.Workspace();
-        return Stage(state.Directory.Revision, retained.Reverse(state, keys));
+        return StageCore(state.Directory, state.Directory.Revision, retained.Reverse(state, keys), null, null, $"Reversal of revision {revision}");
     }
 
     /// <inheritdoc/>
@@ -56,7 +60,7 @@ public sealed class PolicyEditor : IPolicyEditor
     }
 
     private PolicyPreview StageCore(DirectorySnapshot state, long revision, ImmutableArray<PolicyEdit> edits,
-        AccessReport? selection, DateTimeOffset? until)
+        AccessReport? selection, DateTimeOffset? until, string source = "Draft")
     {
         if (state.Revision != revision)
         {
@@ -65,8 +69,8 @@ public sealed class PolicyEditor : IPolicyEditor
         var draft = PolicyDraft.Create(state, edits, _registry.ActiveReviews());
         var checks = _registry.Suites().Select(s => s.Check(draft.Before, draft.After));
         var review = selection == null ? null : ReviewEvidence.Compare(draft, selection, until);
-        draft = draft with { Preview = draft.Preview with { Checks = [.. checks], Review = review } };
-        _drafts[_actor.Name] = draft;
+        draft = draft with { Preview = draft.Preview with { Checks = [.. checks], Review = review, Source = selection == null ? source : "Access review" } };
+        _drafts[OperatorKey] = draft;
         return draft.Preview;
     }
 
@@ -82,23 +86,42 @@ public sealed class PolicyEditor : IPolicyEditor
     {
         var draft = Get(id);
         var revision = _registry.Publish(draft);
-        _published[_actor.Name] = (revision, draft);
+        _published[OperatorKey] = (revision, draft);
     }
 
     /// <inheritdoc/>
     public PolicyPreview Reverse(Guid id)
     {
-        if (!_published.TryGetValue(_actor.Name, out var saved) || saved.Draft.Preview.Id != id ||
+        if (!_published.TryGetValue(OperatorKey, out var saved) || saved.Draft.Preview.Id != id ||
             saved.Draft.Preview.Until <= _clock.GetUtcNow())
         {
             throw new ConflictException("No recent publication is available to reverse.");
         }
-        return Stage(saved.Revision, saved.Draft.Inverse);
+        return StageCore(_registry.Read(), saved.Revision, saved.Draft.Inverse, null, null, $"Reversal of revision {saved.Revision}");
     }
+
+    /// <inheritdoc/>
+    public ImmutableArray<Proposal> Proposals() => _proposals.Proposals();
+
+    /// <inheritdoc/>
+    public Proposal Save(Guid id, string title)
+    {
+        var draft = Get(id);
+        var plan = ProposalPlan.Capture(_registry.Workspace(), draft);
+        return _proposals.Save(Proposal.Label(title), plan);
+    }
+
+    /// <inheritdoc/>
+    public Proposal Rename(Guid id, long version, string title) => _proposals.Rename(id, version, Proposal.Label(title));
+
+    /// <inheritdoc/>
+    public void Discard(Guid id, long version) => _proposals.Discard(id, version);
+
+    private string OperatorKey => _actor.Registration is string id ? "named/" + id : _actor.Name;
 
     private PolicyDraft Get(Guid id)
     {
-        if (!_drafts.TryGetValue(_actor.Name, out var draft) || draft.Preview.Id != id ||
+        if (!_drafts.TryGetValue(OperatorKey, out var draft) || draft.Preview.Id != id ||
             draft.Preview.Until <= _clock.GetUtcNow() || draft.Before.Revision != _registry.Read().Revision)
         {
             throw new ConflictException("This comparison is stale. Refresh and review the change again.");
@@ -109,6 +132,7 @@ public sealed class PolicyEditor : IPolicyEditor
     private readonly ConcurrentDictionary<string, PolicyDraft> _drafts = new();
     private readonly ConcurrentDictionary<string, (long Revision, PolicyDraft Draft)> _published = new();
 
+    private readonly IProposalStore _proposals;
     private readonly IRegistry _registry;
     private readonly ICurrentOperator _actor;
     private readonly TimeProvider _clock;
