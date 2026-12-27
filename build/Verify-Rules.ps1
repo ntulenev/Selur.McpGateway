@@ -96,3 +96,6 @@ internal class MisplacedConfiguration
     }
     Write-Output "$project passed"
 }
+
+# The final negative compiler probe is expected to return a nonzero process code.
+exit 0
