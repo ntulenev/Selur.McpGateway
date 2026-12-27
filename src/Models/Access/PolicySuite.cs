@@ -38,6 +38,30 @@ public sealed record PolicySuite(
         }
     }
 
+    /// <summary>
+    /// Evaluates the same cases without reserving or dispatching operations.
+    /// </summary>
+    /// <param name="before">
+    /// The active policy.
+    /// </param>
+    /// <param name="after">
+    /// The policy with all proposed changes.
+    /// </param>
+    public SuiteResult Check(DirectorySnapshot before, DirectorySnapshot after)
+    {
+        ArgumentNullException.ThrowIfNull(before);
+        ArgumentNullException.ThrowIfNull(after);
+        var results = Cases.Select(c =>
+        {
+            var name = c.Tool.Qualified;
+            var live = before.Evaluate(c.Agent, name, c.Arguments);
+            var proposed = after.Evaluate(c.Agent, name, c.Arguments);
+            return new CaseResult(c.Agent.Value, name, c.Expected, live.Result, live.Reason,
+                proposed.Result, proposed.Reason);
+        });
+        return new(Name, Version, Required, [.. results]);
+    }
+
     private const int MAX_CASES = 32;
     private const int MAX_FIELDS = 32;
 }

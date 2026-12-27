@@ -31,6 +31,28 @@ test("operator inspects and imports one scoped OpenAPI operation", async ({
   ).toBeVisible();
   await expect(page.locator("body")).not.toContainText("local-fixture-token");
   await nav("Access");
+  await click("Policy tests");
+  await click("New suite");
+  await page
+    .getByLabel("Suite JSON")
+    .fill(
+      JSON.stringify({
+        name: "sample",
+        version: 0,
+        required: false,
+        cases: [
+          {
+            agent: "reports",
+            tool: "tracker__summary",
+            arguments: { project: "CORE" },
+            expected: "Allow",
+          },
+        ],
+      }),
+    );
+  await click("Save suite");
+  await expect(page.getByRole("dialog")).toContainText("sample · v1");
+  await click("Done");
   await click("Stage changes");
   await page.getByLabel("Policy action").selectOption("Change approval");
   await click("Continue");
@@ -41,6 +63,9 @@ test("operator inspects and imports one scoped OpenAPI operation", async ({
   await click("Compare access");
   await expect(page.getByRole("dialog")).toContainText(
     "Enable review/tracker__summary",
+  );
+  await expect(page.getByRole("dialog")).toContainText(
+    "sample v1 · Advisory · Failed",
   );
   await click("Publish changes");
   await click("Review reverse draft");

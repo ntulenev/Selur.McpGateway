@@ -451,9 +451,24 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         ArgumentNullException.ThrowIfNull(draft);
         var target = string.Join(", ", draft.Edits.Select(edit => edit.Target));
+        var checks = draft.Preview.Checks;
+        if (checks.Any(check => check.Required && !check.Passed))
+        {
+            throw new ConflictException("Required policy tests failed. Correct and compare the draft again.");
+        }
+        foreach (var check in checks)
+        {
+            target += $" | {check.Name} v{check.Version} {(check.Passed ? "pass" : "fail")}";
+        }
         return Write("Publish policy", target, tx =>
         {
             var now = _clock.GetUtcNow();
+            var suites = tx.Query("SELECT name,version FROM current_suites ORDER BY name",
+                r => (r.GetString(0), r.GetInt64(1)));
+            if (!suites.SequenceEqual(checks.Select(c => (c.Name, c.Version))))
+            {
+                throw new ConflictException("Policy tests changed. Compare the draft again.");
+            }
             var active = tx.Query("""
                 SELECT id FROM approvals WHERE revision=$p0 AND expires>$p1 AND status IN ('Approved','Waiting')
                 ORDER BY rowid DESC

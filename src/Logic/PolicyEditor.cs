@@ -40,6 +40,8 @@ public sealed class PolicyEditor : IPolicyEditor
             throw new ConflictException("Refresh and compare the latest policy.");
         }
         var draft = PolicyDraft.Create(state, edits, _registry.ActiveReviews());
+        var checks = _registry.Suites().Select(s => s.Check(draft.Before, draft.After));
+        draft = draft with { Preview = draft.Preview with { Checks = [.. checks] } };
         _drafts[_actor.Name] = draft;
         return draft.Preview;
     }

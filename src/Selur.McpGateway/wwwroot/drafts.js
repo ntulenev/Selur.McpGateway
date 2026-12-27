@@ -114,6 +114,50 @@ export function createDrafts({
       list("Staged changes", draft.changes);
       list("Effective access", draft.impact, "No change to current access.");
       list("Approvals that will expire", draft.approvals, "None");
+      for (const check of draft.checks) {
+        const group = node("details");
+        group.open = !check.passed;
+        group.append(
+          node(
+            "summary",
+            check.name +
+              " v" +
+              check.version +
+              " · " +
+              (check.required ? "Required" : "Advisory") +
+              " · " +
+              (check.passed ? "Passed" : "Failed"),
+          ),
+        );
+        for (const [index, c] of check.results.entries()) {
+          const line = node("section");
+          line.append(
+            node("strong", index + 1 + ". " + c.agent + " · " + c.tool),
+            node(
+              "p",
+              "Expected " +
+                c.expected +
+                " · " +
+                (c.expected === c.after ? "Passed" : "Failed"),
+              c.expected === c.after ? "" : "error",
+            ),
+            node("p", "Live · " + c.before + " · " + c.beforeReason),
+            node("p", "Draft · " + c.after + " · " + c.afterReason),
+          );
+          group.append(line);
+        }
+        fields.append(group);
+      }
+      if (draft.checks.some((c) => c.required && !c.passed)) {
+        fields.append(
+          node(
+            "p",
+            "Publication blocked by required tests. Revise this draft before publishing.",
+            "error",
+          ),
+        );
+        dialog.querySelector("#submit").hidden = true;
+      }
       fields.append(
         node(
           "small",

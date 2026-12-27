@@ -23,6 +23,7 @@ export function createEditor(document, view, send, copy, request) {
 
   function show(title, action, execute, danger = false) {
     document.querySelector("#dialog-title").textContent = title;
+    submit.hidden = false;
     submit.textContent = action;
     submit.classList.toggle("danger", danger);
     cancel.hidden = false;
@@ -540,7 +541,7 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
   return {
-    suites:createSuites({show,field,fields,view,dialog,request}),
+    suites: createSuites({ show, field, fields, view, dialog, request }),
     drafts: createDrafts({
       field,
       fields,
