@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "role": "reporting",
+  "grants": [
+    {
+      "tool": "jira__read",
+      "schemaSha256": "9818CF3CA67759A00414E4D8F25F58E7744B4BE10B34E3F422698D5A8040B9AB",
+      "review": false,
+      "projection": [],
+      "rules": [],
+      "expires": null
+    }
+  ]
+}

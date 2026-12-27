@@ -302,3 +302,13 @@ through the ordinary draft endpoint. A second named administrator must complete 
 the original comparison deadline. A changed policy, expired comparison, new pending approval
 or revised test requires resubmission. Publication atomically records the author, publisher and
 revision and consumes the submitted version. Only a named administrator may sign off.
+
+## 1.14.0 · Portable MCP roles
+
+Use **Access → Role templates → Export role** to select up to 32 MCP grants from one role.
+Review the exact JSON before sharing it. Field allowlists may contain confidential values.
+The [example](examples/reporting-role.json) uses the synthetic reporting service. File version
+1 records qualified names, SHA-256 fingerprints of the exact UTF-8 input schemas, required
+approval and output settings, allowed fields and absolute UTC expiry. It leaves out endpoints,
+operator and agent identities, credentials, assignments and usage. POST the role and selected
+qualified names in `tools` to `/api/role-templates/export`.

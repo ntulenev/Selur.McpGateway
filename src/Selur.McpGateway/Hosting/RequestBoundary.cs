@@ -23,7 +23,8 @@ internal static class RequestBoundary
         var request = context.Request;
         const int importLimit = 1024 * 1024;
         const int suiteLimit = 96 * 1024;
-        if ((request.Path.StartsWithSegments("/api/openapi") || request.Path.StartsWithSegments("/api/suites")) &&
+        if ((request.Path.StartsWithSegments("/api/role-templates") ||
+            request.Path.StartsWithSegments("/api/openapi") || request.Path.StartsWithSegments("/api/suites")) &&
             context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
         {
             size.MaxRequestBodySize = request.Path.StartsWithSegments("/api/suites") ? suiteLimit : importLimit;
