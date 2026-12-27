@@ -248,9 +248,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             {
                 if (argument.Parameter?.Name is not ("value" or "data"))
                     continue;
-                var payload = argument.Value;
-                while (payload is IConversionOperation conversion)
-                    payload = conversion.Operand;
+                var payload = Unwrap(argument.Value, context.CancellationToken);
                 if (payload.Type is { } type && ContainsModel(type))
                     ReportResponse(context, argument);
             }
@@ -262,9 +260,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             return;
         foreach (var argument in call.Arguments)
         {
-            var value = argument.Value;
-            while (value is IConversionOperation conversion)
-                value = conversion.Operand;
+            var value = Unwrap(argument.Value, context.CancellationToken);
             if (value is IDelegateCreationOperation creation)
                 value = creation.Target;
             var handler = value switch
@@ -287,6 +283,54 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                     " belong in a route handler."));
             }
         }
+    }
+
+    private static IOperation Unwrap(IOperation value, CancellationToken token)
+    {
+        HashSet<ILocalSymbol>? visited = null;
+        while (true)
+        {
+            if (value is IConversionOperation { OperatorMethod: null } conversion)
+            {
+                value = conversion.Operand;
+                continue;
+            }
+            if (value is not ILocalReferenceOperation reference ||
+                reference.Type?.SpecialType is not
+                    (SpecialType.System_Object or SpecialType.System_Delegate))
+                return value;
+            visited ??= new(SymbolEqualityComparer.Default);
+            if (!visited.Add(reference.Local) ||
+                InitialValue(reference, token) is not { } initial)
+                return value;
+            value = initial;
+        }
+    }
+
+    private static IOperation? InitialValue(
+        ILocalReferenceOperation reference, CancellationToken token)
+    {
+        var model = reference.SemanticModel;
+        var syntax = reference.Local.DeclaringSyntaxReferences.FirstOrDefault();
+        if (model == null || syntax?.SyntaxTree != model.SyntaxTree ||
+            syntax.GetSyntax(token) is not VariableDeclaratorSyntax
+            {
+                Initializer.Value: { } initializer,
+                Parent.Parent: LocalDeclarationStatementSyntax declaration
+            } ||
+            declaration.Parent is not BlockSyntax block ||
+            declaration.Declaration.Variables.Count != 1)
+            return null;
+
+        var following = block.Statements.IndexOf(declaration) + 1;
+        if (following >= block.Statements.Count)
+            return null;
+        var flow = model.AnalyzeDataFlow(
+            block.Statements[following], block.Statements.Last());
+        if (flow is not { Succeeded: true } ||
+            flow.WrittenInside.Contains(reference.Local, SymbolEqualityComparer.Default))
+            return null;
+        return model.GetOperation(initializer, token);
     }
 
     private static void ReportResponse(
@@ -333,12 +377,15 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             initializer.ArgumentList.Arguments.Any(a =>
                 a.Expression.ToString() == parameter.Name))
             return;
-        if (p.Parent?.Parent is not BaseMethodDeclarationSyntax method ||
-            method.SemicolonToken != default &&
-            method.ExpressionBody is null)
+        var owner = p.Parent?.Parent;
+        if (owner is not (BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax)
+            or BaseMethodDeclarationSyntax { Body: null, ExpressionBody: null }
+            or LocalFunctionStatementSyntax { Body: null, ExpressionBody: null })
             return;
-        if (method.Body != null)
-            foreach (var statement in method.Body.Statements)
+        var body = owner is BaseMethodDeclarationSyntax method
+            ? method.Body : ((LocalFunctionStatementSyntax)owner).Body;
+        if (body != null)
+            foreach (var statement in body.Statements)
             {
                 if (statement is not ExpressionStatementSyntax
                     {
@@ -390,14 +437,28 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     private static void Number(SyntaxNodeAnalysisContext context)
     {
         if (context.Node.ToString() is "0" or "1" || context.Node.Ancestors().Any(n =>
-            n is AttributeSyntax or EnumMemberDeclarationSyntax
-                or ParameterSyntax or LocalDeclarationStatementSyntax
+            n is AttributeSyntax or EnumMemberDeclarationSyntax or ParameterSyntax
                 or PropertyDeclarationSyntax { Initializer: not null } ||
+            n is LocalDeclarationStatementSyntax local &&
+            (local.Modifiers.Any(SyntaxKind.ConstKeyword) ||
+                IsNamedLiteral(context.Node)) ||
             n is FieldDeclarationSyntax field &&
             (field.Modifiers.Any(SyntaxKind.ConstKeyword) ||
                 field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword))))
             return;
         Report(context, _literal, "Give the numeric value a descriptive name.");
+    }
+
+    private static bool IsNamedLiteral(SyntaxNode node)
+    {
+        if (node.Parent is PrefixUnaryExpressionSyntax unary &&
+            (unary.IsKind(SyntaxKind.UnaryMinusExpression) ||
+             unary.IsKind(SyntaxKind.UnaryPlusExpression)))
+            node = unary;
+        return node.Parent is EqualsValueClauseSyntax
+        {
+            Parent: VariableDeclaratorSyntax
+        };
     }
 
     private static void Report(
