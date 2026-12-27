@@ -77,7 +77,7 @@ test("operator registers a client, connects a service, grants access and revokes
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).click();
     const fill = (name, value) =>
-      page.getByLabel(name).and(page.locator("input")).fill(value);
+      page.getByLabel(name).and(page.locator("form input")).fill(value);
     const nav = (name) => page.getByRole("link", { name, exact: true }).click();
     await page.goto("/");
     await expect(page.locator("#login .version")).toHaveText(version);
@@ -117,6 +117,20 @@ test("operator registers a client, connects a service, grants access and revokes
     await expect(
       page.getByRole("cell", { name: "development", exact: true }),
     ).toBeVisible();
+    await page.getByLabel("Sources").selectOption("jira");
+    await page.getByRole("searchbox").fill("missing");
+    await expect(page.getByText("No matches")).toBeVisible();
+    await click("Reset");
+    await nav("Agents");
+    await click("Inspect dev · 1 tool");
+    const preview = page.getByRole("dialog");
+    await expect(preview).toContainText("jira__transition");
+    await expect(preview).toContainText("status = Done");
+    await expect(preview).toContainText("CORE");
+    await page.keyboard.press("Escape");
+    await expect(preview).toBeHidden();
+    await page.keyboard.press("/");
+    await expect(page.getByRole("searchbox")).toBeFocused();
     await nav("Access");
     await expect(page.getByText("status = Done")).toBeVisible();
     const call = async () => {
@@ -144,18 +158,28 @@ test("operator registers a client, connects a service, grants access and revokes
     await click("Revoke");
     await page.locator("#submit").click();
     await expect(page.getByText("No role assignments")).toBeVisible();
+    await nav("Agents");
+    await expect(
+      page.getByRole("button", { name: "Inspect dev · No tools" }),
+    ).toBeVisible();
     expect(await call()).toContain("Access denied.");
     expect(calls).toHaveLength(1);
     await nav("Audit log");
     await expect(page.locator("tbody tr")).toHaveCount(2);
     await expect(page.locator("tbody tr").first()).toContainText("Denied");
     await expect(page.locator("tbody tr").last()).toContainText("Succeeded");
+    await page.getByLabel("Outcomes").selectOption("Denied");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(page.locator("tbody tr")).toContainText("Denied");
+    await click("Refresh");
+    await expect(page.getByText("Refreshed.", { exact: true })).toBeVisible();
+    await expect(page.getByLabel("Outcomes")).toHaveValue("Denied");
+    await click("Reset");
+    await expect(page.locator("tbody tr")).toHaveCount(2);
     await expect(page.locator("body")).not.toContainText(key);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator("aside .version")).toBeVisible();
-    await expect(
-      page.getByText("Denied", { exact: true }).first(),
-    ).toBeInViewport();
+    await expect(page.locator("tbody .status").first()).toBeInViewport();
     await page.screenshot({
       path: "artifacts/mobile.png",
       animations: "disabled",
