@@ -8,7 +8,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-1.x.md)
+[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.5.md)
 
 ## Backoffice
 
@@ -201,7 +201,9 @@ See [backup, upgrade and recovery](docs/recovery.md) before changing versions or
 This release supports a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers, narrowly mapped REST services and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results.
-The [roadmap](docs/roadmap-1.x.md) tracks the work through 1.5.0. The [1.0.0 release](docs/release-1.0.0.md)
+The [next roadmap](docs/roadmap-after-1.5.md) proposes access explanations, reusable policy tests,
+catalog monitoring, staged token rotation and access reviews. The [previous roadmap](docs/roadmap-1.x.md)
+tracks the work through 1.5.0. The [1.0.0 release](docs/release-1.0.0.md)
 and [original checklist](docs/roadmap.md#100-release-checklist) remain available for earlier installations.
 
 ## Development
