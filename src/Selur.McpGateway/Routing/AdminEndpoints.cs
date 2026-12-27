@@ -138,6 +138,12 @@ internal static class AdminEndpoints
             var (before, after) = editor.Compare(id, new(input.Agent), input.Tool, AdminMapper.Arguments(input.Arguments));
             return Results.Ok(new { before, after });
         });
+        api.MapPost("/drafts/{id:guid}/publish", (Guid id, IPolicyEditor editor) =>
+        {
+            editor.Publish(id);
+            return Results.NoContent();
+        });
+        api.MapPost("/drafts/{id:guid}/reverse", (Guid id, IPolicyEditor editor) => editor.Reverse(id));
         api.MapPost("/services", ConnectAsync);
         api.MapPost("/refresh", RefreshAsync);
         api.MapPost("/assign", (AssignmentRequest input, IAdministration admin) =>

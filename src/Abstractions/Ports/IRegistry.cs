@@ -226,4 +226,12 @@ public interface IRegistry
     /// Lists every review invalidated by a policy change.
     /// </summary>
     ImmutableArray<Approval> ActiveReviews();
+
+    /// <summary>
+    /// Applies a reviewed policy and records its audit event atomically.
+    /// </summary>
+    /// <param name="draft">
+    /// The exact comparison authorized by the operator.
+    /// </param>
+    long Publish(PolicyDraft draft);
 }

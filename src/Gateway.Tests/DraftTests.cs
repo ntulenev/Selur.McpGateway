@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 
+using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Models.Access;
 
 namespace Selur.McpGateway.Gateway.Tests;
@@ -19,9 +20,16 @@ public sealed class DraftTests
         using var other = host.Client(host.Admin.Issue(new(new("other"), "Administrator")));
         var reader = host.Admin.Issue(new(new("viewer"), "ReadOnly"));
         using var viewer = host.Client(reader);
+        var independent = host.Admin.Create(new("independent"));
+        host.Admin.Assign(new(new("independent"), new("audit"), new("CORE")), true);
+        host.Admin.Allow(new("audit"), new(new("jira"), new("read")), []);
         var before = jira.Requests;
-        var edit = new { kind = "grant", enabled = false,
-            grant = new { role = "reporting", source = "jira", tool = "read", rules = Array.Empty<object>() } };
+        var edit = new
+        {
+            kind = "grant",
+            enabled = false,
+            grant = new { role = "reporting", source = "jira", tool = "read", rules = Array.Empty<object>() }
+        };
         var body = new { revision = host.Admin.Read().Revision, edits = new[] { edit } };
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsJsonAsync("/api/drafts", body)).StatusCode);
         var draft = await (await admin.PostAsJsonAsync("/api/drafts", body)).Content.ReadFromJsonAsync<PolicyPreview>();
@@ -34,5 +42,58 @@ public sealed class DraftTests
         Assert.Equal(before, jira.Requests);
         await using var agent = await GatewayTests.ClientAsync(host.Endpoint, token);
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(agent, "jira"));
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(path + "/publish", null)).StatusCode);
+        Assert.Equal("Publish policy", host.Admin.Changes()[0].Action);
+        Assert.Equal("Access denied.", await GatewayTests.ReadAsync(agent, "jira"));
+        await using var second = await GatewayTests.ClientAsync(host.Endpoint, independent);
+        Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(second, "jira"));
+        var reverse = await (await admin.PostAsync(path + "/reverse", null)).Content.ReadFromJsonAsync<PolicyPreview>();
+        Assert.Contains("Gains", Assert.Single(reverse!.Impact));
+        Assert.Equal("Access denied.", await GatewayTests.ReadAsync(agent, "jira"));
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync("/api/drafts/" + reverse.Id + "/publish", null)).StatusCode);
+        Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(agent, "jira"));
+        var fresh = await (await admin.PostAsJsonAsync("/api/drafts", body with { revision = host.Admin.Read().Revision }))
+            .Content.ReadFromJsonAsync<PolicyPreview>();
+        Assert.Equal(HttpStatusCode.NoContent, (await other.PostAsJsonAsync("/api/deny",
+            new { role = "reporting", source = "jira", tool = "read" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await admin.PostAsync("/api/drafts/" + fresh!.Id + "/publish", null)).StatusCode);
+        await host.RestartAsync();
+        await using var after = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Equal("Access denied.", await GatewayTests.ReadAsync(after, "jira"));
+    }
+
+    [Fact]
+    public async Task RechecksPendingReviewsAndDeadlinesForCombinedEditsAsync()
+    {
+        var clock = new TestClock();
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost { Clock = clock };
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        var tool = new ToolId(new("jira"), new("read"));
+        host.Admin.Review(tool, true);
+        var editor = host.Resolve<IPolicyEditor>();
+        var state = host.Admin.Read();
+        var end = clock.Now.AddMinutes(2);
+        var member = state.Assignments.Single() with { Expires = end };
+        PolicyPreview Stage()
+        {
+            return editor.Stage(state.Revision, [
+            new(member, null, null, [], null, true), new(null, tool, null, [], null, false)]);
+        }
+
+        var first = Stage();
+        await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Contains("Approval required", await GatewayTests.ReadAsync(client, "jira"));
+        Assert.Throws<ConflictException>(() => editor.Publish(first.Id));
+        var second = Stage();
+        Assert.Single(second.Approvals);
+        Assert.Equal(end, second.Until);
+        clock.Now = end;
+        Assert.Throws<ConflictException>(() => editor.Publish(second.Id));
+        Assert.Null(Assert.Single(host.Admin.Read().Assignments).Expires);
+        Assert.Equal(state.Revision, host.Admin.Read().Revision);
     }
 }

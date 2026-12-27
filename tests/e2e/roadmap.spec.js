@@ -30,6 +30,26 @@ test("operator inspects and imports one scoped OpenAPI operation", async ({
     page.getByText("tracker__summary", { exact: true }),
   ).toBeVisible();
   await expect(page.locator("body")).not.toContainText("local-fixture-token");
+  await nav("Access");
+  await click("Stage changes");
+  await page.getByLabel("Policy action").selectOption("Change approval");
+  await click("Continue");
+  await page
+    .getByRole("dialog")
+    .getByLabel("Tool")
+    .selectOption("tracker__summary");
+  await click("Compare access");
+  await expect(page.getByRole("dialog")).toContainText(
+    "Enable review/tracker__summary",
+  );
+  await click("Publish changes");
+  await click("Review reverse draft");
+  await expect(page.getByRole("dialog")).toContainText(
+    "Disable review/tracker__summary",
+  );
+  await click("Publish changes");
+  await click("Done");
+  await nav("Services");
   await page
     .locator("tr")
     .filter({ hasText: "tracker.example.test" })

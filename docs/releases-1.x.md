@@ -31,3 +31,17 @@ Retention now preserves these open investigations, so review them regularly to c
 
 Use `GET /api/audit?unresolved=true`, `GET /api/audit/{correlation}` and administrator
 `POST /api/audit/{correlation}/findings` with `{"result":"Applied","evidence":"OPS-14"}`.
+
+## 1.3.0 · Policy change review
+
+Use **Access → Stage changes** to compare assignment, grant, expiry and human approval edits.
+Choose **Add change** to combine up to 32 distinct targets. **Test sample** evaluates both policies
+without dispatch. Review affected agents, projects, tools and expiring approval references before
+publication. The live policy and the change log commit together. Existing single-edit actions remain
+immediate. Stage a reverse draft from the confirmation to compare it before publishing again.
+
+Administrators can POST a [draft](../src/Transport/Contracts/DraftRequest.cs) to `/api/drafts`, followed by
+`/api/drafts/{id}/test`, `/publish` or `/reverse` under that draft. Sample input matches `/api/preview`.
+The server retains one in-memory comparison per operator. A newer comparison, restart, policy change,
+expiry or ten-minute deadline requires a fresh review. Changes in outstanding review references also
+block publication. Credentials stay outside drafts. Expired entries cannot be reactivated by reversal.

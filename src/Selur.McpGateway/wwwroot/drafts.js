@@ -81,8 +81,31 @@ export function createDrafts({
       review(draft);
       return true;
     }
-    function review(draft) {
-      show("Policy comparison", "Done", async () => {});
+    function review(draft, reversing = false) {
+      show(
+        reversing ? "Review reverse draft" : "Policy comparison",
+        "Publish changes",
+        async () => {
+          await send("drafts/" + draft.id + "/publish", {});
+          show("Policy published", "Review reverse draft", async () => {
+            const undo = await request(
+              "drafts/" + draft.id + "/reverse",
+              "POST",
+              {},
+            );
+            review(undo, true);
+            return true;
+          });
+          dialog.querySelector("#cancel").textContent = "Done";
+          fields.append(
+            node(
+              "p",
+              "Live access has changed. A reverse draft requires a separate review and publication.",
+            ),
+          );
+          return true;
+        },
+      );
       const list = (name, rows, empty) => {
         fields.append(node("strong", name));
         for (const text of rows.length ? rows : [empty])
@@ -97,7 +120,7 @@ export function createDrafts({
           "Review by " + new Date(draft.until).toLocaleTimeString(),
         ),
       );
-      const actions = group(button("Add change", choose));
+      const actions = reversing ? group() : group(button("Add change", choose));
       fields.append(actions);
       if (state.agents.length && state.tools.length) {
         const sample = () => {
@@ -124,7 +147,7 @@ export function createDrafts({
           output.setAttribute("role", "status");
           fields.append(
             output,
-            button("Back to comparison", () => review(draft)),
+            button("Back to comparison", () => review(draft, reversing)),
           );
         };
         actions.append(button("Test sample", sample));

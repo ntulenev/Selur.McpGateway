@@ -109,29 +109,34 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         ArgumentNullException.ThrowIfNull(assignment);
         Write(enabled ? "Assign" : "Revoke",
-            $"{assignment.Agent.Value}/{assignment.Project.Value}/{assignment.Role.Value}", tx => tx.Execute(enabled
+            $"{assignment.Agent.Value}/{assignment.Project.Value}/{assignment.Role.Value}", tx => SaveAssignment(tx, assignment, enabled));
+    }
+
+    private static void SaveAssignment(SqliteTransaction tx, Assignment assignment, bool enabled) =>
+        tx.Execute(enabled
             ? "INSERT OR REPLACE INTO assignments VALUES ($p0,$p1,$p2,$p3)"
             : "DELETE FROM assignments WHERE agent=$p0 AND role=$p1 AND project=$p2",
-            assignment.Agent.Value, assignment.Role.Value, assignment.Project.Value, assignment.Expires?.ToUnixTimeMilliseconds()));
+            assignment.Agent.Value, assignment.Role.Value, assignment.Project.Value, assignment.Expires?.ToUnixTimeMilliseconds());
+
+    private static void SaveGrant(SqliteTransaction tx, Grant grant)
+    {
+        var rules = grant.Rules.Select(r => new StoredRule(r.Name.Value, [.. r.Values]));
+        var written = tx.Execute("""
+                INSERT OR REPLACE INTO grants SELECT $p0, source, name, $p3, $p5 FROM tools
+                WHERE source=$p1 AND name=$p2 AND schema=$p4
+                """, grant.Role.Value, grant.Tool.Id.Source.Value, grant.Tool.Id.Name.Value,
+                JsonSerializer.Serialize(rules), grant.Tool.Schema, grant.Expires?.ToUnixTimeMilliseconds());
+        if (written == 0)
+        {
+            throw new ConflictException("The tool changed. Review it again.");
+        }
     }
 
     /// <inheritdoc/>
     public void Permit(Grant grant)
     {
         ArgumentNullException.ThrowIfNull(grant);
-        var rules = grant.Rules.Select(r => new StoredRule(r.Name.Value, [.. r.Values]));
-        Write("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}", tx =>
-        {
-            var written = tx.Execute("""
-                INSERT OR REPLACE INTO grants SELECT $p0, source, name, $p3, $p5 FROM tools
-                WHERE source=$p1 AND name=$p2 AND schema=$p4
-                """, grant.Role.Value, grant.Tool.Id.Source.Value, grant.Tool.Id.Name.Value,
-                JsonSerializer.Serialize(rules), grant.Tool.Schema, grant.Expires?.ToUnixTimeMilliseconds());
-            if (written == 0)
-            {
-                throw new ConflictException("The tool changed. Review it again.");
-            }
-        });
+        Write("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}", tx => SaveGrant(tx, grant));
     }
 
     /// <inheritdoc/>
@@ -403,7 +408,48 @@ public sealed class Registry : IRegistry, ISecretStore
         });
     }
 
-    private void Write(string action, string target, Action<SqliteTransaction> change)
+    /// <inheritdoc/>
+    public long Publish(PolicyDraft draft)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var target = string.Join(", ", draft.Edits.Select(edit => edit.Target));
+        return Write("Publish policy", target, tx =>
+        {
+            var now = _clock.GetUtcNow();
+            var active = tx.Query("""
+                SELECT id FROM approvals WHERE revision=$p0 AND expires>$p1 AND status IN ('Approved','Waiting')
+                ORDER BY rowid DESC
+                """, r => r.GetString(0), draft.Before.Revision, now.ToUnixTimeMilliseconds());
+            if (draft.Before.Revision != tx.Revision() || draft.Preview.Until <= now ||
+                !active.SequenceEqual(draft.Preview.Approvals))
+            {
+                throw new ConflictException("Permissions or pending approvals changed. Review again.");
+            }
+            foreach (var edit in draft.Edits)
+            {
+                if (edit.Assignment is { } member)
+                {
+                    SaveAssignment(tx, member, edit.Enabled);
+                }
+                else if (edit.Role == null)
+                {
+                    tx.Execute("UPDATE tools SET review=$p0 WHERE source=$p1 AND name=$p2",
+                        edit.Enabled, edit.Tool!.Source.Value, edit.Tool.Name.Value);
+                }
+                else if (!edit.Enabled)
+                {
+                    tx.Execute("DELETE FROM grants WHERE role=$p0 AND source=$p1 AND tool=$p2",
+                        edit.Role.Value, edit.Tool!.Source.Value, edit.Tool.Name.Value);
+                }
+                else
+                {
+                    SaveGrant(tx, draft.After.Grants.Single(g => g.Role == edit.Role && g.Tool.Id == edit.Tool));
+                }
+            }
+        });
+    }
+
+    private long Write(string action, string target, Action<SqliteTransaction> change)
     {
         using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
@@ -413,7 +459,9 @@ public sealed class Registry : IRegistry, ISecretStore
             change(tx);
             tx.Execute("INSERT INTO changes(at,actor,action,target) VALUES ($p0,$p1,$p2,$p3)",
                 _clock.GetUtcNow().ToString("O"), _actor.Name, action, target);
+            var revision = tx.Revision();
             tx.Commit();
+            return revision;
         }
         catch (SqliteException error) when (error.SqliteErrorCode == CONSTRAINT)
         {
