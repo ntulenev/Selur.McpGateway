@@ -127,14 +127,14 @@ test("operator registers a client, connects a service, grants access and revokes
     await click("Inspect dev · 1 tool");
     const preview = page.getByRole("dialog");
     await expect(preview).toContainText("jira__transition");
-    await expect(preview).toContainText("status = Done");
+    await expect(preview).toContainText('status = ["Done"]');
     await expect(preview).toContainText("CORE");
     await page.keyboard.press("Escape");
     await expect(preview).toBeHidden();
     await page.keyboard.press("/");
     await expect(page.getByRole("searchbox")).toBeFocused();
     await nav("Access");
-    await expect(page.getByText("status = Done")).toBeVisible();
+    await expect(page.getByText('status = ["Done"]')).toBeVisible();
     const call = async () => {
       const response = await request.post("/mcp", {
         headers: {

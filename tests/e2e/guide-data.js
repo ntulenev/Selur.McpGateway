@@ -81,7 +81,7 @@ const change = {
   tool: { qualified: "jira__transition" },
   key: "grant/" + target,
   enabled: true,
-  summary: "Enable " + target + " · status = Done",
+  summary: "Enable " + target + ' · status = ["Done"]',
 };
 const expected = {
   point: { edit: change },
@@ -151,7 +151,7 @@ export const operations = {
           registration: "synthetic",
           edit: {
             ...change,
-            summary: "Enable " + target + " · status = In progress or Done",
+            summary: "Enable " + target + ' · status = ["In progress","Done"]',
           },
         },
         expected,

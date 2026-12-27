@@ -71,7 +71,7 @@ test("backoffice guide shows effective access and the difference between denials
     .getByRole("button", { name: "Inspect release-bot · 4 tools" })
     .click();
   const panel = page.getByRole("dialog");
-  await expect(panel).toContainText("status = In progress or Done");
+  await expect(panel).toContainText('status = ["In progress","Done"]');
   await expect(panel.getByRole("heading", { level: 3 })).toHaveCount(2);
   await capture("effective-access");
   await page.getByRole("button", { name: "Close access preview" }).click();

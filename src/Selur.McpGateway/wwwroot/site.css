@@ -1250,3 +1250,11 @@ dialog:has(.policy-list) {
 .policy-list section > button {
   margin-right: 12px;
 }
+
+/* Spaces inside quoted grant values are significant. */
+.rule-summary,
+#fields p,
+#fields .policy-list td {
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+}

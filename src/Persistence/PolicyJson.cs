@@ -31,6 +31,7 @@ internal static class PolicyJson
     {
         Converters =
         {
+            new StoredParameterRule(),
             new StoredIdentifier<RegistrationId>(s => new(s), id => id.Value),
             new StoredIdentifier<PermissionVersion>(s => new(s), id => id.Value),
             new StoredIdentifier<ControlVersion>(s => new(s), id => id.Value)

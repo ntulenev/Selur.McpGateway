@@ -86,7 +86,7 @@ export function createPermissions({
         .map((g) => [
           node("strong", g.role),
           code(qualified(g)),
-          restrictions(g) + remaining(g),
+          node("span", restrictions(g) + remaining(g), "rule-summary"),
           group(
             button("Edit", () => editor.policy(state, g, g)),
             button(

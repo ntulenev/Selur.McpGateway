@@ -99,7 +99,7 @@ public static class AdminMapper
     public static ImmutableArray<ParameterRule> Rules(RuleContract[] input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        if (input.Any(r => r?.Values is null || r.Values.Any(string.IsNullOrEmpty)))
+        if (input.Any(r => r?.Values is null))
         {
             throw new ArgumentException("Invalid field restrictions.", nameof(input));
         }

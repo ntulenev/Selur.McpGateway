@@ -13,7 +13,7 @@ export function exactValues(text) {
     throw new Error(
       "Provide at least one nonempty string for a restricted field.",
     );
-  return list;
+  return [...new Set(list)];
 }
 
 export function createValueRule(

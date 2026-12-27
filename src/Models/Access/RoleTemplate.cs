@@ -93,7 +93,7 @@ public sealed record RoleTemplate(
             var edit = grant.Resolve(role, tool, state.AsOf);
             var prior = state.Grants.SingleOrDefault(g => g.Role == role && g.Tool.Id == id);
             if (selected.Contains(grant.Tool) && (prior == null || prior.Expires != edit.Expires ||
-                !ParameterRule.Covers(prior.Rules, edit.Rules) || !ParameterRule.Covers(edit.Rules, prior.Rules)))
+                !ParameterRule.Equivalent(prior.Rules, edit.Rules)))
                 edits.Add(edit);
         }
         if (used.Count != map.Count || selected.Except(Grants.Select(g => g.Tool)).Any())

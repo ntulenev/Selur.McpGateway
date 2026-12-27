@@ -50,7 +50,7 @@ internal static class SnapshotReader
             var id = new ToolId(new((string)r["source"]), new((string)r["tool"]));
             var rules = JsonSerializer.Deserialize<StoredRule[]>((string)r["rules"])!;
             return new Grant(new((string)r["role"]), definitions[id],
-                rules.Select(p => new ParameterRule(new(p.Name), [.. p.Values])))
+                rules.Select(p => ParameterRule.Restore(new(p.Name), [.. p.Values])))
             { Expires = Expiry(r), Version = r["version"] as string, Origin = r["origin"] as string };
         });
         var suspended = tx.Query("SELECT id FROM agents WHERE suspended=1", r => new AgentId(r.GetString(0)));
