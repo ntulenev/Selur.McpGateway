@@ -2,6 +2,9 @@
 
 **Implemented through 1.15.0** · [Release notes and verification](releases-1.x.md#1110--policy-history-and-selective-reversal)
 
+Continue with the [proposed 1.16.0–1.20.0 roadmap](roadmap-after-1.15.md) for client setup
+and task-specific access.
+
 Who gave the reporting agent access to `OTHER`? Can an administrator remove just that
 permission without interrupting reports for `CORE`?
 

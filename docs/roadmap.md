@@ -1,7 +1,8 @@
 # Roadmap to Selur 1.0.0
 
-**Completed** · See the delivered [1.1–1.5](roadmap-1.x.md) and [1.6–1.10](roadmap-after-1.5.md)
-milestones, then the [proposed releases after 1.10.0](roadmap-after-1.10.md).
+**Completed** · See the delivered [1.1–1.5](roadmap-1.x.md), [1.6–1.10](roadmap-after-1.5.md)
+and [1.11–1.15](roadmap-after-1.10.md) milestones, then the
+[proposed releases after 1.15.0](roadmap-after-1.15.md).
 
 **1.0 scope** · One self-hosted gateway, one SQLite database and trusted Streamable HTTP MCP services.
 An operator can connect a service, delegate limited access to Codex, Selkie or a custom agent, review sensitive

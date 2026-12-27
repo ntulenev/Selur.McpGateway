@@ -8,7 +8,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.10.md)
+[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
 
 ## Backoffice
 
@@ -222,6 +222,11 @@ See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations
 including [role comparison in 1.15.0](docs/releases-1.x.md#1150--role-comparison-and-reconciliation).
 
 ## Feature roadmap
+
+The [proposed 1.16.0–1.20.0 roadmap](docs/roadmap-after-1.15.md) focuses on limiting access for
+one task. Start by checking the inventory a client received. Then preview a subset of the
+agent's permissions, issue a short-lived token, limit its dispatches and review replacements
+when the underlying policy changes.
 
 The [1.11.0–1.15.0 roadmap](docs/roadmap-after-1.10.md) covers the delivered change history,
 saved proposals, peer review, MCP templates and role comparison workflows.
