@@ -1,4 +1,4 @@
-export function createTimeline({
+export function createTimeline({history,
   show,
   field,
   node,
@@ -46,6 +46,12 @@ export function createTimeline({
           node("code", "Assignment " + evidence.assignmentVersion),
           node("code", "Grant " + evidence.grantVersion),
         );
+        if(document.querySelector("#console").dataset.permission==="Administrator"){
+          for(const [label,version] of [["Assignment history",evidence.assignmentVersion],["Grant history",evidence.grantVersion]]){
+           if(!version)continue;
+           const link=node("button",label,"link");link.type="button";link.onclick=()=>history(version);detail.append(link)
+          }
+        }
         panel.append(detail);
       }
       if (evidence?.reservation) row("Before dispatch", evidence.reservation);

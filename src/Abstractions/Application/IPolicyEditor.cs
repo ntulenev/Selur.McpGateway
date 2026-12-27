@@ -69,4 +69,12 @@ public interface IPolicyEditor
     /// The new deadline, or null to remove.
     /// </param>
     PolicyPreview StageReview(long revision, int days, ImmutableArray<string> versions, DateTimeOffset? until);
+
+    /// <summary>
+    /// Returns administrative policy history.
+    /// </summary>
+    /// <param name="query">
+    /// The cursor and optional filters.
+    /// </param>
+    ImmutableArray<PolicyRevision> History(HistoryQuery query);
 }

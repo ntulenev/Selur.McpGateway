@@ -646,6 +646,7 @@ export function createDirectory(
       title(
         "Operators",
         "Issue individual credentials and trace policy changes.",
+        button("Policy history",()=>editor.history()),
         button("+ Add operator", editor.operator, "primary"),
       ),
       table(
