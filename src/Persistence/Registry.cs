@@ -514,6 +514,7 @@ public sealed class Registry : IRegistry, ISecretStore
             {
                 throw new ConflictException("Permissions or pending approvals changed. Review again.");
             }
+            VerifyCorrections(tx, draft.Edits);
             if (draft.Preview.Proposal is { } reference)
                 ProposalStore.Consume(tx, _actor, reference, draft.Preview, now);
             foreach (var edit in draft.Edits)
@@ -826,8 +827,44 @@ public sealed class Registry : IRegistry, ISecretStore
             WHERE t.target LIKE 'control/%' OR substr(t.target,1,length($p0))=$p0
             """, r => (Revision: r.GetInt64(0), Actor: r.GetString(1)), $"grant/{baseline.Role.Value}/")
             .ToDictionary(x => x.Revision, x => x.Actor);
+        var exceptions = tx.Query("SELECT target,detail FROM baseline_exceptions WHERE name=$p0 AND version=$p1",
+            r => (Key: r.GetString(0), Value: JsonSerializer.Deserialize<DriftException>(r.GetString(1))!), name, version)
+            .ToDictionary(x => x.Key, x => x.Value);
         return new(baseline, live.Directory.Revision, version == LatestBaseline(tx, name),
-            [.. changes.Select(d => d with { Actor = authors.GetValueOrDefault(d.Revision) })]);
+            [.. changes.Select(d => d with
+            {
+                Actor = authors.GetValueOrDefault(d.Revision),
+                Exception = exceptions.TryGetValue(d.Observed.Edit.Key, out var item) &&
+                    item.Until > live.Directory.AsOf && item.Observed.Matches(d.Observed) ? item : null
+            })]);
+    }
+
+    /// <inheritdoc/>
+    public void Except(string name, long version, long revision, string key, string reason, DateTimeOffset until)
+    {
+        using var writer = _database.Writer.EnterScope();
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        var report = CompareRole(tx, name, version);
+        var diff = report.Differences.SingleOrDefault(d => d.Observed.Edit.Key == key);
+        if (!report.Current || report.Revision != revision || diff == null || diff.Exception != null)
+            throw new ConflictException("Compare the current role again.");
+        var item = DriftException.Create(_actor.Name, reason, until, _clock.GetUtcNow(), diff.Observed);
+        tx.Execute("INSERT OR REPLACE INTO baseline_exceptions VALUES ($p0,$p1,$p2,$p3)",
+            name, version, key, JsonSerializer.Serialize(item));
+        tx.Commit();
+    }
+
+    private void VerifyCorrections(SqliteTransaction tx, ImmutableArray<PolicyEdit> edits)
+    {
+        var corrections = edits.Where(e => e.Correction != null).GroupBy(e => (e.Correction!.Name, e.Correction.Version));
+        foreach (var group in corrections)
+        {
+            var report = CompareRole(tx, group.Key.Name, group.Key.Version);
+            if (!report.Current || group.Any(edit => !report.Differences.Any(d =>
+                d.CanCorrect && edit.Correction!.Observed.Matches(d.Observed))))
+                throw new ConflictException("The baseline, exception or permission changed. Compare again.");
+        }
     }
 
     private long Write(string action, string target, Action<SqliteTransaction> change,

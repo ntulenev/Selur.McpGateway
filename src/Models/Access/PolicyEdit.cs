@@ -102,6 +102,7 @@ public sealed record PolicyEdit(
         }
         return (state with { Grants = grants }, this with
         {
+            Correction = null,
             Origin = existing?.Origin,
             Rules = existing?.Rules ?? [],
             Expires = existing?.Expires,
@@ -118,4 +119,9 @@ public sealed record PolicyEdit(
     /// Gets the original qualified tool name for a mapped template.
     /// </summary>
     public string? Origin { get; init; }
+
+    /// <summary>
+    /// Gets the local observations required for a corrective publication.
+    /// </summary>
+    public Correction? Correction { get; init; }
 }

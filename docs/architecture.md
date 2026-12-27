@@ -48,7 +48,15 @@ Findings append evidence to the timeline and leave the underlying call outcome i
 
 A policy draft compares two domain snapshots. Publication checks revision, affected approvals and
 deadlines in the write transaction. The database commits the new policy and its change record together.
-A reverse draft reuses the same validation path. Drafts are local to the administrator and host process.
+A reverse draft reuses the same validation path. Active comparisons are local to the administrator and host process.
+
+`PolicyWorkspace` captures the revision, registration identities and target generations together.
+`PolicyJournal` stores before and after points with the policy change. Saved intent and peer review
+events live outside the change sequence. The request owner is bound to the operator registration.
+The writer rechecks submitted versions, reviewers, tests, approvals, exceptions and deadlines before
+commit. Rollback restores both the request and its policy. MCP template comparison uses approved
+local schemas and controls. A baseline pins grant values and source mappings independently of the
+monitor that checks upstream catalogs.
 
 When a receiver is enabled, SQLite triggers write notifications inside the approval or outcome
 transaction, including interrupted calls recovered at startup. A background worker reserves one attempt,

@@ -24,3 +24,12 @@ working directory, service account, token source and Data Protection settings. K
 
 Run `dotnet test src -c Release --filter FullyQualifiedName~RecoveryTests` for the offline restore drill.
 It moves an isolated database and key ring to two clean host directories and performs authenticated reads.
+
+## Policy workspaces in 1.11.0–1.15.0
+
+A pre-upgrade change can have a summary without reversible details. After restoring, verify
+the pinned role versions and exception deadlines in **Access → Role comparison**. Verify private
+proposals using the original named account. Revocation removes its proposals. Re-creating a name
+does not transfer work. Reopen saved proposals for fresh checks. Temporary comparisons and
+publication handles end on restart. Withdraw and resubmit expired peer reviews. A role template
+contains selected grants only and cannot restore a database, key ring or assignment.

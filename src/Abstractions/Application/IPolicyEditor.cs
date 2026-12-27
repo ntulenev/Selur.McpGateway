@@ -262,4 +262,44 @@ public interface IPolicyEditor
     /// The pinned version.
     /// </param>
     RoleComparison CompareRole(string name, long version);
+
+    /// <summary>
+    /// Defers review of one observed difference.
+    /// </summary>
+    /// <param name="name">
+    /// The baseline name.
+    /// </param>
+    /// <param name="version">
+    /// The pinned version.
+    /// </param>
+    /// <param name="revision">
+    /// The inspected policy revision.
+    /// </param>
+    /// <param name="key">
+    /// The exact permission key.
+    /// </param>
+    /// <param name="reason">
+    /// The selected reason code.
+    /// </param>
+    /// <param name="until">
+    /// The UTC deadline.
+    /// </param>
+    void Except(string name, long version, long revision, string key, string reason, DateTimeOffset until);
+
+    /// <summary>
+    /// Stages explicitly selected corrections.
+    /// </summary>
+    /// <param name="name">
+    /// The baseline name.
+    /// </param>
+    /// <param name="version">
+    /// The pinned version.
+    /// </param>
+    /// <param name="revision">
+    /// The inspected policy revision.
+    /// </param>
+    /// <param name="keys">
+    /// Selected permission keys.
+    /// </param>
+    PolicyPreview Correct(string name, long version, long revision, ImmutableArray<string> keys);
 }

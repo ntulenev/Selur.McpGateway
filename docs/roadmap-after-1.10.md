@@ -1,15 +1,14 @@
 # Selur feature roadmap after 1.10.0
 
-**Proposed · 1.11.0–1.15.0**
+**Implemented through 1.15.0** · [Release notes and verification](releases-1.x.md#1110--policy-history-and-selective-reversal)
 
 Who gave the reporting agent access to `OTHER`? Can an administrator remove just that
 permission without interrupting reports for `CORE`?
 
 [1.10.0](releases-1.x.md#1100--standing-access-reviews) shows which grant authorized a call.
-The [current editor](../src/Logic/PolicyEditor.cs) keeps one comparison per administrator in
-memory. A restart loses the comparison and its immediate reversal. First make changes traceable
-and reversible after restart. Then let administrators review a proposal together, reuse a
-tested role on another installation and detect later differences.
+The [editor](../src/Logic/PolicyEditor.cs) now supports persistent proposals and versioned
+history alongside temporary comparisons. Administrators can review a proposal together,
+reuse a tested role on another installation and detect later differences.
 
 | Target | Backoffice workflow | Release check |
 | --- | --- | --- |
@@ -19,7 +18,7 @@ tested role on another installation and detect later differences.
 | [1.14.0](#1140-portable-role-templates) | Import a tested role into an independent installation | An incompatible tool blocks import with zero downstream requests |
 | [1.15.0](#1150-policy-drift-and-reconciliation) | Compare a role with an approved baseline | A local exception stays intact while a different permission is corrected |
 
-These are priorities and acceptance criteria. No release dates are committed.
+The following sections preserve the scope and acceptance checks for each release.
 
 ## 1.11.0 Policy history and selective reversal
 

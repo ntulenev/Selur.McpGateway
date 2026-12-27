@@ -154,4 +154,45 @@ public sealed class ProposalTests
         Assert.Contains(change.Actor, new[] { "first", "second" });
         Assert.Contains("submitted by author", change.Target);
     }
+
+    [Fact]
+    public async Task ResumedAccessReviewCannotSilentlyExtendAShortenedGrantAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        await host.RegisterAsync(jira);
+        var token = host.Admin.Issue(new(new("author"), "Administrator"));
+        using var owner = host.Client(token);
+        var state = host.Admin.Read();
+        var grant = Assert.Single(state.Grants);
+        var until = DateTimeOffset.UtcNow.AddDays(2);
+        var draft = await owner.PostAsJsonAsync("/api/access-review/drafts", new
+        {
+            state.Revision,
+            days = 30,
+            versions = new[] { grant.Version },
+            until
+        });
+        var preview = (await draft.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreview>())!;
+        var saved = await owner.PostAsJsonAsync("/api/proposals/save/" + preview.Id, new { title = "Shorten access" });
+        var proposal = (await saved.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<Proposal>())!;
+        Assert.Equal(30, proposal.Plan.Days);
+        Assert.Equal(state.Revision, host.Admin.Read().Revision);
+        await host.RestartAsync();
+        var shorter = DateTimeOffset.FromUnixTimeMilliseconds(until.AddDays(-1).ToUnixTimeMilliseconds());
+        host.Admin.Allow(grant.Role, grant.Tool.Id, grant.Rules, shorter);
+        var revision = host.Admin.Read().Revision;
+        using var client = host.Client(token);
+        var path = "/api/proposals/" + proposal.Id + "/1";
+        var inspected = (await client.GetFromJsonAsync<ProposalComparison>(path))!;
+        var key = Assert.Single(inspected.Conflicts);
+        Assert.Equal(shorter, Assert.Single(inspected.Current).Edit.Expires);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await client.PostAsJsonAsync(path + "/resume", new { revision, apply = new[] { key } })).StatusCode);
+        (await client.DeleteAsync(path)).EnsureSuccessStatusCode();
+        Assert.Equal(shorter, Assert.Single(host.Admin.Read().Grants).Expires);
+        Assert.Equal(revision, host.Admin.Read().Revision);
+    }
 }

@@ -26,13 +26,19 @@ test("backoffice guide shows effective access and the difference between denials
   await page.route("**/api/state", (route) =>
     route.fulfill({
       json: directory,
-      headers: { "X-Selur-Permission": "Administrator" },
+      headers: {
+        "X-Selur-Permission": "Administrator",
+        "X-Selur-Named": "true",
+      },
     }),
   );
   await page.route("**/api/access-review?days=30", (route) =>
     route.fulfill({
       json: standingAccess,
-      headers: { "X-Selur-Permission": "Administrator" },
+      headers: {
+        "X-Selur-Permission": "Administrator",
+        "X-Selur-Named": "true",
+      },
     }),
   );
   await page.route("**/api/audit", (route) => route.fulfill({ json: entries }));
@@ -82,8 +88,24 @@ test("backoffice guide shows effective access and the difference between denials
     .getByRole("combobox", { name: "Roles", exact: true })
     .selectOption("development");
   await expect(page.locator("tbody tr")).toHaveCount(6);
-  await page.setViewportSize({ width: 1360, height: 880 });
+  await page.setViewportSize({ width: 1360, height: 960 });
   await capture("access");
+  const modal = page.getByRole("dialog");
+  await page
+    .getByRole("button", { name: "Change requests", exact: true })
+    .click();
+  await modal.getByText("Limit transitions to Done · v2").click();
+  await expect(modal).toContainText("Require review → Deny");
+  await capture("change-requests");
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "Role comparison", exact: true })
+    .click();
+  await modal.getByRole("button", { name: "Compare", exact: true }).click();
+  await modal.getByRole("checkbox").check();
+  await expect(modal).toContainText("Broadened");
+  await capture("role-comparison");
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Review access" }).click();
   const report = page.getByRole("dialog");
   await expect(report).toContainText("Incomplete history");

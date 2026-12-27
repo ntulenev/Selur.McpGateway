@@ -1218,3 +1218,35 @@ dialog:has(.policy-list) {
   overflow: auto;
   max-height: 46vh;
 }
+
+.policy-menu {
+  justify-content: flex-start;
+  margin: 0 0 18px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  background: var(--mist);
+  border-radius: 10px;
+}
+#console:not([data-permission="Administrator"]) .policy-menu {
+  display: none;
+}
+.policy-list section > small,
+.policy-list details > small {
+  display: block;
+  margin-block: 6px;
+}
+.policy-list section > label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 12px;
+}
+.policy-list input[type="checkbox"] {
+  height: 18px;
+  width: 18px;
+  min-height: 0;
+  flex-shrink: 0;
+}
+.policy-list section > button {
+  margin-right: 12px;
+}

@@ -328,3 +328,43 @@ confirm the displayed revision. Compare at any time without polling upstream cat
 The comparison lists pinned source mappings, current and expected grants, review settings,
 output controls and surviving authors. Replace explicitly to pin another version of the same
 role. Earlier versions remain available for inspection.
+
+Select compatible added, broadened or narrowed grants and choose **Compare selected corrections**.
+Review the tested draft, save it for a peer or publish it. Missing grants, expired access,
+changed registrations, changed controls and mixed scope require manual review. Local exceptions
+record the current operator, reason and UTC review deadline for one observed version. A different
+permission or elapsed deadline returns it to review. Only the current baseline permits corrections.
+No comparison, pin or exception changes policy or extends access.
+
+Administrators can GET or POST `/api/baselines`. Pin with `name`, `role`, `revision` and
+`replace` (zero to create, the current version to replace). GET `/{name}/{version}` below that
+route to compare. POST `/exceptions` with `revision`, `key`, `reason` and `until`, or POST
+`/correct` with `revision` and `keys` under that version. The publication transaction rechecks
+the baseline, grant versions, active exceptions and all ordinary draft conditions.
+
+## Verification from 1.11.0 through 1.15.0
+
+Local Windows pilots used synthetic loopback services. Each mixed run used four workers and
+100 calls after an upgrade. The first four timing columns identify the database used for the
+upgrade. For 1.11.0 the previous tag was 1.10.0, so that run appears in both columns.
+All times are milliseconds. Recovery is the slowest upgrade or rollback through an authenticated
+read across the listed sources.
+
+| Release | Previous p95 | 1.10 p95 | 1.5 p95 | 1.0 p95 | Paired overhead p95 | REST summary p95 | REST transition p95 | Recovery max | 10 catalog scans |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.11.0 | 34.77 | 34.77 | 36.42 | 29.25 | 11.533 | 7.979 | 8.940 | 1882 | 92.36 |
+| 1.12.0 | 31.26 | 30.12 | 28.50 | 42.15 | 10.476 | 15.535 | 10.383 | 1878 | 57.53 |
+| 1.13.0 | 66.17 | 46.91 | 31.06 | 28.85 | 12.133 | 12.440 | 10.585 | 2732 | 100.58 |
+| 1.14.0 | 49.14 | 77.52 | 26.60 | 52.59 | 12.843 | 11.040 | 11.822 | 3072 | 118.64 |
+| 1.15.0 | 47.83 | 41.66 | 22.63 | 23.33 | 9.951 | 9.711 | 7.795 | 2352 | 69.04 |
+
+All mixed runs completed without errors. Each paired comparison used 200 reads after 20
+warmups. Each REST operation used 50 measured dispatches after five warmups. The client
+pilot exercised Codex and Selkie, denied cached access after revocation, then checked token
+handover and rejection of the retired credential.
+
+In 1.15.0, 100 assignment edits and one grant removal added 103,168 bytes of serialized
+history deltas, excluding database indexes and page overhead. Comparing the resulting role
+against its pinned version took 1.010 ms at p95 over 100 in-process comparisons after five
+warmups. The comparison made no downstream requests. Reproduce the local measurements with
+`dotnet test src -c Release --filter Category=Measurement --logger "console;verbosity=detailed"`.

@@ -117,7 +117,7 @@ public sealed record AccessReport(
             {
                 var grant = state.Grants.SingleOrDefault(g => g.Version == row.Version)
                     ?? throw new ConflictException("The selected grant has changed.");
-                edits.Add(new(null, grant.Tool.Id, grant.Role, grant.Rules, until, until.HasValue));
+                edits.Add(new(null, grant.Tool.Id, grant.Role, grant.Rules, until, until.HasValue) { Origin = grant.Origin });
             }
         }
         return edits.ToImmutable();

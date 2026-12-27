@@ -75,7 +75,94 @@ export const entries = [
   ).toISOString(),
 }));
 
+const target = "development/jira__transition";
+const change = {
+  target,
+  tool: { qualified: "jira__transition" },
+  key: "grant/" + target,
+  enabled: true,
+  summary: "Enable " + target + " · status = Done",
+};
+const expected = {
+  point: { edit: change },
+  contract: { review: true, projection: [] },
+};
+const baseline = { name: "release-policy", version: 2, revision: 41 };
 export const operations = {
+  "proposals/inbox": [
+    {
+      id: "sample",
+      title: "Limit transitions to Done",
+      version: 2,
+      author: "inga",
+      status: "Submitted",
+      updated: "2026-12-27T09:38:00Z",
+      plan: {
+        source: "Baseline release-policy v2",
+        revision: 44,
+        edits: [change],
+      },
+      submission: {
+        revision: 44,
+        until: "2026-12-27T09:48:00Z",
+        impact: [
+          "Changes · release-bot / APP / jira__transition",
+          "Changes · build-assistant / CORE / jira__transition",
+        ],
+        approvals: [],
+        checks: [
+          {
+            name: "transition-scope",
+            version: 3,
+            passed: true,
+            results: [
+              {
+                agent: "build-assistant",
+                tool: "jira__transition",
+                before: "Require review",
+                after: "Deny",
+                expected: "Deny",
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+  baselines: [{ ...baseline, author: "inga", role: "development" }],
+  "baselines/release-policy/2": {
+    baseline: {
+      ...baseline,
+      role: { value: "development" },
+      entries: [
+        expected,
+        ...["git__compare", "git__pull_requests", "jira__read"].map((name) => ({
+          point: { edit: { summary: "Enable development/" + name } },
+          contract: { review: false, projection: [] },
+        })),
+      ],
+    },
+    revision: 44,
+    current: true,
+    differences: [
+      {
+        kind: "Broadened",
+        observed: {
+          registration: "synthetic",
+          edit: {
+            ...change,
+            summary: "Enable " + target + " · status = In progress or Done",
+          },
+        },
+        expected,
+        review: true,
+        projection: [],
+        actor: "inga",
+        revision: 43,
+        canCorrect: true,
+      },
+    ],
+  },
   operators: [
     { name: "inga", permission: "Administrator" },
     { name: "ops-watch", permission: "ReadOnly" },

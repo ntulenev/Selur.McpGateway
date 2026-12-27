@@ -93,6 +93,8 @@ public sealed class TemplateTests
         var current = host.Admin.Read();
         Assert.Equal(version, Assert.Single(current.Grants).Version);
         Assert.Equal("jira__read", current.Grants.Single().Origin);
+        var baseline = host.Resolve<IPolicyEditor>().Pin("imported", new("reports"), current.Revision, 0);
+        Assert.Equal("jira__read", Assert.Single(baseline.Entries).Point.Edit.Origin);
         Assert.Equal(state.Revision + 1, current.Revision);
         Assert.Single(current.Effective(new("local")));
         Assert.Empty(current.Effective(new("isolated")));
