@@ -21,7 +21,7 @@ Selur runs as a single ASP.NET Core process. Kestrel serves the operator console
 4. Only a permitted invocation retrieves the protected key. The adapter opens an isolated SDK session with pooled HTTP connections, sends the unqualified tool name and approved fields, and projects the result into text. It never forwards the inbound authorization header or arbitrary client metadata.
 5. The gateway appends a result to the audit store on completion, denial, timeout or cancellation. The timer covers policy evaluation and service execution. The benchmark separately measures full client round trips, including the audit write.
 
-A revocation takes effect for later policy reads. An update does not cancel an in-flight call. Execution and audit are separate operations. A process crash or database failure after a remote write can leave an incomplete audit trail. The gateway does not automatically retry writes.
+A revocation takes effect for later policy reads. An update does not cancel an in-flight call. Selur commits a correlated pending record before dispatch. If this fails it stops locally. It updates that record after dispatch and marks any remaining pending records as **Outcome unknown** on restart. Operators must reconcile uncertain writes with the source. The gateway does not automatically retry writes.
 
 ## Durable state and trust
 

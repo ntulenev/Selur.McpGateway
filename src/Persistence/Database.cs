@@ -40,6 +40,7 @@ public sealed class Database : IDatabase
                 version++;
                 tx.Execute($"PRAGMA user_version = {version}");
             }
+            tx.Execute("UPDATE calls SET outcome='Outcome unknown' WHERE outcome='Pending'");
             tx.Commit();
         }
         command.CommandText = "PRAGMA journal_mode = WAL";

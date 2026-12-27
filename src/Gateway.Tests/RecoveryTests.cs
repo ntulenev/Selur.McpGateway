@@ -3,7 +3,7 @@ namespace Selur.McpGateway.Gateway.Tests;
 public sealed class RecoveryTests
 {
     [Fact]
-    public async Task RestoresKeysAndPolicyToTwoIndependentHosts()
+    public async Task RestoresKeysAndPolicyToTwoIndependentHostsAsync()
     {
         var backup = Directory.CreateTempSubdirectory("selur-backup-");
         try

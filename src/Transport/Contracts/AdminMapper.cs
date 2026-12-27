@@ -40,7 +40,8 @@ public static class AdminMapper
     {
         ArgumentNullException.ThrowIfNull(entry);
         return new(entry.Timestamp, entry.Agent.Value, entry.Tool?.Qualified ?? "Unknown tool",
-            entry.Allowed, entry.Outcome, entry.Duration.TotalMilliseconds);
+            entry.Allowed, entry.Outcome, entry.Duration.TotalMilliseconds)
+        { Correlation = entry.Correlation };
     }
 
     /// <summary>

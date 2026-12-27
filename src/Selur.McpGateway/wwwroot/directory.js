@@ -372,7 +372,14 @@ export function createDirectory(
         key: "audit",
         label: "Search agents or tools",
         options: fields(
-          ["Succeeded", "Denied", "Failed", "Cancelled"],
+          [
+            "Succeeded",
+            "Denied",
+            "Failed",
+            "Cancelled",
+            "Pending",
+            "Outcome unknown",
+          ],
           "Outcomes",
         ),
         secondary: {
@@ -387,7 +394,8 @@ export function createDirectory(
           const rows = auditRows(entries, includes, filter, sort).map((e) => {
             const time = node("time", clock.format(new Date(e.timestamp)));
             time.dateTime = e.timestamp;
-            time.title = new Date(e.timestamp).toISOString();
+            time.title =
+              new Date(e.timestamp).toISOString() + " " + (e.correlation || "");
             return [
               time,
               node("strong", e.agent),
