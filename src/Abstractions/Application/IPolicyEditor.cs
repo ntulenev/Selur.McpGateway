@@ -36,4 +36,20 @@ public interface IPolicyEditor
     /// The typed sample inputs.
     /// </param>
     (bool Before, bool After) Compare(Guid id, AgentId agent, string tool, ImmutableArray<Argument> arguments);
+
+    /// <summary>
+    /// Publishes the previously staged changes.
+    /// </summary>
+    /// <param name="id">
+    /// The current operator's draft reference.
+    /// </param>
+    void Publish(Guid id);
+
+    /// <summary>
+    /// Stages an inverse change for separate review.
+    /// </summary>
+    /// <param name="id">
+    /// The last published draft reference.
+    /// </param>
+    PolicyPreview Reverse(Guid id);
 }

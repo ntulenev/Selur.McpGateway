@@ -51,6 +51,25 @@ public sealed class PolicyEditor : IPolicyEditor
         return (draft.Before.Match(agent, tool, arguments).HasValue, draft.After.Match(agent, tool, arguments).HasValue);
     }
 
+    /// <inheritdoc/>
+    public void Publish(Guid id)
+    {
+        var draft = Get(id);
+        var revision = _registry.Publish(draft);
+        _published[_actor.Name] = (revision, draft);
+    }
+
+    /// <inheritdoc/>
+    public PolicyPreview Reverse(Guid id)
+    {
+        if (!_published.TryGetValue(_actor.Name, out var saved) || saved.Draft.Preview.Id != id ||
+            saved.Draft.Preview.Until <= _clock.GetUtcNow())
+        {
+            throw new ConflictException("No recent publication is available to reverse.");
+        }
+        return Stage(saved.Revision, saved.Draft.Inverse);
+    }
+
     private PolicyDraft Get(Guid id)
     {
         if (!_drafts.TryGetValue(_actor.Name, out var draft) || draft.Preview.Id != id ||
@@ -62,6 +81,8 @@ public sealed class PolicyEditor : IPolicyEditor
     }
 
     private readonly ConcurrentDictionary<string, PolicyDraft> _drafts = new();
+    private readonly ConcurrentDictionary<string, (long Revision, PolicyDraft Draft)> _published = new();
+
     private readonly IRegistry _registry;
     private readonly ICurrentOperator _actor;
     private readonly TimeProvider _clock;
