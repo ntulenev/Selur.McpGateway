@@ -241,7 +241,14 @@ export function createEditor(document, view, send, copy, request) {
       });
       result.textContent = reply.allowed
         ? "Granted by " + reply.role + " in " + reply.project + "."
-        : "Denied. No active grant covers this call.";
+        : "Denied. " + reply.reason + ".";
+      result.textContent +=
+        " " +
+        reply.result +
+        " · Revision " +
+        reply.revision +
+        " · " +
+        new Date(reply.asOf).toLocaleString();
       return true;
     });
     field("Agent", "agent", { items: state.agents });

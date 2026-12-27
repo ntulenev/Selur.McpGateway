@@ -134,8 +134,14 @@ export function createDrafts({
             output.textContent =
               "Live · " +
               effect(result.before) +
+              " (" +
+              result.beforeReason +
+              ")" +
               " → Draft · " +
-              effect(result.after);
+              effect(result.after) +
+              " (" +
+              result.afterReason +
+              ")";
             return true;
           });
           field("Agent", "agent", { items: state.agents });

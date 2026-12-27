@@ -45,10 +45,10 @@ public sealed class PolicyEditor : IPolicyEditor
     }
 
     /// <inheritdoc/>
-    public (bool Before, bool After) Compare(Guid id, AgentId agent, string tool, ImmutableArray<Argument> arguments)
+    public (AccessDecision Before, AccessDecision After) Compare(Guid id, AgentId agent, string tool, ImmutableArray<Argument> arguments)
     {
         var draft = Get(id);
-        return (draft.Before.Match(agent, tool, arguments).HasValue, draft.After.Match(agent, tool, arguments).HasValue);
+        return (draft.Before.Evaluate(agent, tool, arguments), draft.After.Evaluate(agent, tool, arguments));
     }
 
     /// <inheritdoc/>

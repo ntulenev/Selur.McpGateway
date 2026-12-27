@@ -65,16 +65,60 @@ public sealed record DirectorySnapshot(
     /// <param name="arguments">
     /// The typed arguments.
     /// </param>
-    public (Assignment Assignment, Grant Grant)? Match(AgentId agent, string tool, ImmutableArray<Argument> arguments)
+    public AccessDecision Evaluate(AgentId agent, string tool, ImmutableArray<Argument> arguments)
     {
-        foreach (var binding in Effective(agent))
+        if (Suspended.Contains(agent))
         {
-            if (binding.Grant.Tool.Id.Qualified == tool && binding.Grant.Allows(binding.Assignment, arguments))
-            {
-                return binding;
-            }
+            return new("Agent suspended");
         }
-        return null;
+        var definition = Tools.SingleOrDefault(t => t.Id.Qualified == tool);
+        if (definition == null)
+        {
+            return new("No applicable grant");
+        }
+        if (Services.Any(s => s.Id == definition.Id.Source && s.Disabled))
+        {
+            return new("Service suspended");
+        }
+
+        var candidates = (from member in Assignments
+                          where member.Agent == agent
+                          from grant in Grants
+                          where grant.Tool.Id == definition.Id && grant.VisibleTo(member)
+                          orderby grant.Role.Value, member.Project.Value
+                          select (Assignment: member, Grant: grant)).ToArray();
+        if (candidates.Length == 0)
+        {
+            return new("No applicable grant");
+        }
+        if (!candidates[0].Grant.Valid(arguments))
+        {
+            return new("Invalid input");
+        }
+
+        var active = candidates.Where(c => !(c.Assignment.Expires <= AsOf || c.Grant.Expires <= AsOf)).ToArray();
+        var project = false;
+        var values = false;
+        foreach (var pair in active)
+        {
+            var scoped = pair.Grant.MatchesProject(pair.Assignment, arguments);
+            var permitted = pair.Grant.MatchesValues(arguments);
+            if (scoped && permitted)
+            {
+                return new("Complete grant", pair);
+            }
+            project |= scoped;
+            values |= permitted;
+        }
+        if (active.Length == 0 || candidates.Any(c => c.Grant.Allows(c.Assignment, arguments)))
+        {
+            return new("Access expired");
+        }
+        if (!project)
+        {
+            return new("Project mismatch");
+        }
+        return new(values ? "No complete grant" : "Value outside grant");
     }
 
     /// <summary>
