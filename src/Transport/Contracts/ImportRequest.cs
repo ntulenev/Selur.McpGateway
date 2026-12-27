@@ -49,6 +49,10 @@ public sealed record ImportRequest(
         {
             throw new ArgumentException("Choose a supported mapping.");
         }
+        if ((choice.RetentionHours > 0) != ConfirmWrite)
+        {
+            throw new ConflictException("Verify idempotency and independent lookup before enabling a write.");
+        }
         var endpoint = new ServiceEndpoint(new Uri(Endpoint, UriKind.Absolute));
         if (endpoint.Address.AbsolutePath != "/")
         {
@@ -57,7 +61,12 @@ public sealed record ImportRequest(
         return new(new(Source), endpoint)
         {
             Revision = Revision,
-            Binding = new(Operation, choice.Route, Parameter, [.. Fields], choice.Schema)
+            Binding = new(Operation, choice.Route, Parameter, [.. Fields], choice.Schema, choice.RetentionHours)
         };
     }
+
+    /// <summary>
+    /// Confirms verified idempotency and outcome lookup at the destination.
+    /// </summary>
+    public bool ConfirmWrite { get; init; }
 }

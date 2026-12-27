@@ -347,6 +347,10 @@ export function createEditor(document, view, send, copy, request) {
         input.type = "text";
         input.setAttribute("aria-label", "Allowed values for " + name);
         input.placeholder = "Exact strings, separated by commas";
+        if (item.mandatoryReview) {
+          input.required = true;
+          input.placeholder = "Required target statuses, separated by commas";
+        }
         input.value = current?.values.join(", ") || "";
         checked.onchange = () => {
           input.hidden = !checked.checked;
@@ -438,7 +442,7 @@ export function createEditor(document, view, send, copy, request) {
       });
     });
     field("Human approval", "review", {
-      items: ["Required", "Off"],
+      items: tool.mandatoryReview ? ["Required"] : ["Required", "Off"],
       value: tool.review ? "Required" : "Off",
       help: "When required, one approval permits one matching retry within ten minutes.",
     });

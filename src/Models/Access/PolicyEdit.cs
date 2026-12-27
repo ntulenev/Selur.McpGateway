@@ -82,6 +82,10 @@ public sealed record PolicyEdit(
             ?? throw new ConflictException("Check the catalog.");
         if (Role == null)
         {
+            if (tool.MandatoryReview && !Enabled)
+            {
+                throw new ConflictException("This operation always requires review.");
+            }
             var updated = tool with { Review = Enabled };
             return (state with
             {

@@ -67,8 +67,8 @@ public sealed class ToolServer : IToolServer
 
     /// <inheritdoc/>
     public Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolDefinition tool,
-        ImmutableArray<Argument> arguments, CancellationToken cancellationToken) =>
-        (service ?? throw new ArgumentNullException(nameof(service))).Binding is { } binding ? _rest.InvokeAsync(service.Endpoint, key, binding, arguments, cancellationToken) :
+        ImmutableArray<Argument> arguments, string correlation, CancellationToken cancellationToken) =>
+        (service ?? throw new ArgumentNullException(nameof(service))).Binding is { } binding ? _rest.InvokeAsync(service.Endpoint, key, binding, arguments, correlation, cancellationToken) :
         ExchangeAsync(service, key, async (client, token) =>
         {
             var result = await client.CallToolAsync(_codec.Request(tool.Id.Name, arguments), token).ConfigureAwait(false);

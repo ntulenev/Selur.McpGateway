@@ -28,6 +28,12 @@ public sealed class Grant
         Tool = tool;
         Rules = [.. rules];
 
+        if (tool.MandatoryReview && (!tool.Review || Rules.Length != 1 || Rules[0].Name.Value != "status" ||
+            Rules[0].Values.IsDefaultOrEmpty || Rules[0].Values.Any(value =>
+                !ScalarSchema.Allows(tool.Schema, new(new("status"), value, TypeCode.String)))))
+        {
+            throw new ArgumentException("Choose explicit permitted target statuses.");
+        }
         var fields = Rules.Select(r => r.Name).ToHashSet();
         if (fields.Count != Rules.Length || fields.Contains(ToolDefinition.ProjectParameter) ||
             fields.Except(tool.Parameters).Any() ||

@@ -51,4 +51,9 @@ public sealed record ToolDefinition(
     /// Gets the approved result fields, empty to trust free text.
     /// </summary>
     public ImmutableArray<ParameterName> Projection { get; init; } = [];
+
+    /// <summary>
+    /// Gets whether the binding mandates human review.
+    /// </summary>
+    public bool MandatoryReview { get; init; }
 }

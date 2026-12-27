@@ -55,7 +55,12 @@ public sealed class Registry : IRegistry, ISecretStore
                 Disabled = (long)r["disabled"] != 0,
                 Discovered = r["discovered"] is long value ? DateTimeOffset.FromUnixTimeMilliseconds(value) : null
             });
-        var tools = tx.Query("SELECT * FROM tools ORDER BY source, name", ReadTool);
+        var bindings = services.Where(s => s.Binding?.Writes == true).Select(s => s.Id).ToHashSet();
+        var tools = tx.Query("SELECT * FROM tools ORDER BY source, name", row =>
+        {
+            var tool = ReadTool(row);
+            return bindings.Contains(tool.Id.Source) ? tool with { MandatoryReview = true, Review = true } : tool;
+        });
         var assignments = tx.Query("SELECT * FROM assignments ORDER BY agent, role, project",
             r => new Assignment(new((string)r["agent"]), new((string)r["role"]), new((string)r["project"]))
             { Expires = Expiry(r) });
@@ -222,6 +227,10 @@ public sealed class Registry : IRegistry, ISecretStore
                     ON CONFLICT(source,name) DO UPDATE SET description=excluded.description
                     """, source, tool.Id.Name.Value, tool.Description, tool.Schema,
                     Encode(tool.Parameters), Encode(tool.Required));
+                if (tool.MandatoryReview)
+                {
+                    tx.Execute("UPDATE tools SET review=1 WHERE source=$p0 AND name=$p1", source, tool.Id.Name.Value);
+                }
             }
         });
     }
@@ -302,8 +311,13 @@ public sealed class Registry : IRegistry, ISecretStore
         ArgumentNullException.ThrowIfNull(tool);
         Write(required ? "Require approval" : "Disable approval", tool.Qualified, tx =>
         {
-            if (!projection.IsDefault && !tx.Query("SELECT 1 FROM services WHERE id=$p0 AND binding IS NOT NULL",
-                row => row.GetInt32(0), tool.Source.Value).IsEmpty)
+            var mapping = tx.Query("SELECT binding FROM services WHERE id=$p0",
+                row => row["binding"] as string, tool.Source.Value).SingleOrDefault();
+            if (!required && mapping != null && JsonSerializer.Deserialize<RestBinding>(mapping)!.Writes)
+            {
+                throw new ConflictException("This operation always requires review.");
+            }
+            if (!projection.IsDefault && mapping != null)
             {
                 throw new ConflictException("Reimport the operation to change selected fields.");
             }

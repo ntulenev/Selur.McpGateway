@@ -52,15 +52,24 @@ public sealed class RestAdapter
     /// <param name="cancellationToken">
     /// Signals caller cancellation.
     /// </param>
+    /// <param name="correlation">
+    /// The durable operation reference.
+    /// </param>
     public async Task<ToolReply> InvokeAsync(ServiceEndpoint endpoint, ServiceKey key, RestBinding binding,
-        ImmutableArray<Argument> arguments, CancellationToken cancellationToken)
+        ImmutableArray<Argument> arguments, string correlation, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(key);
         var project = new ProjectId(arguments.Single(a => a.Name == ToolDefinition.ProjectParameter).Value);
         var path = binding.Route.Replace("{" + binding.Parameter + "}", Uri.EscapeDataString(project.Value));
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint.Address, path));
+        using var request = new HttpRequestMessage(binding.Writes ? HttpMethod.Post : HttpMethod.Get, new Uri(endpoint.Address, path));
+        if (binding.Writes)
+        {
+            var status = arguments.Single(a => a.Name.Value == "status").Value;
+            request.Headers.Add("Idempotency-Key", correlation);
+            request.Content = System.Net.Http.Json.JsonContent.Create(new { status });
+        }
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key.Value);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(_timeout);
