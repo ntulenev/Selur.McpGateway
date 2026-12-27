@@ -477,7 +477,8 @@ export function createDirectory(
     query.setAttribute("aria-label", "Search all history");
     const archive = node("div");
     let page = [],
-      term = "";
+      term = "",
+      historyRequest = 0;
     const download = (rows) => {
       const a = node("a");
       a.href = URL.createObjectURL(
@@ -493,8 +494,13 @@ export function createDirectory(
         unresolved: scope.selectedIndex === 1,
       });
       if (older) params.set("before", page.at(-1).sequence);
+      const current = ++historyRequest;
+      page = [];
+      archive.replaceChildren(node("p", "Loading calls…"));
       try {
-        page = await request("audit?" + params);
+        const rows = await request("audit?" + params);
+        if (current !== historyRequest) return;
+        page = rows;
         archive.replaceChildren(
           table(
             ["Time", "Reference", "Agent", "Tool", "Outcome"],
@@ -522,6 +528,8 @@ export function createDirectory(
           ),
         );
       } catch (error) {
+        if (current !== historyRequest) return;
+        archive.replaceChildren();
         notify(error.message, true);
       }
     }

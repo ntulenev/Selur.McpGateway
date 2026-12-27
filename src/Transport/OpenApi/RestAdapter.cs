@@ -77,6 +77,14 @@ public sealed class RestAdapter
         {
             using var client = _clients.CreateClient(ToolServer.CLIENT);
             using var response = await client.SendAsync(request, deadline.Token).ConfigureAwait(false);
+            if (binding.Writes && response.IsSuccessStatusCode &&
+                response.StatusCode != System.Net.HttpStatusCode.OK)
+            {
+                return new("Outcome unknown. Reconcile this write before retrying.", true)
+                {
+                    Uncertain = true
+                };
+            }
             if (!response.IsSuccessStatusCode)
             {
                 return new("Tool execution failed.", true);

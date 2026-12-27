@@ -379,3 +379,13 @@ formats are unchanged. The backoffice and `/version` identify this patch.
 Verification uses pinned GitHub Actions. Storage assertions inspect the database and write-ahead log
 while holding the writer lock and skip SQLite's shared index on Windows and Linux.
 Before production use, complete the [independent review](pilot.md#production-review).
+
+## 1.15.2 · Grant editing and write reconciliation
+
+The grant editor preserves commas and whitespace in exact values. Enter a JSON string array
+or explicitly select **Allow any scalar**. The API continues to use an empty array for unrestricted
+values. Immediate and staged changes reject already expired permissions. Revocation stays available.
+
+Only HTTP 200 confirms an imported transition. Check **Audit log → Unresolved** after another
+successful HTTP status, including 202 and 204. Reconcile the original dispatch before considering
+a retry. The full history view and its export ignore late search results.

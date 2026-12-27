@@ -62,10 +62,7 @@ public sealed record PolicyEdit(
     public (DirectorySnapshot Directory, PolicyEdit Reverse) Apply(DirectorySnapshot state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (Enabled && (Expires <= state.AsOf || Assignment?.Expires <= state.AsOf))
-        {
-            throw new ConflictException("Expired access cannot be activated.");
-        }
+        ValidateDeadline(state.AsOf);
         if (Assignment is { } member)
         {
             if (!state.Agents.Contains(member.Agent) || Tool != null || Role != null)
@@ -124,4 +121,22 @@ public sealed record PolicyEdit(
     /// Gets the local observations required for a corrective publication.
     /// </summary>
     public Correction? Correction { get; init; }
+
+    /// <summary>
+    /// Rejects access that would already be expired at storage precision.
+    /// </summary>
+    /// <param name="now">
+    /// The time of the comparison or the committing transaction.
+    /// </param>
+    public void ValidateDeadline(DateTimeOffset now)
+    {
+        if (!Enabled)
+            return;
+        var instant = now.ToUnixTimeMilliseconds();
+        if (Expires?.ToUnixTimeMilliseconds() <= instant ||
+            Assignment?.Expires?.ToUnixTimeMilliseconds() <= instant)
+        {
+            throw new ConflictException("Expired access cannot be activated.");
+        }
+    }
 }

@@ -17,8 +17,11 @@ namespace Selur.McpGateway.Gateway.Tests;
 
 public sealed class TransitionTests
 {
-    [Fact]
-    public async Task OneApprovedDispatchSurvivesADroppedResponseAsync()
+    [Theory]
+    [InlineData(0, "Failed")]
+    [InlineData(202, "Outcome unknown")]
+    [InlineData(204, "Outcome unknown")]
+    public async Task OneApprovedDispatchSurvivesAnUncertainResponseAsync(int statusCode, string expected)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
@@ -47,7 +50,14 @@ public sealed class TransitionTests
             var body = await context.Request.ReadFromJsonAsync<JsonElement>();
             Assert.Equal("Done", body.GetProperty("status").GetString());
             effects.TryAdd(reference, "Applied");
-            context.Abort();
+            if (statusCode == 0)
+                context.Abort();
+            else
+            {
+                context.Response.StatusCode = statusCode;
+                if (statusCode != StatusCodes.Status204NoContent)
+                    await context.Response.WriteAsJsonAsync(new { status = "Queued" });
+            }
         });
         await rest.StartAsync();
         await using var host = new GatewayHost();
@@ -83,7 +93,8 @@ public sealed class TransitionTests
         Assert.Equal(1, attempts);
         var operation = Assert.Single(effects).Key;
         Assert.Equal(operation, host.Admin.Timeline(review.Id).Dispatch);
-        Assert.Equal("Failed", host.Admin.Timeline(operation).Outcome);
+        Assert.Equal(expected, host.Admin.Timeline(operation).Outcome);
+        Assert.Equal(operation, Assert.Single(host.Admin.Search(null, null, true)).Correlation);
         await host.RestartAsync();
         Assert.True(host.Admin.Timeline(operation).Unresolved);
         var pending = host.Admin.Approvals().First(a => a.Status == "Waiting");

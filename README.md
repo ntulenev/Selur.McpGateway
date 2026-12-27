@@ -171,7 +171,7 @@ lookup. Grant specific target values. Every write needs human approval. After a 
 | Two servers advertise `read` | Each has its own identity, such as `jira__read` and `wiki__read`. |
 | Tool declares `project` | Every call needs the exact project string from a matching role assignment, even when the upstream schema marks it optional. |
 | Tool has no `project` field | Only an explicit assignment in the reserved project `global` qualifies. Use this only for genuinely unscoped tools. |
-| Additional fields | Operators explicitly allow each field. A blank allowed-values list permits any scalar. A nonempty list permits only exact strings. Objects, arrays, nulls and undeclared arguments are denied. |
+| Additional fields | Operators explicitly allow each field. Select **Allow any scalar** explicitly to permit unrestricted values. Enter exact strings as a JSON array, for example `["Open", "Waiting, pending"]`. A nonempty list permits only exact strings. Objects, arrays, nulls and undeclared arguments are denied. |
 | Multiple assignments | One assignment and grant must cover the whole request. Permissions on different roles are never combined to authorize individual fields. |
 | Tool removed or schema changed on rediscovery | Selur removes the previous grants. The operator must review and approve the new definition. |
 
