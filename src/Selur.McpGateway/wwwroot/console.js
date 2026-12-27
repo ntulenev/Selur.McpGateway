@@ -60,7 +60,10 @@ export function createConsole(document, window) {
       body: data ? JSON.stringify(data) : undefined,
     });
     const permission = response.headers.get("X-Selur-Permission");
-    if (permission) workspace.dataset.permission = permission;
+    if (permission) {
+      workspace.dataset.permission = permission;
+      workspace.dataset.named = response.headers.get("X-Selur-Named") || "false";
+    }
     if (response.status === 403)
       throw new Error("Your operator role does not allow this action.");
     if (!response.ok) {
@@ -181,6 +184,7 @@ export function createConsole(document, window) {
     token = "";
     workspace.hidden = true;
     delete workspace.dataset.permission;
+    delete workspace.dataset.named;
     explorer.reset();
     inspector.close();
     work.replaceChildren();

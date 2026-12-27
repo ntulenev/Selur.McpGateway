@@ -9,4 +9,9 @@ public interface ICurrentOperator
     /// Gets the authenticated operator name or a system identity.
     /// </summary>
     string Name { get; }
+
+    /// <summary>
+    /// Gets the current registration for a named operator.
+    /// </summary>
+    string? Registration => null;
 }

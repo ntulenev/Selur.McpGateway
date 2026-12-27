@@ -177,6 +177,17 @@ internal static class AdminEndpoints
             editor.History(new(before, revision, actor, agent, role, tool, version)));
         api.MapPost("/policy-history/{revision:long}/reverse", (long revision, string[] keys, IPolicyEditor editor) =>
             editor.Revert(revision, [.. keys]));
+        var proposals = api.MapGroup("/proposals").RequireAuthorization(policy =>
+            policy.RequireClaim(System.Security.Claims.ClaimTypes.NameIdentifier));
+        proposals.MapGet("", (IPolicyEditor editor) => editor.Proposals());
+        proposals.MapPost("/save/{id:guid}", (Guid id, ProposalName input, IPolicyEditor editor) => editor.Save(id, input.Title));
+        proposals.MapPost("/{id:guid}/{version:long}/rename", (Guid id, long version, ProposalName input, IPolicyEditor editor) =>
+            editor.Rename(id, version, input.Title));
+        proposals.MapDelete("/{id:guid}/{version:long}", (Guid id, long version, IPolicyEditor editor) =>
+        {
+            editor.Discard(id, version);
+            return Results.NoContent();
+        });
         api.MapPost("/drafts", (DraftRequest input, IPolicyEditor editor) =>
         {
             ArgumentNullException.ThrowIfNull(input.Edits);

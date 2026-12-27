@@ -88,6 +88,7 @@ public static class Composition
         services.AddSingleton<ICurrentOperator, CurrentOperator>();
         services.AddSingleton<IDatabase, Database>();
         services.AddSingleton<IRegistry, Registry>();
+        services.AddSingleton<IProposalStore, ProposalStore>();
         services.AddSingleton<ISecretStore, Registry>();
         services.AddSingleton<IAuditTrail, AuditTrail>();
         services.AddSingleton<IPolicyEditor, PolicyEditor>();

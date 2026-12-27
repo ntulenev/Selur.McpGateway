@@ -37,4 +37,9 @@ public sealed record PolicyPreview(
     /// Gets the saved standing access comparison, when applicable.
     /// </summary>
     public ReviewEvidence? Review { get; init; }
+
+    /// <summary>
+    /// Gets the comparison source reference.
+    /// </summary>
+    public string Source { get; init; } = "Draft";
 }

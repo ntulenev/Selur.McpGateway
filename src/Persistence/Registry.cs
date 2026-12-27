@@ -290,7 +290,7 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         ArgumentNullException.ThrowIfNull(account);
         Write($"Create {account.Permission}", account.Id.Value, tx =>
-            tx.Execute("INSERT INTO operators VALUES ($p0,$p1,$p2)", account.Id.Value, digest, account.Permission));
+            tx.Execute("INSERT INTO operators VALUES ($p0,$p1,$p2,lower(hex(randomblob(16))))", account.Id.Value, digest, account.Permission));
     }
 
     /// <inheritdoc/>
@@ -311,7 +311,7 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        return tx.Query("SELECT id,permission FROM operators WHERE digest=$p0", ReadOperator, digest).SingleOrDefault();
+        return tx.Query("SELECT id,permission,registration FROM operators WHERE digest=$p0", ReadOperator, digest).SingleOrDefault();
     }
 
     /// <inheritdoc/>
@@ -319,7 +319,7 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        return tx.Query("SELECT id,permission FROM operators ORDER BY id", ReadOperator);
+        return tx.Query("SELECT id,permission,registration FROM operators ORDER BY id", ReadOperator);
     }
 
     /// <inheritdoc/>
@@ -335,7 +335,8 @@ public sealed class Registry : IRegistry, ISecretStore
             });
     }
 
-    private static OperatorAccount ReadOperator(SqliteDataReader row) => new(new(row.GetString(0)), row.GetString(1));
+    private static OperatorAccount ReadOperator(SqliteDataReader row) => new(new(row.GetString(0)), row.GetString(1))
+    { Registration = (string)row["registration"] };
 
     /// <inheritdoc/>
     public void Review(ToolId tool, bool required, ImmutableArray<ParameterName> projection = default)
