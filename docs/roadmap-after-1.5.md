@@ -1,6 +1,7 @@
 # Selur feature roadmap after 1.5.0
 
-**Implemented through 1.10.0** · The milestones below are the original acceptance criteria.
+**Implemented through 1.10.0** · See the [proposed 1.11.0–1.15.0 roadmap](roadmap-after-1.10.md).
+The milestones below preserve the original acceptance criteria.
 For the shipped behavior, supported limits and measured results, see the
 [1.x release notes](releases-1.x.md). The [1.5.0 baseline](releases-1.x.md)
 already included policy drafts, temporary grants, human review, MCP and selected REST tools,
