@@ -32,16 +32,28 @@ public sealed class PolicyEditor : IPolicyEditor
     }
 
     /// <inheritdoc/>
-    public PolicyPreview Stage(long revision, ImmutableArray<PolicyEdit> edits)
+    public PolicyPreview Stage(long revision, ImmutableArray<PolicyEdit> edits) =>
+        StageCore(_registry.Read(), revision, edits, null, null);
+
+    /// <inheritdoc/>
+    public PolicyPreview StageReview(long revision, int days, ImmutableArray<string> versions, DateTimeOffset? until)
     {
+        var selection = _registry.AccessReview(days).Select(versions);
         var state = _registry.Read();
+        return StageCore(state, revision, selection.Edits(state, until), selection, until);
+    }
+
+    private PolicyPreview StageCore(DirectorySnapshot state, long revision, ImmutableArray<PolicyEdit> edits,
+        AccessReport? selection, DateTimeOffset? until)
+    {
         if (state.Revision != revision)
         {
             throw new ConflictException("Refresh and compare the latest policy.");
         }
         var draft = PolicyDraft.Create(state, edits, _registry.ActiveReviews());
         var checks = _registry.Suites().Select(s => s.Check(draft.Before, draft.After));
-        draft = draft with { Preview = draft.Preview with { Checks = [.. checks] } };
+        var review = selection == null ? null : ReviewEvidence.Compare(draft, selection, until);
+        draft = draft with { Preview = draft.Preview with { Checks = [.. checks], Review = review } };
         _drafts[_actor.Name] = draft;
         return draft.Preview;
     }

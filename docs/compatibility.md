@@ -50,6 +50,7 @@ The response to an invalid credential is HTTP 401. Insufficient permission retur
 | GET `/metrics`, `/operators`, `/changes`, `/approvals` | Service aggregates, named operators, recent changes and redacted review records |
 | GET `/audit?unresolved=true`, `/audit/{correlation}` | Open investigations and individual timelines |
 | GET `/alerts`, `/approvals?expiring=true`, `/deliveries` | Actionable counts, expiring requests and current webhook delivery status. Use `expiring=false` for all waiting requests. |
+| GET `/access-review?days=30` | Inspect unexpired assignments and grants with usage for 1–365 days. Incomplete history is marked explicitly. |
 | POST `/preview` | Supply agent, qualified tool and arguments. Only the access policy is simulated. |
 
 Reviewers and administrators can GET a waiting request at `/approvals/{id}` and POST `/approvals/{id}` with an `approve` Boolean and a reason from
@@ -67,6 +68,10 @@ The remaining routes require Administrator. See the [request types](../src/Trans
 | Policy | POST `/assign`, `/revoke`, `/grant`, `/deny` or `/review`. Use an ISO 8601 UTC timestamp for optional `expires`. Assignment and grant updates replace the prior rule. |
 | OpenAPI | POST `/openapi/inspect`, `/openapi/preview` and `/openapi` for an explicitly selected operation. |
 | Drafts | POST `/drafts`, `/drafts/{id}/test`, `/drafts/{id}/publish` and `/drafts/{id}/reverse`. |
+| Agent handover | GET `/agents/{agent}/credentials`. POST `/agents/{agent}/handover` with `until`, then POST `/agents/{agent}/handover/{current}/finish` or `/cancel`. |
+| MCP monitoring | GET `/services/{source}/monitor`. POST `/services/{source}/monitor/{minutes}`, `/services/{source}/catalog` or `/services/{source}/catalog/{confirmation}`. |
+| Saved tests | GET and POST `/suites`. Supply the current version on update. Required failures block draft publication. |
+| Standing access | POST `/access-review/drafts` with `revision`, `days`, `versions` and optional `until`. Use the usual draft endpoints for publication or reversal. |
 | Investigations | POST `/audit/{correlation}/lookup` to check a transition or `/audit/{correlation}/findings` to append evidence. |
 
 The [minor release notes](releases-1.x.md) include sample payloads, required permissions and retry limits.

@@ -118,3 +118,35 @@ export const operations = {
     { source: "wiki", calls: 305, failures: 0, averageMs: 12.81 },
   ],
 };
+
+export const standingAccess = {
+  revision: 42,
+  from: "2026-11-27T09:45:00Z",
+  through: "2026-12-27T09:45:00Z",
+  coverageSince: "2026-12-01T00:00:00Z",
+  complete: false,
+  hasUnattributed: false,
+  entries: [
+    ...assignments.map((a) => [
+      "Assignment",
+      [a.agent, a.role, a.project].join("/"),
+    ]),
+    ...grants.map((g) => ["Grant", g.role + "/" + g.source + "__" + g.tool]),
+  ].map(([kind, target], i) => {
+    const count = [42, 78, 2, 18, 0, 45, 11, 7, 34, 8, 1, 1, 14, 31, 78][i];
+    return {
+      kind,
+      target,
+      version: (i + 1).toString(16).padStart(32, "0"),
+      expires: i === 1 ? "2027-01-08T17:00:00Z" : null,
+      effective: true,
+      usage: {
+        count,
+        lastUsed: count
+          ? entries[[4, 2, 2, 3, null, 0, 4, 6, 7, 3, 7, 2, 8, 0, 2][i]]
+              .timestamp
+          : null,
+      },
+    };
+  }),
+};

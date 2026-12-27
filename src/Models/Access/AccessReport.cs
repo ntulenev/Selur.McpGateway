@@ -61,7 +61,11 @@ public sealed record AccessReport(
         ArgumentNullException.ThrowIfNull(usage);
         var active = state.Agents.SelectMany(state.Effective)
             .SelectMany(pair => new[] { pair.Assignment.Version, pair.Grant.Version }).ToHashSet();
-        AccessUse Observed(string version) => usage.GetValueOrDefault(version) ?? new(0, null);
+        AccessUse Observed(string version)
+        {
+            return usage.GetValueOrDefault(version) ?? new(0, null);
+        }
+
         var assignments = state.Assignments.Where(a => !(a.Expires <= state.AsOf))
             .Select(a => new ReviewEntry("Assignment", a.Version!, $"{a.Agent.Value}/{a.Role.Value}/{a.Project.Value}",
                 a.Expires, active.Contains(a.Version), Observed(a.Version!)));
@@ -69,5 +73,53 @@ public sealed record AccessReport(
             .Select(g => new ReviewEntry("Grant", g.Version!, $"{g.Role.Value}/{g.Tool.Id.Qualified}",
                 g.Expires, active.Contains(g.Version), Observed(g.Version!)));
         return new(state.Revision, from, state.AsOf, coverage, legacy, [.. assignments, .. grants]);
+    }
+
+    /// <summary>
+    /// Restricts the evidence to a distinct set of reviewed permissions.
+    /// </summary>
+    /// <param name="versions">
+    /// The requested version identifiers.
+    /// </param>
+    public AccessReport Select(ImmutableArray<string> versions)
+    {
+        if (versions.IsDefaultOrEmpty || versions.Length > PolicyDraft.MAX_EDITS ||
+            versions.Distinct().Count() != versions.Length)
+            throw new ArgumentException("Select between one and 32 distinct permissions.");
+        var selected = Entries.Where(row => versions.Contains(row.Version)).ToImmutableArray();
+        if (selected.Length != versions.Length)
+            throw new ConflictException("Access changed or expired. Refresh the report.");
+        return this with { Entries = selected };
+    }
+
+    /// <summary>
+    /// Creates withdrawals or strictly shorter deadlines for selected versions.
+    /// </summary>
+    /// <param name="state">
+    /// The live directory to validate against.
+    /// </param>
+    /// <param name="until">
+    /// The replacement deadline, or null to remove.
+    /// </param>
+    public ImmutableArray<PolicyEdit> Edits(DirectorySnapshot state, DateTimeOffset? until)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (state.Revision != Revision)
+            throw new ConflictException("Refresh the access report.");
+        var edits = ImmutableArray.CreateBuilder<PolicyEdit>();
+        foreach (var row in Entries)
+        {
+            if (row.Expires <= state.AsOf || until <= state.AsOf || until >= row.Expires)
+                throw new ConflictException("Choose a future deadline earlier than every selected expiry.");
+            if (state.Assignments.SingleOrDefault(a => a.Version == row.Version) is { } member)
+                edits.Add(new(member with { Expires = until }, null, null, [], null, until.HasValue));
+            else
+            {
+                var grant = state.Grants.SingleOrDefault(g => g.Version == row.Version)
+                    ?? throw new ConflictException("The selected grant has changed.");
+                edits.Add(new(null, grant.Tool.Id, grant.Role, grant.Rules, until, until.HasValue));
+            }
+        }
+        return edits.ToImmutable();
     }
 }

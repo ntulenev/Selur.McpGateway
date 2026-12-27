@@ -237,6 +237,20 @@ test("operator registers a client, connects a service, grants access and revokes
       page.getByText("Granted by development in CORE."),
     ).toBeVisible();
     await click("Cancel");
+    await click("Review access");
+    await page.getByLabel("Review period (days)").selectOption("7");
+    await expect(page.getByRole("dialog")).toContainText("Incomplete history");
+    await page.getByLabel("Select development/jira__transition").check();
+    await page.getByLabel("Filter permissions").fill("unrelated");
+    await expect(page.getByRole("dialog")).toContainText(
+      "1 of 2 permissions · 1 selected",
+    );
+    await click("Compare selected");
+    await expect(page.getByRole("dialog")).toContainText(
+      "Access review evidence",
+    );
+    await expect(page.getByRole("dialog")).toContainText("Loses");
+    await click("Cancel");
     expect(await call()).toContain("Approval required");
     await nav("Approvals");
     await click("Review");
@@ -281,6 +295,16 @@ test("operator registers a client, connects a service, grants access and revokes
     await expect(
       page.getByRole("button", { name: "+ Add operator" }),
     ).toHaveCount(0);
+    await nav("Access");
+    await click("Review access");
+    await expect(page.getByRole("dialog")).toContainText(
+      "development/jira__transition",
+    );
+    await expect(page.getByRole("dialog").getByRole("checkbox")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Compare selected" }),
+    ).toHaveCount(0);
+    await click("Close");
     await nav("Audit log");
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator("aside .version")).toBeVisible();

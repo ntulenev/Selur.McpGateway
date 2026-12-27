@@ -1,14 +1,10 @@
 # Selur feature roadmap after 1.5.0
 
-**Proposal for 1.6.0–1.10.0** · Why could the development agent read a Jira issue but fail
-to change its status? Today's [timeline](../src/Models/Audit/Timeline.cs) can show a denial
-and a reviewer's decision, but it does not identify which access rule blocked the call.
-Capture the reason at the time of the decision, then let an administrator test a correction
-before publishing it. Keep the agent's response and the downstream request count unchanged.
-
-The [1.5.0 baseline](releases-1.x.md) includes policy drafts, temporary grants, human review,
-MCP and selected REST tools, investigation timelines and operator notifications. The milestones
-below are proposed in priority order. They carry no calendar commitments.
+**Implemented through 1.10.0** · The milestones below are the original acceptance criteria.
+For the shipped behavior, supported limits and measured results, see the
+[1.x release notes](releases-1.x.md). The [1.5.0 baseline](releases-1.x.md)
+already included policy drafts, temporary grants, human review, MCP and selected REST tools,
+investigation timelines and operator notifications.
 
 | Target | Backoffice outcome | Release check |
 | --- | --- | --- |

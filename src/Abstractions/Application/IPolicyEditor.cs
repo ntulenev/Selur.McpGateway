@@ -52,4 +52,21 @@ public interface IPolicyEditor
     /// The last published draft reference.
     /// </param>
     PolicyPreview Reverse(Guid id);
+
+    /// <summary>
+    /// Stages a reviewed selection without modifying live access.
+    /// </summary>
+    /// <param name="revision">
+    /// The policy revision from the report.
+    /// </param>
+    /// <param name="days">
+    /// The period to refresh.
+    /// </param>
+    /// <param name="versions">
+    /// The selected permission versions.
+    /// </param>
+    /// <param name="until">
+    /// The new deadline, or null to remove.
+    /// </param>
+    PolicyPreview StageReview(long revision, int days, ImmutableArray<string> versions, DateTimeOffset? until);
 }

@@ -213,6 +213,24 @@ try {
     "p95 ms",
     samples.sort((a, b) => a - b)[94].toFixed(2),
   );
+  const report = await admin("access-review?days=1");
+  const legacy =
+    baselineVersion.startsWith("v0.") ||
+    Number(baselineVersion.split(".")[1]) < 6;
+  assert.equal(report.complete, false);
+  assert.equal(report.hasUnattributed, legacy);
+  const hits = (target) =>
+    report.entries.find((row) => row.target === target).usage.count;
+  const attributed = history.length - (legacy ? 1 : 0);
+  assert.equal(hits("pilot/development/CORE"), attributed);
+  assert.equal(hits("development/jira__write"), 50);
+  assert.equal(hits("development/jira__read"), attributed - 50);
+  console.log(
+    "Access report verified",
+    attributed,
+    "attributed dispatches after",
+    baselineVersion,
+  );
   if (process.env.SELUR_CLIENT_PROBE === "1") {
     const { probe } = await import("./client-probe.mjs");
     const agentPath = "agents/" + bind.agent;

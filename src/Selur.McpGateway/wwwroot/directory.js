@@ -1,3 +1,4 @@
+import { reviewDetails } from "./access-review.js";
 import {
   remaining,
   agentAccess,
@@ -679,7 +680,9 @@ export function createDirectory(
           new Date(c.at).toLocaleString(),
           c.actor,
           c.action,
-          code(c.target),
+          c.review
+            ? reviewDetails(node, c.review, false, c.target)
+            : code(c.target),
         ]),
         "No changes yet",
         "Saved policy edits will appear here.",

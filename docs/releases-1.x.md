@@ -198,3 +198,59 @@ with `{"until":"2030-01-01T10:00:00Z"}` adjusted to the next day, and POST
 `/api/agents/{agent}/handover/{current}/finish` or `/cancel`. The current ID guards against
 an obsolete dialog. Token verifiers and one-time values are excluded from activity responses.
 Service keys and operator credentials are independent.
+
+## 1.10.0 · Standing access reviews
+
+Open **Access → Review access**. All operators can inspect unexpired assignments and tool grants.
+Expand a target for its stable version. Inactive rows have no effective binding at the report time,
+for example when the service is suspended. The 1–365 day window counts permitted reservations,
+including ones with a failed or uncertain downstream outcome. Denials, waiting requests and
+simulations do not count. A call credits only the assignment and grant versions that authorized it.
+Replacing or re-creating a permission starts its own count. Other roles may still permit the same call.
+
+**Incomplete history** means the window extends beyond the reliable attribution or retention
+boundary, or includes permitted calls without version identifiers. Zero dispatches alone cannot
+establish that a permission is safe to remove. Selur never automatically withdraws unused access.
+
+Administrators can select up to 32 entries. Choose **Withdraw access** or **Shorten expiry** and
+select **Compare selected**. The report refreshes for the comparison. Review alternative roles that
+cover the same project, tool and allowed inputs, their deadlines, expiring approvals and saved tests.
+A stale revision, a failed required check or changed pending approvals prevents publication.
+The comparison is valid for at most ten minutes. Publication records the draft ID, selected versions,
+observed usage and alternatives with the change in **Operators → Recent changes**. This aggregate
+evidence remains in change history after call retention. A reverse draft needs its own review.
+
+GET `/api/access-review?days=30`. To stage removal, POST the returned `revision`, the same
+`days` and a list of selected `versions` to `/api/access-review/drafts`. Include `until` as a
+future UTC timestamp earlier than every existing selected deadline to shorten access instead.
+Use the normal draft test, publish and reverse routes. No live permissions change during comparison.
+
+## Verification from 1.6.0 through 1.10.0
+
+These are local [pilot](pilot.md) results on Windows with synthetic destinations, in milliseconds.
+Each upgrade exercised 100 mixed calls from four workers, with zero errors and exactly 100
+downstream invocations. Recovery includes startup and the first authenticated read. The final
+column reports the slowest upgrade or rollback across the three baselines. For 1.6.0 the previous
+stable release was 1.5.0, so its result appears in both columns.
+
+| Release | Mixed p95 from previous | From 1.5.0 | From 1.0.0 | Paired MCP overhead p95 | REST summary p95 | REST transition p95 | Longest recovery |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1.6.0 | 25.03 | 25.03 | 25.48 | 10.627 | 7.350 | 13.390 | 1373 |
+| 1.7.0 | 32.39 | 33.35 | 23.72 | 10.309 | 16.573 | 11.030 | 1795 |
+| 1.8.0 | 25.69 | 39.72 | 26.13 | 9.447 | 10.690 | 12.979 | 1876 |
+| 1.9.0 | 27.79 | 26.14 | 20.88 | 9.152 | 8.384 | 15.527 | 1683 |
+| 1.10.0 | 31.64 | 29.86 | 45.27 | 11.505 | 13.453 | 14.235 | 1683 |
+
+The MCP comparison used 200 pairs after 20 warm-ups. Each REST measurement used 50 calls after
+five warm-ups. Ten successive catalog comparisons took 73.75 ms in 1.8.0, 51.70 ms in 1.9.0
+and 66.56 ms in 1.10.0. The comparison test advances a synthetic clock between reservations.
+It counted ten discovery requests and zero tool invocations. A separate failed check preserved
+the existing comparison. An earlier 1.9.0 run measured 25.53 ms mixed p95 from 1.8.0 and passed
+rollback before Windows blocked temporary directory cleanup. The table uses the complete rerun
+after the probe began waiting for the child process to close.
+
+The 1.10.0 upgrade from 1.9.0 attributed all 102 permitted calls, including the reads before and
+after upgrade. Upgrades from 1.0.0 and 1.5.0 attributed 101 and flagged the legacy read.
+The client probe used a fresh Codex app-server process and Selkie inspector calls with the
+replacement credential. The retired token then received HTTP 401. Validate production traffic
+and the actual downstream services separately.

@@ -1,3 +1,5 @@
+using Selur.McpGateway.Models.Access;
+
 namespace Selur.McpGateway.Models.Audit;
 
 /// <summary>
@@ -19,4 +21,11 @@ public sealed record Change(
     DateTimeOffset At,
     string Actor,
     string Action,
-    string Target);
+    string Target)
+{
+
+    /// <summary>
+    /// Gets the evidence attached to an access review publication.
+    /// </summary>
+    public ReviewEvidence? Review { get; init; }
+}

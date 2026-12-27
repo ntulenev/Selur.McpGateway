@@ -215,6 +215,9 @@ public sealed class Database : IDatabase
         """,
         """
         CREATE INDEX permitted_history ON calls(started,assignment_version,grant_version) WHERE allowed=1;
+        """,
+        """
+        ALTER TABLE changes ADD COLUMN review_evidence TEXT;
         """
     ];
 }

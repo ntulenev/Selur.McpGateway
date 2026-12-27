@@ -1102,3 +1102,46 @@ dialog:has(.access-report) {
 .access-report summary {
   cursor: pointer;
 }
+
+.review-evidence {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.review-evidence small {
+  display: block;
+  margin-bottom: 12px;
+}
+.review-evidence summary {
+  cursor: pointer;
+}
+.access-report .sheet {
+  max-height: 42dvh;
+  overflow: auto;
+}
+.access-report th {
+  position: sticky;
+  top: 0;
+  background: var(--mist);
+  z-index: 1;
+}
+.access-report input[type="checkbox"] {
+  margin: 0 8px 0 0;
+  vertical-align: middle;
+}
+
+.report-filters {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) 2fr;
+  gap: 16px;
+}
+.access-selection {
+  display: block;
+  margin-block: 10px 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
+@media (max-width: 650px) {
+  .report-filters {
+    display: block;
+  }
+}

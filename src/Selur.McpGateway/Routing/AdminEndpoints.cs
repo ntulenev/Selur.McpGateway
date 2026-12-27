@@ -170,6 +170,8 @@ internal static class AdminEndpoints
         api.MapGet("/suites", (IAdministration admin) => admin.Suites().Select(SuiteRequest.From));
         api.MapPost("/suites", (SuiteRequest input, IAdministration admin) =>
             SuiteRequest.From(admin.SaveSuite(input.ToSuite())));
+        api.MapPost("/access-review/drafts", (ReviewSelection input, IPolicyEditor editor) =>
+            editor.StageReview(input.Revision, input.Days, [.. input.Versions ?? []], input.Until));
         api.MapPost("/drafts", (DraftRequest input, IPolicyEditor editor) =>
         {
             ArgumentNullException.ThrowIfNull(input.Edits);

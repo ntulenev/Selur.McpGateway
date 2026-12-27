@@ -325,9 +325,12 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        return tx.Query("SELECT at,actor,action,target FROM changes ORDER BY id DESC LIMIT 200",
+        return tx.Query("SELECT at,actor,action,target,review_evidence FROM changes ORDER BY id DESC LIMIT 200",
             r => new Change(DateTimeOffset.Parse((string)r["at"]), (string)r["actor"], (string)r["action"],
-                (string)r["target"]));
+                (string)r["target"])
+            {
+                Review = r["review_evidence"] is string json ? JsonSerializer.Deserialize<ReviewEvidence>(json) : null
+            });
     }
 
     private static OperatorAccount ReadOperator(SqliteDataReader row) => new(new(row.GetString(0)), row.GetString(1));
@@ -525,7 +528,7 @@ public sealed class Registry : IRegistry, ISecretStore
                     SaveGrant(tx, draft.After.Grants.Single(g => g.Role == edit.Role && g.Tool.Id == edit.Tool));
                 }
             }
-        });
+        }, draft.Preview.Review);
     }
 
     /// <inheritdoc/>
@@ -733,7 +736,7 @@ public sealed class Registry : IRegistry, ISecretStore
             rows.Where(r => r.Version != null).ToDictionary(r => r.Version!, r => r.Usage));
     }
 
-    private long Write(string action, string target, Action<SqliteTransaction> change)
+    private long Write(string action, string target, Action<SqliteTransaction> change, ReviewEvidence? review = null)
     {
         using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
@@ -741,8 +744,9 @@ public sealed class Registry : IRegistry, ISecretStore
         try
         {
             change(tx);
-            tx.Execute("INSERT INTO changes(at,actor,action,target) VALUES ($p0,$p1,$p2,$p3)",
-                _clock.GetUtcNow().ToString("O"), _actor.Name, action, target);
+            tx.Execute("INSERT INTO changes(at,actor,action,target,review_evidence) VALUES ($p0,$p1,$p2,$p3,$p4)",
+                _clock.GetUtcNow().ToString("O"), _actor.Name, action, target,
+                review == null ? null : JsonSerializer.Serialize(review));
             var revision = tx.Revision();
             tx.Commit();
             return revision;

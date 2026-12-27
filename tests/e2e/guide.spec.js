@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
-import { directory, entries, operations } from "./guide-data.js";
+import {
+  directory,
+  entries,
+  operations,
+  standingAccess,
+} from "./guide-data.js";
 
 test.use({
   viewport: { width: 1360, height: 850 },
@@ -19,7 +24,16 @@ test("backoffice guide shows effective access and the difference between denials
     route.fulfill({ json: { pending: 1, expiring: 0, unresolved: 1 } }),
   );
   await page.route("**/api/state", (route) =>
-    route.fulfill({ json: directory }),
+    route.fulfill({
+      json: directory,
+      headers: { "X-Selur-Permission": "Administrator" },
+    }),
+  );
+  await page.route("**/api/access-review?days=30", (route) =>
+    route.fulfill({
+      json: standingAccess,
+      headers: { "X-Selur-Permission": "Administrator" },
+    }),
   );
   await page.route("**/api/audit", (route) => route.fulfill({ json: entries }));
   const capture = async (name) => {
@@ -70,6 +84,22 @@ test("backoffice guide shows effective access and the difference between denials
   await expect(page.locator("tbody tr")).toHaveCount(6);
   await page.setViewportSize({ width: 1360, height: 880 });
   await capture("access");
+  await page.getByRole("button", { name: "Review access" }).click();
+  const report = page.getByRole("dialog");
+  await expect(report).toContainText("Incomplete history");
+  await report.getByLabel("Filter permissions").fill("reporting");
+  await report.getByLabel("Select release-bot/reporting/CORE").check();
+  await expect(report).toContainText("4 of 15 permissions · 1 selected");
+  await page.setViewportSize({ width: 1360, height: 1100 });
+  await capture("standing-access");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(report.getByText("Compare selected")).toBeVisible();
+  expect(
+    await report.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true);
+  await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 1360, height: 850 });
   for (const name of ["Operators", "Approvals", "Metrics"]) {
     await nav(name);
