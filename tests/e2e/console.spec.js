@@ -79,6 +79,7 @@ test("operator registers a client, connects a service, grants access and revokes
     const fill = (name, value) =>
       page.getByLabel(name).and(page.locator("form input")).fill(value);
     const nav = (name) => page.getByRole("link", { name, exact: true }).click();
+    expect(await (await request.get("/version")).text()).toBe(version);
     await page.goto("/");
     await expect(page.locator("#login .version")).toHaveText(version);
     await fill("Operator token", "incorrect");
