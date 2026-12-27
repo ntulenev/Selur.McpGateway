@@ -1030,3 +1030,21 @@ td details[open] code {
   color: var(--paper);
   border-radius: 4px;
 }
+.reference {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+}
+.timeline section {
+  border-left: 3px solid var(--line);
+  margin: 14px 0 0;
+  padding-left: 14px;
+}
+.timeline p,
+.timeline section code {
+  margin: 4px 0;
+}
+.timeline section code {
+  user-select: all;
+}

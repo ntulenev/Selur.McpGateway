@@ -224,6 +224,9 @@ public sealed class Administration : IAdministration, IAgentIdentity
         return difference;
     }
 
+    /// <inheritdoc/>
+    public Timeline Timeline(string correlation) => _audit.Timeline(correlation);
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

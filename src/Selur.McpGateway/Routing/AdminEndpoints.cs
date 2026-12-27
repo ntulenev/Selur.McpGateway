@@ -27,6 +27,8 @@ internal static class AdminEndpoints
         read.MapGet("/state", (IAdministration admin) => AdminMapper.Directory(admin.Read()));
         read.MapGet("/audit", (IAdministration admin, long? before, string? query) =>
             admin.Search(before, query).Select(AdminMapper.Call));
+        read.MapGet("/audit/{correlation}", (string correlation, IAdministration admin) =>
+            admin.Timeline(correlation));
         read.MapGet("/metrics", (IAdministration admin) => admin.Metrics());
         app.MapGet("/ready", (IAdministration admin) =>
         {

@@ -71,4 +71,12 @@ public interface IAuditTrail
     /// Exclusive retention boundary.
     /// </param>
     int Purge(DateTimeOffset cutoff);
+
+    /// <summary>
+    /// Reads the evidence associated with an attempt.
+    /// </summary>
+    /// <param name="correlation">
+    /// The exact audit reference.
+    /// </param>
+    Timeline Timeline(string correlation);
 }

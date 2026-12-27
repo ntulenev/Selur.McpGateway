@@ -1,3 +1,4 @@
+import { createTimeline } from "./timeline.js";
 import { createImport } from "./import.js";
 import { qualified, parseValues } from "./policy.js";
 
@@ -22,6 +23,7 @@ export function createEditor(document, view, send, copy, request) {
     document.querySelector("#dialog-title").textContent = title;
     submit.textContent = action;
     submit.classList.toggle("danger", danger);
+    cancel.hidden = false;
     cancel.textContent = "Cancel";
     error.textContent = "";
     fields.replaceChildren();
@@ -501,6 +503,15 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
   return {
+    timeline: createTimeline({
+      show,
+      node,
+      dialog,
+      fields,
+      send,
+      request,
+      document,
+    }),
     importApi: createImport({
       show,
       field,
