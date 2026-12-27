@@ -448,3 +448,12 @@ should use `DraftId`, `ProposalId` and `PermissionVersion` at the policy boundar
 The persistence adapters now share `IRegistryWriter` for audited changes.
 Roslyn checks cover local route delegates, nested response types and child contract
 namespaces. Regression coverage includes the previous storage representations.
+
+## 1.15.8 · Policy editing and review accuracy
+
+- Drafts started in the editor keep all edits when you choose **Add change**. Imported grants and baseline corrections keep their original comparison and publish separately. Grant staging requires a supported tool.
+- The backoffice sends the original role file to the gateway for inspection before mapping sources. Duplicate properties fail validation. An explicit empty list still means any scalar.
+- Access previews, draft samples and saved suites preserve long integers and decimal fractions. Browsers without JSON source text and raw JSON support reject numeric input.
+- Policy history records output fields. An output-only change cannot be reversed. Reversing an approval change retains the current output settings.
+- Permission deadlines must be representable in whole milliseconds. Clients sending finer precision should set the deadline explicitly to the desired millisecond before submitting.
+- Compiler probes now cover logger guards in local functions, numeric literals in local calculations and domain responses hidden by single-assignment locals. Constructor documentation describes each dependency's role.

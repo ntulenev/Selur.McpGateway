@@ -86,7 +86,12 @@ Findings append evidence to the timeline and leave the underlying call outcome i
 
 A policy draft compares two domain snapshots. Publication checks revision, affected approvals and
 deadlines in the write transaction. The database commits the new policy and its change record together.
-A reverse draft reuses the same validation path. Active comparisons are local to the administrator and host process.
+Active permission deadlines must round-trip exactly through Unix milliseconds. The same
+domain rule runs for role templates, comparisons and transactions. A reverse draft reuses
+the same validation path. Control history records output fields when available. Only a
+change in the approval flag can produce a reverse edit for a tool control. This rule
+also applies to older entries without recorded fields. Active comparisons are local to
+the administrator and host process.
 
 `PolicyWorkspace` captures the revision, registration identities and target generations together.
 `PolicyJournal` stores before and after points with the policy change. Saved intent and peer review
@@ -111,17 +116,18 @@ interruption can cause duplicate delivery with the same event ID. See the
 | --- | --- |
 | SEL001 | XML documentation, layout, summary or inherited contract and exact parameter coverage |
 | SEL002 | Constructors and methods precede fields |
-| SEL003 | Required logger parameters, null guards and rejection of null logger substitutes |
+| SEL003 | Required loggers and guards, including local functions, and rejection of null logger substitutes |
 | SEL004 | Configuration reads confined to composition and DI registration |
-| SEL005 | Named nontrivial numeric literals outside test data |
+| SEL005 | Name nontrivial numbers, including literals inside local calculations. Test data is exempt. |
 | SEL006 | One handwritten type per file, including tests |
 | SEL007 | Handler dependencies are application interfaces or transport contracts, including local delegates, arrays and generics |
 | SEL008 | Public transport contract properties and fields cannot contain domain types, including nested records, collections and child namespaces |
-| SEL009 | Check delegate results, named payloads and ASP.NET Core result factories for domain types |
+| SEL009 | Check delegate results and ASP.NET Core result payloads, including single-assignment local aliases |
 
-The response check follows type arguments, arrays and anonymous object members. A value
-already erased to `object` or returned by a custom untyped result implementation still
-needs review. JSON compatibility tests cover the access report, usage, metrics and policy
+The response check follows type arguments, arrays and anonymous object members. For local
+`object` and `Delegate` variables initialized in a block, it follows the initializer when
+data flow shows no subsequent write in that block. Reassigned variables, values erased
+across method boundaries and custom untyped result implementations still need review. JSON compatibility tests cover the access report, usage, metrics and policy
 identifiers.
 
 `build/Verify-Rules.ps1` inserts temporary source files and checks compiler diagnostics. Run it separately from normal compilation. Supply `-MSBuild` with the full path to Visual Studio MSBuild to repeat the checks there.
