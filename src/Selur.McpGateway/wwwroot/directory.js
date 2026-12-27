@@ -260,6 +260,8 @@ export function createDirectory(
 
   function access(state) {
     const actions = [];
+    if (state.agents.length || state.tools.length)
+      actions.push(button("Stage changes", () => editor.drafts(state)));
     if (state.agents.length && state.tools.length)
       actions.push(button("Test access", () => editor.preview(state), "open"));
     if (state.agents.length)

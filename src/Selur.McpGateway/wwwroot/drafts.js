@@ -1,0 +1,135 @@
+import { qualified } from "./policy.js";
+
+export function createDrafts({
+  field,
+  fields,
+  dialog,
+  show,
+  view,
+  assign,
+  policy,
+  send,
+  request,
+}) {
+  const { node, button, group } = view;
+  return function start(state) {
+    const edits = [];
+    const open = () => {
+      if (!dialog.open) dialog.showModal();
+    };
+    function choose() {
+      show("Stage a policy change", "Continue", async ({ action }) => {
+        if (action === "Assign or update role")
+          assign(state, null, null, (value) => stage("assignment", value));
+        if (action === "Grant or update tool")
+          policy(state, null, null, (value) => stage("grant", value));
+        if (action === "Revoke role")
+          remove(
+            "assignment",
+            state.assignments,
+            (a) => a.agent + " / " + a.role + " / " + a.project,
+          );
+        if (action === "Withdraw grant")
+          remove("grant", state.grants, (g) => g.role + " / " + qualified(g));
+        if (action === "Change approval") {
+          show("Stage approval rule", "Compare access", (data) => {
+            const item = state.tools.find((t) => qualified(t) === data.tool);
+            const review = data.mode === "Required";
+            return stage(
+              "review",
+              { source: item.source, tool: item.tool, review },
+              review,
+            );
+          });
+          field("Tool", "tool", { items: state.tools.map(qualified) });
+          field("Human approval", "mode", { items: ["Required", "Off"] });
+        }
+        return true;
+      });
+      const actions = [];
+      if (state.agents.length) actions.push("Assign or update role");
+      if (state.assignments.length) actions.push("Revoke role");
+      if (state.tools.length)
+        actions.push("Grant or update tool", "Change approval");
+      if (state.grants.length) actions.push("Withdraw grant");
+      field("Policy action", "action", { items: actions });
+      fields.append(
+        node(
+          "p",
+          "Live access stays unchanged until publication. Closing the draft discards staged edits.",
+        ),
+      );
+      open();
+    }
+    function remove(kind, items, label) {
+      show("Stage removal", "Compare access", (data) =>
+        stage(
+          kind,
+          items.find((i) => label(i) === data.target),
+          false,
+        ),
+      );
+      field("Remove access", "target", { items: items.map(label) });
+    }
+    async function stage(kind, value, enabled = true) {
+      const next = { kind, enabled, [kind]: value };
+      const draft = await request("drafts", "POST", {
+        revision: state.revision,
+        edits: [...edits, next],
+      });
+      edits.push(next);
+      review(draft);
+      return true;
+    }
+    function review(draft) {
+      show("Policy comparison", "Done", async () => {});
+      const list = (name, rows, empty) => {
+        fields.append(node("strong", name));
+        for (const text of rows.length ? rows : [empty])
+          fields.append(node("p", text));
+      };
+      list("Staged changes", draft.changes);
+      list("Effective access", draft.impact, "No change to current access.");
+      list("Approvals that will expire", draft.approvals, "None");
+      fields.append(
+        node(
+          "small",
+          "Review by " + new Date(draft.until).toLocaleTimeString(),
+        ),
+      );
+      const actions = group(button("Add change", choose));
+      fields.append(actions);
+      if (state.agents.length && state.tools.length) {
+        const sample = () => {
+          show("Test both policies", "Check access", async (data) => {
+            const result = await request(
+              "drafts/" + draft.id + "/test",
+              "POST",
+              { ...data, arguments: JSON.parse(data.arguments) },
+            );
+            const effect = (value) => (value ? "Allowed" : "Denied");
+            output.textContent =
+              "Live · " +
+              effect(result.before) +
+              " → Draft · " +
+              effect(result.after);
+            return true;
+          });
+          field("Agent", "agent", { items: state.agents });
+          field("Tool", "tool", { items: state.tools.map(qualified) });
+          field("Arguments (JSON)", "arguments", {
+            value: '{"project":"CORE"}',
+          });
+          const output = node("p");
+          output.setAttribute("role", "status");
+          fields.append(
+            output,
+            button("Back to comparison", () => review(draft)),
+          );
+        };
+        actions.append(button("Test sample", sample));
+      }
+    }
+    choose();
+  };
+}

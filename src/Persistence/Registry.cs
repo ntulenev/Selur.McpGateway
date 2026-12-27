@@ -311,18 +311,24 @@ public sealed class Registry : IRegistry, ISecretStore
     }
 
     /// <inheritdoc/>
-    public ImmutableArray<Approval> Approvals()
+    public ImmutableArray<Approval> Approvals() => ReadApprovals(false);
+
+    /// <inheritdoc/>
+    public ImmutableArray<Approval> ActiveReviews() => ReadApprovals(true);
+
+    private ImmutableArray<Approval> ReadApprovals(bool active)
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
         return tx.Query("""
             SELECT *, CASE WHEN status IN ('Approved','Waiting') AND (expires<=$p0 OR revision<>$p1)
                 THEN 'Expired' ELSE status END AS current_state
-            FROM approvals ORDER BY rowid DESC LIMIT 200
+            FROM approvals WHERE $p2=0 OR (revision=$p1 AND expires>$p0 AND status IN ('Approved','Waiting'))
+            ORDER BY rowid DESC LIMIT CASE WHEN $p2=0 THEN 200 ELSE -1 END
             """, r => new Approval((string)r["id"], (string)r["agent"], (string)r["tool"], (string)r["project"],
             (string)r["fields"], DateTimeOffset.FromUnixTimeMilliseconds((long)r["expires"]),
             (string)r["current_state"], r["reviewer"] as string, r["reason"] as string),
-            _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision());
+            _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision(), active);
     }
 
     /// <inheritdoc/>

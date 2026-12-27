@@ -127,6 +127,17 @@ internal static class AdminEndpoints
             admin.RecordFinding(correlation, input.Result, input.Evidence);
             return Results.NoContent();
         });
+        api.MapPost("/drafts", (DraftRequest input, IPolicyEditor editor) =>
+        {
+            ArgumentNullException.ThrowIfNull(input.Edits);
+            return editor.Stage(input.Revision, [.. input.Edits.Select(edit =>
+                (edit ?? throw new ArgumentException("Supply an edit.")).ToEdit())]);
+        });
+        api.MapPost("/drafts/{id:guid}/test", (Guid id, PreviewRequest input, IPolicyEditor editor) =>
+        {
+            var (before, after) = editor.Compare(id, new(input.Agent), input.Tool, AdminMapper.Arguments(input.Arguments));
+            return Results.Ok(new { before, after });
+        });
         api.MapPost("/services", ConnectAsync);
         api.MapPost("/refresh", RefreshAsync);
         api.MapPost("/assign", (AssignmentRequest input, IAdministration admin) =>
