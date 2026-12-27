@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Selur.McpGateway.Models.Access;
 
 /// <summary>
@@ -23,4 +25,11 @@ public sealed record PolicyPreview(
     string[] Changes,
     string[] Impact,
     string[] Approvals,
-    DateTimeOffset Until);
+    DateTimeOffset Until)
+{
+
+    /// <summary>
+    /// Gets the saved policy checks and their results.
+    /// </summary>
+    public ImmutableArray<SuiteResult> Checks { get; init; } = [];
+}

@@ -153,3 +153,17 @@ to enter synthetic arguments and compare against today's policy. No real request
 Agent denials remain generic. Operator previews and draft tests now include reasons.
 A complete grant wins. Otherwise Selur checks visibility, input shape, expiry, project and values.
 Two incomplete roles cannot jointly authorize a call.
+
+## 1.7.0 · Reusable policy tests
+
+Administrators can use **Access → Policy tests** or GET and POST `/api/suites`.
+Paste a [synthetic example](examples/reporting-suite.json), adapt the case data and save version
+zero to create a suite. For updates submit the current version. Use up to 20 names, 32 cases per
+suite, 32 fields per case and 64 KiB per normalized suite. Use synthetic values only. SQLite
+retains previous revisions with the editor and timestamp. Save an empty advisory suite to retire
+its tests. Results distinguish **Deny**, **Allow** and **Require review** before runtime limits.
+
+Compare live and proposed outcomes under **Stage changes**. Required failures block draft and
+reverse-draft publication. Advisory results remain visible. Saving any new suite revision requires
+a new comparison. The publication log records each suite version and result. Immediate edits
+including emergency revocation remain available outside the draft workflow.
