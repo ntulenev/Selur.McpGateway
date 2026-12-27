@@ -160,4 +160,34 @@ public interface IPolicyEditor
     /// Targets to skip.
     /// </param>
     PolicyPreview Resume(Guid id, long version, long revision, ImmutableArray<string> apply, ImmutableArray<string> omit);
+
+    /// <summary>
+    /// Lists pending changes by other named administrators.
+    /// </summary>
+    ImmutableArray<Proposal> Inbox();
+
+    /// <summary>
+    /// Requests peer review for an exact version.
+    /// </summary>
+    /// <param name="id">
+    /// The proposal identifier.
+    /// </param>
+    /// <param name="version">
+    /// The expected proposal version.
+    /// </param>
+    void Submit(Guid id, long version);
+
+    /// <summary>
+    /// Withdraws, returns or declines a pending change.
+    /// </summary>
+    /// <param name="id">
+    /// The proposal identifier.
+    /// </param>
+    /// <param name="version">
+    /// The expected proposal version.
+    /// </param>
+    /// <param name="action">
+    /// The requested transition.
+    /// </param>
+    void Respond(Guid id, long version, string action);
 }

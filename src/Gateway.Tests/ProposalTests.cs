@@ -81,4 +81,33 @@ public sealed class ProposalTests
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync("/api/drafts/" + preview.Id + "/publish", null)).StatusCode);
         Assert.NotNull(Assert.Single(host.Admin.Read().Assignments).Expires);
     }
+
+    [Fact]
+    public async Task SubmissionsAreImmutableAndResponsesAreBoundToDistinctAdministratorsAsync()
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        host.Admin.Create(new("reports"));
+        using var author = host.Client(host.Admin.Issue(new(new("author"), "Administrator")));
+        using var other = host.Client(host.Admin.Issue(new(new("peer"), "Administrator")));
+        using var reviewer = host.Client(host.Admin.Issue(new(new("limited"), "Reviewer")));
+        var revision = host.Admin.Read().Revision;
+        var item = await SaveAsync(author, revision);
+        var path = "/api/proposals/" + item.Id + "/";
+        (await author.PostAsync(path + "1/submit", null)).EnsureSuccessStatusCode();
+        const string inbox = "/api/proposals/inbox";
+        Assert.Empty((await author.GetFromJsonAsync<Proposal[]>(inbox))!);
+        Assert.Equal(HttpStatusCode.Forbidden, (await reviewer.GetAsync(inbox)).StatusCode);
+        Assert.Equal("author", Assert.Single((await other.GetFromJsonAsync<Proposal[]>(inbox))!).Author);
+        Assert.Equal(HttpStatusCode.Conflict, (await author.DeleteAsync(path + "2")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await author.PostAsync(path + "2/actions/decline", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await other.PostAsync(path + "2/actions/withdraw", null)).StatusCode);
+        (await other.PostAsync(path + "2/actions/return", null)).EnsureSuccessStatusCode();
+        (await author.PostAsync(path + "3/submit", null)).EnsureSuccessStatusCode();
+        (await author.PostAsync(path + "4/actions/withdraw", null)).EnsureSuccessStatusCode();
+        (await author.PostAsync(path + "5/submit", null)).EnsureSuccessStatusCode();
+        (await other.PostAsync(path + "6/actions/decline", null)).EnsureSuccessStatusCode();
+        Assert.Empty((await other.GetFromJsonAsync<Proposal[]>(inbox))!);
+        Assert.Equal(revision, host.Admin.Read().Revision);
+    }
 }

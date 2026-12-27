@@ -284,3 +284,15 @@ can still use ordinary drafts. Under `/api/proposals`, POST `/save/{draftId}` wi
 GET the list or `/{id}/{version}`, POST `/rename` or `/resume` under that version or DELETE it.
 Resume sends the inspected live revision, accepted conflict keys in `apply` and skipped keys in
 `omit`. Policy checks, approval impact and the publication deadline are calculated again.
+
+## 1.13.0 · Peer review
+
+In **Access → Proposals**, choose **Submit for review** to share an immutable version with
+other named administrators. **Change requests** shows the author, exact edits, effects,
+policy examples and affected call approvals. Request changes or decline to send it back.
+Authors may withdraw a request, revise a copy and resubmit. Submissions do not change policy
+or approve tool calls. Private drafts, direct edits and emergency revocation stay available.
+
+Under `/api/proposals`, GET `/inbox` lists other authors' submissions. POST `/submit`,
+`/actions/withdraw`, `/actions/return` or `/actions/decline` under `/{id}/{version}`.
+Each transition advances the proposal version and records a separate review event.
