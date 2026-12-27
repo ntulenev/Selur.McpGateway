@@ -8,6 +8,7 @@ using ModelContextProtocol.Client;
 
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Transport.OpenApi;
 
 namespace Selur.McpGateway.Transport.Mcp;
 
@@ -31,10 +32,14 @@ public sealed class ToolServer : IToolServer
     /// <param name="logger">
     /// Records failure categories without request or response content.
     /// </param>
-    public ToolServer(IHttpClientFactory clients, IToolCodec codec, IOptions<McpOptions> options,
+    /// <param name="rest">
+    /// The adapter for explicit REST mappings.
+    /// </param>
+    public ToolServer(RestAdapter rest, IHttpClientFactory clients, IToolCodec codec, IOptions<McpOptions> options,
         ILogger<ToolServer> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
+        _rest = rest ?? throw new ArgumentNullException(nameof(rest));
         ArgumentNullException.ThrowIfNull(clients);
         ArgumentNullException.ThrowIfNull(codec);
         ArgumentNullException.ThrowIfNull(options);
@@ -46,7 +51,9 @@ public sealed class ToolServer : IToolServer
 
     /// <inheritdoc/>
     public Task<ImmutableArray<ToolDefinition>> DiscoverAsync(Service service, ServiceKey key,
-        CancellationToken cancellationToken) => ExchangeAsync(service, key, async (client, token) =>
+        CancellationToken cancellationToken) =>
+        (service ?? throw new ArgumentNullException(nameof(service))).Binding is { } binding ? Task.FromResult(ImmutableArray.Create(binding.Definition(service.Id))) :
+        ExchangeAsync(service, key, async (client, token) =>
     {
         var tools = await client.ListToolsAsync(cancellationToken: token).ConfigureAwait(false);
         var catalog = tools.Select(t => _codec.Decode(service.Id, t.ProtocolTool, key)).ToImmutableArray();
@@ -61,6 +68,7 @@ public sealed class ToolServer : IToolServer
     /// <inheritdoc/>
     public Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolDefinition tool,
         ImmutableArray<Argument> arguments, CancellationToken cancellationToken) =>
+        (service ?? throw new ArgumentNullException(nameof(service))).Binding is { } binding ? _rest.InvokeAsync(service.Endpoint, key, binding, arguments, cancellationToken) :
         ExchangeAsync(service, key, async (client, token) =>
         {
             var result = await client.CallToolAsync(_codec.Request(tool.Id.Name, arguments), token).ConfigureAwait(false);
@@ -107,6 +115,7 @@ public sealed class ToolServer : IToolServer
     /// </summary>
     public const string CLIENT = "DownstreamMcp";
 
+    private readonly RestAdapter _rest;
     private readonly IHttpClientFactory _clients;
     private readonly IToolCodec _codec;
     private readonly TimeSpan _timeout;

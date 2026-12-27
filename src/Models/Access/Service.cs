@@ -27,4 +27,9 @@ public sealed record Service(
     /// Gets the observed policy revision for optimistic concurrency during discovery.
     /// </summary>
     public long? Revision { get; init; }
+
+    /// <summary>
+    /// Gets the explicitly imported REST operation, when present.
+    /// </summary>
+    public RestBinding? Binding { get; init; }
 }

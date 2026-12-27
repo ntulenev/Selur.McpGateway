@@ -82,6 +82,7 @@ public static class Composition
         services.AddSingleton<IAgentIdentity, Administration>();
         services.AddSingleton<IGateway, Gateway>();
         services.AddSingleton<IToolCodec, ToolCodec>();
+        services.AddSingleton<Transport.OpenApi.RestAdapter>();
         services.AddSingleton<IToolServer, ToolServer>();
         services.AddTransient<ResponseLimitHandler>();
         services.AddHttpClient(ToolServer.CLIENT).RemoveAllLoggers().AddHttpMessageHandler<ResponseLimitHandler>()

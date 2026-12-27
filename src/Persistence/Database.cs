@@ -110,6 +110,9 @@ public sealed class Database : IDatabase
         """
         ALTER TABLE services ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0;
         ALTER TABLE services ADD COLUMN discovered INTEGER;
+        """,
+        """
+        ALTER TABLE services ADD COLUMN binding TEXT;
         """
     ];
 }
