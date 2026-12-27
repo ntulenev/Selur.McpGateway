@@ -23,4 +23,10 @@ public sealed record ToolResponse(
     string Tool,
     string Description,
     string[] Parameters,
-    string[] Required);
+    string[] Required)
+{
+    /// <summary>
+    /// Indicates that the gateway understands every input constraint.
+    /// </summary>
+    public bool Supported { get; init; }
+}

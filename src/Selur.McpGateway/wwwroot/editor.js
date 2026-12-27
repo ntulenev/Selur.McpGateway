@@ -1,6 +1,6 @@
 import { qualified, parseValues } from "./policy.js";
 
-export function createEditor(document, view, send, copy) {
+export function createEditor(document, view, send, copy, request) {
   const { node } = view;
   const dialog = document.querySelector("#changes");
   const fields = document.querySelector("#fields");
@@ -180,17 +180,71 @@ export function createEditor(document, view, send, copy) {
     dialog.showModal();
   }
 
-  function assign(state, agent) {
+  function expiry(existing) {
+    const value = existing?.expires?.slice(0, 19);
+    const input = field("Expires (UTC)", "expires", {
+      type: "datetime-local",
+      value,
+      help: "Leave blank for permanent access.",
+    });
+    input.step = "1";
+    input.required = false;
+    if (existing)
+      fields.append(
+        node(
+          "p",
+          "Saving replaces the current policy and may remove access immediately.",
+        ),
+      );
+  }
+  const deadline = (data) =>
+    data.expires ? new Date(data.expires + "Z").toISOString() : null;
+
+  function preview(state) {
+    const result = node("p");
+    result.setAttribute("role", "status");
+    show("Test access", "Check policy", async (data) => {
+      result.textContent = "";
+      const reply = await request("preview", "POST", {
+        agent: data.agent,
+        tool: data.tool,
+        arguments: JSON.parse(data.arguments),
+      });
+      result.textContent = reply.allowed
+        ? "Granted by " + reply.role + " in " + reply.project + "."
+        : "Denied. No active grant covers this call.";
+      return true;
+    });
+    field("Agent", "agent", { items: state.agents });
+    field("Tool", "tool", { items: state.tools.map(qualified) });
+    field("Arguments (JSON)", "arguments", {
+      value: '{"project":"CORE"}',
+      help: "Checks policy only. No service is contacted.",
+    });
+    fields.append(result);
+    dialog.showModal();
+  }
+  function assign(state, agent, existing) {
     show("Assign role", "Assign", async (data) => {
-      await send("assign", data);
+      await send("assign", { ...data, expires: deadline(data) });
     });
     field("Agent", "agent", { items: state.agents, value: agent });
-    role(state);
+    role(state, existing?.role);
     field("Project", "project", {
       hint: "CORE",
+      value: existing?.project,
       pattern: idPattern,
       help: "Case-sensitive. Use global only for tools without a project field.",
     });
+    if (existing)
+      for (const key of ["agent", "role", "project"]) {
+        const input = form.elements[key];
+        if (input.tagName === "SELECT")
+          for (const option of input.options)
+            option.disabled = !option.selected;
+        else input.readOnly = true;
+      }
+    expiry(existing);
     dialog.showModal();
   }
 
@@ -213,12 +267,13 @@ export function createEditor(document, view, send, copy) {
           source: item.source,
           tool: item.tool,
           rules: allowed,
+          expires: deadline(data),
         });
       },
     );
     const roleInput = role(state, existing?.role);
     const tools = field("Tool", "qualified", {
-      items: state.tools.map(qualified),
+      items: state.tools.filter((t) => t.supported !== false).map(qualified),
       value: tool && qualified(tool),
     });
     if (existing) {
@@ -270,6 +325,7 @@ export function createEditor(document, view, send, copy) {
       });
     };
     tools.onchange();
+    expiry(existing);
     dialog.showModal();
   }
 
@@ -295,5 +351,14 @@ export function createEditor(document, view, send, copy) {
     });
     dialog.showModal();
   }
-  return { operator, manage, newAgent, service, assign, policy, confirm };
+  return {
+    preview,
+    operator,
+    manage,
+    newAgent,
+    service,
+    assign,
+    policy,
+    confirm,
+  };
 }

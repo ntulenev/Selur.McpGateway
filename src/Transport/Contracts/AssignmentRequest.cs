@@ -15,4 +15,10 @@ namespace Selur.McpGateway.Transport.Contracts;
 public sealed record AssignmentRequest(
     string Agent,
     string Role,
-    string Project);
+    string Project)
+{
+    /// <summary>
+    /// Gets the exclusive access deadline, or null for permanent access.
+    /// </summary>
+    public DateTimeOffset? Expires { get; init; }
+}

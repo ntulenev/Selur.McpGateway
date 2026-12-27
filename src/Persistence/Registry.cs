@@ -50,18 +50,20 @@ public sealed class Registry : IRegistry, ISecretStore
             r => new Service(new(r.GetString(0)), new(new Uri(r.GetString(1)))));
         var tools = tx.Query("SELECT * FROM tools ORDER BY source, name", ReadTool);
         var assignments = tx.Query("SELECT * FROM assignments ORDER BY agent, role, project",
-            r => new Assignment(new((string)r["agent"]), new((string)r["role"]), new((string)r["project"])));
+            r => new Assignment(new((string)r["agent"]), new((string)r["role"]), new((string)r["project"]))
+            { Expires = Expiry(r) });
         var definitions = tools.ToDictionary(t => t.Id);
         var grants = tx.Query("SELECT * FROM grants ORDER BY role, source, tool", r =>
         {
             var id = new ToolId(new((string)r["source"]), new((string)r["tool"]));
             var rules = JsonSerializer.Deserialize<StoredRule[]>((string)r["rules"])!;
             return new Grant(new((string)r["role"]), definitions[id],
-                rules.Select(p => new ParameterRule(new(p.Name), [.. p.Values])));
+                rules.Select(p => new ParameterRule(new(p.Name), [.. p.Values])))
+            { Expires = Expiry(r) };
         });
         var suspended = tx.Query("SELECT id FROM agents WHERE suspended=1", r => new AgentId(r.GetString(0)));
         tx.Commit();
-        return new(agents, services, tools, assignments, grants) { Suspended = suspended };
+        return new(agents, services, tools, assignments, grants) { Suspended = suspended, AsOf = _clock.GetUtcNow() };
     }
 
     /// <inheritdoc/>
@@ -93,9 +95,9 @@ public sealed class Registry : IRegistry, ISecretStore
         ArgumentNullException.ThrowIfNull(assignment);
         Write(enabled ? "Assign" : "Revoke",
             $"{assignment.Agent.Value}/{assignment.Project.Value}/{assignment.Role.Value}", tx => tx.Execute(enabled
-            ? "INSERT OR IGNORE INTO assignments VALUES ($p0,$p1,$p2)"
+            ? "INSERT OR REPLACE INTO assignments VALUES ($p0,$p1,$p2,$p3)"
             : "DELETE FROM assignments WHERE agent=$p0 AND role=$p1 AND project=$p2",
-            assignment.Agent.Value, assignment.Role.Value, assignment.Project.Value));
+            assignment.Agent.Value, assignment.Role.Value, assignment.Project.Value, assignment.Expires?.ToUnixTimeMilliseconds()));
     }
 
     /// <inheritdoc/>
@@ -106,10 +108,10 @@ public sealed class Registry : IRegistry, ISecretStore
         Write("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}", tx =>
         {
             var written = tx.Execute("""
-                INSERT OR REPLACE INTO grants SELECT $p0, source, name, $p3 FROM tools
+                INSERT OR REPLACE INTO grants SELECT $p0, source, name, $p3, $p5 FROM tools
                 WHERE source=$p1 AND name=$p2 AND schema=$p4
                 """, grant.Role.Value, grant.Tool.Id.Source.Value, grant.Tool.Id.Name.Value,
-                JsonSerializer.Serialize(rules), grant.Tool.Schema);
+                JsonSerializer.Serialize(rules), grant.Tool.Schema, grant.Expires?.ToUnixTimeMilliseconds());
             if (written == 0)
             {
                 throw new ConflictException("The tool changed. Review it again.");
@@ -260,6 +262,9 @@ public sealed class Registry : IRegistry, ISecretStore
             throw new ConflictException("Duplicate registration or missing dependency.");
         }
     }
+
+    private static DateTimeOffset? Expiry(SqliteDataReader row) =>
+        row["expires"] is long value ? DateTimeOffset.FromUnixTimeMilliseconds(value) : null;
 
     private static ToolDefinition ReadTool(SqliteDataReader row) =>
         new(new(new((string)row["source"]), new((string)row["name"])),

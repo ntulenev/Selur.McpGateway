@@ -76,7 +76,8 @@ public sealed class Grant
     public bool Allows(Assignment assignment, ImmutableArray<Argument> arguments)
     {
         ArgumentNullException.ThrowIfNull(assignment);
-        if (!VisibleTo(assignment) || arguments.IsDefault ||
+        if (!VisibleTo(assignment) || arguments.IsDefault || !Tool.Supported ||
+            arguments.Any(a => !ScalarSchema.Allows(Tool.Schema, a)) ||
             arguments.Select(a => a.Name).Distinct().Count() != arguments.Length ||
             Tool.Required.Any(p => !arguments.Any(a => a.Name == p)))
         {
@@ -93,4 +94,9 @@ public sealed class Grant
     }
 
     private static readonly ProjectId _global = new("global");
+
+    /// <summary>
+    /// Gets the exclusive deadline for the grant.
+    /// </summary>
+    public DateTimeOffset? Expires { get; init; }
 }

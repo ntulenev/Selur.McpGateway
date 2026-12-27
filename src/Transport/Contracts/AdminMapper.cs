@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json;
 
 using Selur.McpGateway.Models.Access;
 using Selur.McpGateway.Models.Audit;
@@ -23,10 +24,10 @@ public static class AdminMapper
             [.. state.Agents.Select(a => a.Value)],
             [.. state.Services.Select(s => new ServiceResponse(s.Id.Value, s.Endpoint.Address.AbsoluteUri))],
             [.. state.Tools.Select(t => new ToolResponse(t.Id.Source.Value, t.Id.Name.Value, t.Description,
-                [.. t.Parameters.Select(p => p.Value)], [.. t.Required.Select(p => p.Value)]))],
-            [.. state.Assignments.Select(a => new AssignmentRequest(a.Agent.Value, a.Role.Value, a.Project.Value))],
+                [.. t.Parameters.Select(p => p.Value)], [.. t.Required.Select(p => p.Value)]) { Supported = t.Supported })],
+            [.. state.Assignments.Select(a => new AssignmentRequest(a.Agent.Value, a.Role.Value, a.Project.Value) { Expires = a.Expires })],
             [.. state.Grants.Select(g => new PolicyContract(g.Role.Value, g.Tool.Id.Source.Value, g.Tool.Id.Name.Value,
-                [.. g.Rules.Select(r => new RuleContract(r.Name.Value, [.. r.Values]))]))])
+                [.. g.Rules.Select(r => new RuleContract(r.Name.Value, [.. r.Values]))]) { Expires = g.Expires })])
         { Suspended = [.. state.Suspended.Select(a => a.Value)] };
     }
 
@@ -53,7 +54,7 @@ public static class AdminMapper
     public static Assignment Binding(AssignmentRequest input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        return new(new(input.Agent), new(input.Role), new(input.Project));
+        return new(new(input.Agent), new(input.Role), new(input.Project)) { Expires = input.Expires };
     }
 
     /// <summary>
@@ -71,5 +72,17 @@ public static class AdminMapper
         }
 
         return [.. input.Select(r => new ParameterRule(new(r.Name), [.. r.Values]))];
+    }
+
+    /// <summary>
+    /// Parses a preview with the same scalar codec used by MCP.
+    /// </summary>
+    /// <param name="arguments">
+    /// The input object.
+    /// </param>
+    public static ImmutableArray<Argument> Arguments(Dictionary<string, JsonElement> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        return Mcp.ToolCodec.ParseFields(arguments);
     }
 }

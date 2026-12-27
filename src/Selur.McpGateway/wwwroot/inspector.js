@@ -1,4 +1,4 @@
-import { qualified, restrictions } from "./policy.js";
+import { remaining, qualified, restrictions } from "./policy.js";
 
 export function createInspector(document, view) {
   const { node } = view;
@@ -19,7 +19,7 @@ export function createInspector(document, view) {
       const heading = node("h3");
       heading.append(
         node("code", assignment.project, "project"),
-        assignment.role,
+        assignment.role + remaining(assignment),
       );
       group.append(heading);
       if (!grants.length)
@@ -28,7 +28,7 @@ export function createInspector(document, view) {
         const entry = node("div", null, "permission");
         entry.append(
           node("code", qualified(grant)),
-          node("p", restrictions(grant)),
+          node("p", restrictions(grant) + remaining(grant)),
         );
         group.append(entry);
       }

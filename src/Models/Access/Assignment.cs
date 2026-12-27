@@ -15,4 +15,10 @@ namespace Selur.McpGateway.Models.Access;
 public sealed record Assignment(
     AgentId Agent,
     RoleId Role,
-    ProjectId Project);
+    ProjectId Project)
+{
+    /// <summary>
+    /// Gets the exclusive access deadline, or null for permanent access.
+    /// </summary>
+    public DateTimeOffset? Expires { get; init; }
+}

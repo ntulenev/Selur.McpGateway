@@ -29,6 +29,18 @@ internal static class AdminEndpoints
         read.MapGet("/changes", (IAdministration admin) => admin.Changes());
         read.MapGet("/operators", (IAdministration admin) => admin.Operators()
             .Select(o => new OperatorRequest(o.Id.Value, o.Permission)));
+        read.MapPost("/preview", (PreviewRequest input, IAdministration admin) =>
+        {
+            var match = admin.Read().Match(new(input.Agent), input.Tool, AdminMapper.Arguments(input.Arguments));
+            return Results.Ok(new
+            {
+                allowed = match.HasValue,
+                role = match?.Grant.Role.Value,
+                project = match?.Assignment.Project.Value,
+                assignmentExpires = match?.Assignment.Expires,
+                grantExpires = match?.Grant.Expires
+            });
+        });
         var api = read.MapGroup("").RequireAuthorization(OperatorAccount.ADMIN);
         api.MapPost("/operators", (OperatorRequest input, IAdministration admin) =>
             new TokenResponse(admin.Issue(new(new(input.Name), input.Permission))));
@@ -65,7 +77,7 @@ internal static class AdminEndpoints
         });
         api.MapPost("/grant", (PolicyContract input, IAdministration admin) =>
         {
-            admin.Allow(new(input.Role), new(new(input.Source), new(input.Tool)), AdminMapper.Rules(input.Rules));
+            admin.Allow(new(input.Role), new(new(input.Source), new(input.Tool)), AdminMapper.Rules(input.Rules), input.Expires);
             return Results.NoContent();
         });
         api.MapPost("/deny", (PolicyContract input, IAdministration admin) =>

@@ -53,8 +53,7 @@ public sealed class Gateway : IGateway
         var timer = Stopwatch.StartNew();
         var directory = _registry.Read();
         var tool = directory.Tools.SingleOrDefault(t => t.Id.Qualified == name);
-        var allowed = tool != null && directory.Effective(agent).Any(pair =>
-            pair.Grant.Tool.Id == tool.Id && pair.Grant.Allows(pair.Assignment, arguments));
+        var allowed = tool != null && directory.Match(agent, name, arguments) != null;
         var entry = new CallRecord(started, agent, tool?.Id, allowed, allowed ? "Pending" : "Denied", timer.Elapsed);
         _audit.Append(entry);
         if (!allowed || tool is null)

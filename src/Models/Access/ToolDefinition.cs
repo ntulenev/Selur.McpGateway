@@ -28,6 +28,11 @@ public sealed record ToolDefinition(
     ImmutableArray<ParameterName> Required)
 {
     /// <summary>
+    /// Gets whether the declared schema is fully supported.
+    /// </summary>
+    public bool Supported => ScalarSchema.Supports(Schema);
+
+    /// <summary>
     /// Gets whether this tool accepts a project selector.
     /// </summary>
     public bool Scoped => Parameters.Contains(ProjectParameter);
