@@ -39,6 +39,7 @@ public sealed record DirectorySnapshot(
         where assignment.Expires is null || AsOf < assignment.Expires
         from grant in Grants
         where grant.Expires is null || AsOf < grant.Expires
+        where !Services.Any(s => s.Id == grant.Tool.Id.Source && s.Disabled)
         where grant.Tool.Supported && grant.VisibleTo(assignment)
         select (assignment, grant);
 

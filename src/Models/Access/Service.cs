@@ -11,4 +11,15 @@ namespace Selur.McpGateway.Models.Access;
 /// </param>
 public sealed record Service(
     SourceId Id,
-    ServiceEndpoint Endpoint);
+    ServiceEndpoint Endpoint)
+{
+    /// <summary>
+    /// Gets whether the service is excluded from agent calls.
+    /// </summary>
+    public bool Disabled { get; init; }
+
+    /// <summary>
+    /// Gets the time of the last successful catalog update.
+    /// </summary>
+    public DateTimeOffset? Discovered { get; init; }
+}

@@ -85,6 +85,18 @@ internal static class AdminEndpoints
             admin.Capacity(new(source), limit);
             return Results.NoContent();
         });
+        api.MapPost("/services/{source}/compare", (string source, IAdministration admin, CancellationToken token) =>
+            admin.CompareAsync(new(source), token));
+        api.MapPost("/services/{source}/suspension/{disabled:bool}", (string source, bool disabled, IAdministration admin) =>
+        {
+            admin.Disable(new(source), disabled);
+            return Results.NoContent();
+        });
+        api.MapDelete("/services/{source}", (string source, IAdministration admin) =>
+        {
+            admin.Disconnect(new(source));
+            return Results.NoContent();
+        });
         api.MapPost("/services", ConnectAsync);
         api.MapPost("/refresh", RefreshAsync);
         api.MapPost("/assign", (AssignmentRequest input, IAdministration admin) =>

@@ -29,7 +29,7 @@ export function agentAccess(state, agent) {
     .map((assignment) => ({
       assignment,
       grants: state.grants.filter((grant) =>
-        matches(assignment, grant, state.tools),
+        !state.services?.some(s=>s.source===grant.source&&s.disabled) && matches(assignment, grant, state.tools),
       ),
     }));
   if (state.suspended?.includes(agent))

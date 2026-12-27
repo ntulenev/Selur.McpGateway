@@ -22,7 +22,8 @@ public static class AdminMapper
         ArgumentNullException.ThrowIfNull(state);
         return new(
             [.. state.Agents.Select(a => a.Value)],
-            [.. state.Services.Select(s => new ServiceResponse(s.Id.Value, s.Endpoint.Address.AbsoluteUri))],
+            [.. state.Services.Select(s => new ServiceResponse(s.Id.Value, s.Endpoint.Address.AbsoluteUri)
+            { Disabled = s.Disabled, Discovered = s.Discovered })],
             [.. state.Tools.Select(t => new ToolResponse(t.Id.Source.Value, t.Id.Name.Value, t.Description,
                 [.. t.Parameters.Select(p => p.Value)], [.. t.Required.Select(p => p.Value)]) { Supported = t.Supported, Review = t.Review, Projection = [.. t.Projection.Select(f => f.Value)] })],
             [.. state.Assignments.Select(a => new AssignmentRequest(a.Agent.Value, a.Role.Value, a.Project.Value) { Expires = a.Expires })],
