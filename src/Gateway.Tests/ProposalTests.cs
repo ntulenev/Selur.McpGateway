@@ -65,7 +65,7 @@ public sealed class ProposalTests
         using var first = host.Client(token);
         var saved = await SaveAsync(first, host.Admin.Read().Revision);
         var path = "/api/proposals/" + saved.Id + "/1";
-        var deadline = DateTimeOffset.UtcNow.AddHours(1);
+        var deadline = TestClock.UtcMilliseconds().AddHours(1);
         host.Admin.Assign(new(new("reports"), new("reporting"), new("APP")) { Expires = deadline }, true);
         await host.RestartAsync();
         using var client = host.Client(token);
@@ -168,7 +168,7 @@ public sealed class ProposalTests
         using var owner = host.Client(token);
         var state = host.Admin.Read();
         var grant = Assert.Single(state.Grants);
-        var until = DateTimeOffset.UtcNow.AddDays(2);
+        var until = TestClock.UtcMilliseconds().AddDays(2);
         var draft = await owner.PostAsJsonAsync("/api/access-review/drafts", new
         {
             state.Revision,

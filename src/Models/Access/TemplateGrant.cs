@@ -81,10 +81,9 @@ public sealed record TemplateGrant(
                 target.Projection.Select(f => f.Value).Order(StringComparer.Ordinal)))
             throw new ConflictException(
                 $"Approval or output controls differ for {target.Id.Qualified}.");
-        if (Expires <= now || Expires is { } end && (end.Offset != TimeSpan.Zero ||
-            DateTimeOffset.FromUnixTimeMilliseconds(end.ToUnixTimeMilliseconds()) != end))
-            throw new ConflictException(
-                "Use an unexpired UTC deadline with millisecond precision.");
+        PermissionDeadline.Validate(Expires, now);
+        if (Expires is { } end && end.Offset != TimeSpan.Zero)
+            throw new ConflictException("Use a UTC deadline in role templates.");
         if (Rules.IsDefault || Rules.Any(r => r == null))
             throw new ArgumentException("Supply valid field restrictions.");
         var grant = new Grant(role, target,

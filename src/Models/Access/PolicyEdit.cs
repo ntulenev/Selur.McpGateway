@@ -140,7 +140,7 @@ public sealed record PolicyEdit(
     public Correction? Correction { get; init; }
 
     /// <summary>
-    /// Rejects access that would already be expired at storage precision.
+    /// Checks active grant and assignment deadlines at storage precision.
     /// </summary>
     /// <param name="now">
     /// The time of the comparison or the committing transaction.
@@ -149,11 +149,7 @@ public sealed record PolicyEdit(
     {
         if (!Enabled)
             return;
-        var instant = now.ToUnixTimeMilliseconds();
-        if (Expires?.ToUnixTimeMilliseconds() <= instant ||
-            Assignment?.Expires?.ToUnixTimeMilliseconds() <= instant)
-        {
-            throw new ConflictException("Expired access cannot be activated.");
-        }
+        PermissionDeadline.Validate(Expires, now);
+        PermissionDeadline.Validate(Assignment?.Expires, now);
     }
 }
