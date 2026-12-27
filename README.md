@@ -8,7 +8,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.0.0 release notes](docs/release-1.0.0.md) · [Roadmap](docs/roadmap.md)
+[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.0.0 release notes](docs/release-1.0.0.md) · [Feature roadmap](docs/roadmap-1.x.md)
 
 ## Backoffice
 
@@ -169,7 +169,7 @@ See [backup, upgrade and recovery](docs/recovery.md) before changing versions or
 
 This release supports a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
 
-See the [release notes](docs/release-1.0.0.md) for upgrade instructions and the [roadmap](docs/roadmap.md) for the release checks. OpenAPI conversion, multi-instance coordination, tenant isolation, nested argument policies and a built-in OAuth authorization server remain outside the 1.0 scope.
+See the [release notes](docs/release-1.0.0.md) for upgrade instructions and the [1.0.0 checklist](docs/roadmap.md#100-release-checklist) for release evidence. The [feature roadmap](docs/roadmap-1.x.md) proposes a read-only OpenAPI pilot, call investigation and policy change review for upcoming releases.
 
 ## Development
 

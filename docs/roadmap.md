@@ -1,5 +1,7 @@
 # Roadmap to Selur 1.0.0
 
+**Completed** · See the [feature roadmap after 1.0.0](roadmap-1.x.md) for proposed releases.
+
 **1.0 scope** · One self-hosted gateway, one SQLite database and trusted Streamable HTTP MCP services.
 An operator can connect a service, delegate limited access to Codex, Selkie or a custom agent, review sensitive
 writes, revoke access and identify calls that need investigation after a failure. The first stable contract covers tools
