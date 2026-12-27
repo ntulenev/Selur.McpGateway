@@ -66,9 +66,9 @@ internal static class PolicyJournal
             """, r => new PolicyRevision((long)r["id"], new Change(
                 DateTimeOffset.Parse((string)r["at"], CultureInfo.InvariantCulture), (string)r["actor"],
                 (string)r["action"], (string)r["target"])
-            {
-                Review = r["review_evidence"] is string json ? JsonSerializer.Deserialize<ReviewEvidence>(json) : null
-            }, []), query.Before, query.Revision, query.Actor, query.Agent, query.Role, query.Tool, query.Version, pageSize);
+        {
+            Review = r["review_evidence"] is string json ? JsonSerializer.Deserialize<ReviewEvidence>(json) : null
+        }, []), query.Before, query.Revision, query.Actor, query.Agent, query.Role, query.Tool, query.Version, pageSize);
         return [.. page.Select(item => item with
         {
             Changes = tx.Query("SELECT delta FROM policy_history WHERE revision=$p0 ORDER BY target",

@@ -77,4 +77,15 @@ public interface IPolicyEditor
     /// The cursor and optional filters.
     /// </param>
     ImmutableArray<PolicyRevision> History(HistoryQuery query);
+
+    /// <summary>
+    /// Compares selected inverse edits against current policy.
+    /// </summary>
+    /// <param name="revision">
+    /// The retained history revision.
+    /// </param>
+    /// <param name="keys">
+    /// The distinct target keys.
+    /// </param>
+    PolicyPreview Revert(long revision, ImmutableArray<string> keys);
 }

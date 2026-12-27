@@ -13,7 +13,7 @@ export function createDrafts({
   request,
 }) {
   const { node, button, group } = view;
-  return function start(state, existing) {
+  return function start(state, existing, inverse = false) {
     const edits = [];
     const open = () => {
       if (!dialog.open) dialog.showModal();
@@ -209,7 +209,7 @@ export function createDrafts({
         actions.append(button("Test sample", sample));
       }
     }
-    if (existing) review(existing);
+    if (existing) review(existing, inverse);
     else choose();
   };
 }
