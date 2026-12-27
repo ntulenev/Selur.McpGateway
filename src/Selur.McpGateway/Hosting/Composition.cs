@@ -1,0 +1,64 @@
+using Microsoft.AspNetCore.Authentication;
+using Selur.McpGateway.Abstractions.Application;
+using Selur.McpGateway.Abstractions.Ports;
+using Selur.McpGateway.Logic;
+using Selur.McpGateway.Persistence;
+using Selur.McpGateway.Routing;
+using Selur.McpGateway.Security;
+using Selur.McpGateway.Transport.Mcp;
+
+namespace Selur.McpGateway.Hosting;
+
+/// <summary>
+/// Composes one self-hosted Selur instance.
+/// </summary>
+public static class Composition
+{
+    /// <summary>
+    /// Builds the production request pipeline for the host and integration tests.
+    /// </summary>
+    /// <param name="args">
+    /// Host command-line arguments.
+    /// </param>
+    public static WebApplication Build(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+        var services = builder.Services;
+        services.AddOptions<OperatorOptions>().BindConfiguration(OperatorOptions.SECTION)
+            .Validate(o => o.Token.Length >= OperatorOptions.MIN_LENGTH && o.Token.All(c => c > ' ' && c <= '~'),
+                "Set Operator__Token to a random token of at least 32 printable characters.").ValidateOnStart();
+        services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SECTION)
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Path), "Set Storage__Path.").ValidateOnStart();
+        services.AddOptions<McpOptions>().BindConfiguration(McpOptions.SECTION)
+            .Validate(o => o.Timeout > TimeSpan.Zero && o.Timeout <= TimeSpan.FromMinutes(1),
+                "Set a positive downstream timeout up to one minute.").ValidateOnStart();
+        services.AddDataProtection();
+        services.AddSingleton<IDatabase, Database>();
+        services.AddSingleton<IRegistry, Registry>();
+        services.AddSingleton<ISecretStore, Registry>();
+        services.AddSingleton<IAuditTrail, AuditTrail>();
+        services.AddSingleton<IAdministration, Administration>();
+        services.AddSingleton<IAgentIdentity, Administration>();
+        services.AddSingleton<IGateway, Gateway>();
+        services.AddSingleton<IToolCodec, ToolCodec>();
+        services.AddSingleton<IToolServer, ToolServer>();
+        services.AddHttpClient(ToolServer.CLIENT).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
+            () => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddAuthentication(GatewayAuthentication.BEARER)
+            .AddScheme<AuthenticationSchemeOptions, GatewayAuthentication>(GatewayAuthentication.BEARER, null);
+        services.AddAuthorizationBuilder()
+            .AddPolicy(GatewayAuthentication.AGENT, p => p.RequireRole(GatewayAuthentication.AGENT))
+            .AddPolicy(GatewayAuthentication.OPERATOR, p => p.RequireRole(GatewayAuthentication.OPERATOR));
+        services.AddMcpServer().WithHttpTransport(o => o.Stateless = true)
+            .WithListToolsHandler(McpHandlers.ListAsync)
+            .WithCallToolHandler(McpHandlers.CallAsync);
+
+        var app = builder.Build();
+        app.Use(RequestBoundary.HandleAsync);
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapGet("/health", () => Results.Ok());
+        app.MapMcp("/mcp").RequireAuthorization(GatewayAuthentication.AGENT);
+        return app;
+    }
+}

@@ -1,0 +1,131 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using ModelContextProtocol.Protocol;
+using Selur.McpGateway.Models.Access;
+using Argument = Selur.McpGateway.Models.Access.Argument;
+
+namespace Selur.McpGateway.Transport.Mcp;
+
+/// <summary>
+/// Preserves scalar types and strips upstream errors and metadata.
+/// </summary>
+public sealed class ToolCodec : IToolCodec
+{
+    /// <inheritdoc/>
+    public ToolDefinition Decode(SourceId source, Tool tool, ServiceKey key)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        ArgumentNullException.ThrowIfNull(key);
+        var schema = tool.InputSchema;
+        var description = tool.Description ?? string.Empty;
+        if (tool.Name.Contains(key.Value, StringComparison.Ordinal) ||
+            description.Contains(key.Value, StringComparison.Ordinal) || ContainsSecret(schema, key.Value))
+        {
+            throw new ServiceException();
+        }
+
+        ImmutableArray<ParameterName> parameters = schema.TryGetProperty("properties", out var properties)
+            ? [.. properties.EnumerateObject().Select(p => new ParameterName(p.Name))] : [];
+        ImmutableArray<ParameterName> required = schema.TryGetProperty("required", out var fields)
+            ? [.. fields.EnumerateArray().Select(p => new ParameterName(p.GetString()!))] : [];
+        if (required.Except(parameters).Any() || parameters.Distinct().Count() != parameters.Length)
+        {
+            throw new ServiceException();
+        }
+
+        return new(new(source, new(tool.Name)), description, schema.GetRawText(), parameters, required);
+    }
+
+    /// <inheritdoc/>
+    public ImmutableArray<Argument> Parse(CallToolRequestParams request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var inputs = ImmutableArray.CreateBuilder<Argument>();
+        try
+        {
+            foreach (var (name, value) in request.Arguments ?? new Dictionary<string, JsonElement>())
+            {
+                var field = new ParameterName(name);
+                switch (value.ValueKind)
+                {
+                    case JsonValueKind.String:
+                        inputs.Add(new(field, value.GetString()!, TypeCode.String));
+                        break;
+                    case JsonValueKind.Number:
+                        inputs.Add(new(field, value.GetRawText(), TypeCode.Decimal));
+                        break;
+                    case JsonValueKind.True:
+                    case JsonValueKind.False:
+                        inputs.Add(new(field, value.GetRawText(), TypeCode.Boolean));
+                        break;
+                    default:
+                        return default;
+                }
+            }
+
+            return inputs.ToImmutable();
+        }
+        catch (ArgumentException)
+        {
+            return default;
+        }
+    }
+
+    /// <inheritdoc/>
+    public Tool Encode(ToolDefinition tool)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        return new()
+        {
+            Name = tool.Id.Qualified,
+            Description = tool.Description,
+            InputSchema = JsonSerializer.Deserialize<JsonElement>(tool.Schema)
+        };
+    }
+
+    /// <inheritdoc/>
+    public CallToolRequestParams Request(ToolName name, ImmutableArray<Argument> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return new()
+        {
+            Name = name.Value,
+            Arguments = arguments.ToDictionary(a => a.Name.Value, a => a.Kind == TypeCode.String
+                ? JsonSerializer.SerializeToElement(a.Value) : JsonSerializer.Deserialize<JsonElement>(a.Value))
+        };
+    }
+
+    /// <inheritdoc/>
+    public ToolReply Reply(CallToolResult result, ServiceKey key)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(key);
+        if (result.IsError == true)
+        {
+            return new("Tool execution failed.", true);
+        }
+
+        var text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+        if (text.Length == 0 && result.StructuredContent is { } content)
+        {
+            if (ContainsSecret(content, key.Value))
+            {
+                throw new ServiceException();
+            }
+
+            text = content.GetRawText();
+        }
+
+        return text.Contains(key.Value, StringComparison.Ordinal)
+            ? new("Service response withheld.", true) : new(text, false);
+    }
+
+    private static bool ContainsSecret(JsonElement element, string key) => element.ValueKind switch
+    {
+        JsonValueKind.Object => element.EnumerateObject().Any(p =>
+            p.Name.Contains(key, StringComparison.Ordinal) || ContainsSecret(p.Value, key)),
+        JsonValueKind.Array => element.EnumerateArray().Any(item => ContainsSecret(item, key)),
+        JsonValueKind.String => element.GetString()!.Contains(key, StringComparison.Ordinal),
+        _ => false
+    };
+}
