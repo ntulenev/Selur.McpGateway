@@ -1,4 +1,4 @@
-# Selur.McpGateway
+# <img src="src/Selur.McpGateway/wwwroot/mark.svg" width="44" alt=""> Selur.McpGateway
 
 Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from multiple MCP servers at one Streamable HTTP endpoint. An operator connects services, grants tools to roles, assigns roles within projects, and reviews the outcome of each call.
 
@@ -6,6 +6,25 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Agent endpoint** — `/mcp`
 - **Build version** — `/version`, also visible on the sign-in screen and in the console
 - **Liveness** — `/health`
+
+[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage)
+
+## Backoffice
+
+Open `/` and sign in with the operator token. The examples below use synthetic data. Select a screenshot to open it at full size.
+
+**Agents** lets you register clients, issue a token once, assign roles by project and remove accounts. Search by agent, role or project, or choose **No tools** to find clients that have no effective grants. Select the tool count to inspect an agent's access.
+
+[![Agents with project assignments, distinct tool counts and account actions](docs/backoffice/agents.png)](docs/backoffice/agents.png)
+
+| Screen | What you can manage |
+| --- | --- |
+| [![Effective access for release-bot in APP and CORE](docs/backoffice/effective-access.png)](docs/backoffice/effective-access.png) | **Effective access** shows which tools each role grants in each project and which argument values are allowed. For example, `release-bot` can change issue status in `APP` but can only read issues in `CORE`. [View the mobile layout](docs/backoffice/mobile-preview.png). |
+| [![Connected services and tool catalog with a closed publishing tool](docs/backoffice/services.png)](docs/backoffice/services.png) | **Services** lets you connect MCP servers, refresh their catalogs and rotate service keys. Filter by source or search descriptions and roles. A tool marked **Closed** has no grants. Select **Grant access** to approve it for a role. |
+| [![Development assignments and grants with permitted input values](docs/backoffice/access.png)](docs/backoffice/access.png) | **Access** lets you assign or revoke roles and edit or remove tool grants. Filter by role to review affected agents alongside their permissions. Here the `development` role can set `status` to `In progress` or `Done`. |
+| [![Audit log showing permitted calls, denials, failures and durations](docs/backoffice/audit.png)](docs/backoffice/audit.png) | **Audit log** shows the newest 200 calls. Search by agent or tool, filter by outcome, or sort by duration. **Denied** means Selur blocked the call locally. **Allowed** with **Failed** means the policy passed but execution failed. |
+
+Press `/` to focus the current search field. **Reset** clears the current view's filters. Searches and filters survive navigation and **Refresh** until you sign out or reload the page.
 
 ## Start locally
 
@@ -113,6 +132,8 @@ npm run test:e2e
 ```
 
 Node.js is needed only for browser tooling and JavaScript tests. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
+
+To refresh the screenshots after publishing, run `npx playwright test guide.spec.js`. The [guide test](tests/e2e/guide.spec.js) supplies synthetic directory and audit responses to the published UI. Review the PNGs in `artifacts/backoffice/` before copying them into `docs/backoffice/`.
 
 ## License
 
