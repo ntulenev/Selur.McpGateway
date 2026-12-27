@@ -504,6 +504,7 @@ export function createEditor(document, view, send, copy, request) {
   }
   return {
     timeline: createTimeline({
+      field,
       show,
       node,
       dialog,

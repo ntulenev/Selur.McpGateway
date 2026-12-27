@@ -19,3 +19,15 @@ Use administrator POST requests under `/api`. Send an array containing one JSON 
 `/openapi/inspect`. Use the [import request](../src/Transport/Contracts/ImportRequest.cs) with the revision
 from `/state` for `/openapi/preview` and `/openapi`. Supply a key only for a new registration.
 The database stores the selected binding and protected credential. The original document stays out of storage.
+
+## 1.2.0 · Call investigation
+
+Open a tool in **Audit log** or a reference in **Full history**. The timeline links retained review
+decisions to their dispatch. Older entries display only the surviving evidence. **Unresolved** lists
+permitted failures, cancellations, withheld responses and interrupted calls. After checking the service,
+an administrator can append a finding using a case reference such as `OPS-14`. **Still unknown** keeps
+the investigation open. **Applied** and **Not applied** close it without rewriting history or retrying.
+Retention now preserves these open investigations, so review them regularly to control disk usage.
+
+Use `GET /api/audit?unresolved=true`, `GET /api/audit/{correlation}` and administrator
+`POST /api/audit/{correlation}/findings` with `{"result":"Applied","evidence":"OPS-14"}`.

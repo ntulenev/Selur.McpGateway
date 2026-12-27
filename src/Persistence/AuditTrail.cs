@@ -21,10 +21,14 @@ public sealed class AuditTrail : IAuditTrail
     /// <param name="clock">
     /// The UTC time source.
     /// </param>
-    public AuditTrail(IDatabase database, TimeProvider clock)
+    /// <param name="actor">
+    /// The authenticated investigator.
+    /// </param>
+    public AuditTrail(IDatabase database, TimeProvider clock, ICurrentOperator actor)
     {
         ArgumentNullException.ThrowIfNull(database);
         _database = database;
+        _actor = actor ?? throw new ArgumentNullException(nameof(actor));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     }
 
@@ -153,7 +157,7 @@ public sealed class AuditTrail : IAuditTrail
     public ImmutableArray<CallRecord> History() => Search(null, null);
 
     /// <inheritdoc/>
-    public ImmutableArray<CallRecord> Search(long? before, string? query)
+    public ImmutableArray<CallRecord> Search(long? before, string? query, bool unresolved = false)
     {
         const int maxQuery = 128;
         if (query?.Length > maxQuery)
@@ -163,7 +167,7 @@ public sealed class AuditTrail : IAuditTrail
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
         return tx.Query("""
-            SELECT * FROM calls WHERE ($p1 IS NULL OR id<$p1) AND ($p2='' OR
+            SELECT * FROM calls WHERE ($p3=0 OR id IN (SELECT id FROM unresolved)) AND ($p1 IS NULL OR id<$p1) AND ($p2='' OR
             instr(lower(agent),lower($p2)) OR instr(lower(source||'__'||tool),lower($p2))
             OR instr(lower(correlation),lower($p2))) ORDER BY id DESC LIMIT $p0
             """, r =>
@@ -171,7 +175,7 @@ public sealed class AuditTrail : IAuditTrail
                 new((string)r["agent"]), r["source"] is string source
                     ? new ToolId(new(source), new((string)r["tool"])) : null,
                 (long)r["allowed"] != 0, (string)r["outcome"], TimeSpan.FromTicks((long)r["duration"]))
-            { Sequence = (long)r["id"], Correlation = r["correlation"] as string ?? $"legacy-{r["id"]}" }, LIMIT, before, query?.Trim() ?? "");
+            { Sequence = (long)r["id"], Correlation = r["correlation"] as string ?? $"legacy-{r["id"]}" }, LIMIT, before, query?.Trim() ?? "", unresolved);
     }
 
     /// <inheritdoc/>
@@ -193,11 +197,11 @@ public sealed class AuditTrail : IAuditTrail
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
         var rows = tx.Execute("""
-            DELETE FROM calls WHERE started<$p0 AND outcome NOT IN ('Pending','Outcome unknown')
+            DELETE FROM calls WHERE started<$p0 AND outcome<>'Pending' AND id NOT IN (SELECT id FROM unresolved)
             """, cutoff.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
         tx.Execute("""
             DELETE FROM approvals WHERE expires<$p0 AND NOT EXISTS
-            (SELECT 1 FROM calls WHERE calls.correlation=approvals.dispatch AND outcome IN ('Pending','Outcome unknown'))
+            (SELECT 1 FROM calls WHERE calls.correlation=approvals.dispatch OR calls.review_id=approvals.id)
             """, cutoff.ToUnixTimeMilliseconds());
         tx.Execute("DELETE FROM changes WHERE at<$p0 AND id<>(SELECT max(id) FROM changes)",
             cutoff.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
@@ -211,22 +215,52 @@ public sealed class AuditTrail : IAuditTrail
         ArgumentException.ThrowIfNullOrWhiteSpace(correlation);
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
+        var findings = tx.Query("SELECT * FROM findings WHERE correlation=$p0 ORDER BY id",
+            r => new Finding((string)r["at"], (string)r["actor"], (string)r["result"], (string)r["evidence"]), correlation);
         return tx.Query("""
-            SELECT c.*,a.id AS reference,a.reviewer,a.reason,a.decided,a.dispatch,d.outcome AS result,
+            SELECT c.*,EXISTS(SELECT 1 FROM unresolved u WHERE u.id=c.id) AS investigate,a.id AS reference,a.reviewer,a.reason,a.decided,a.dispatch,d.outcome AS result,
               CASE WHEN a.status IN ('Waiting','Approved') AND (a.revision<>$p2 OR a.expires<=$p1)
                    THEN 'Expired' ELSE a.status END AS decision
             FROM calls c
             LEFT JOIN approvals a ON a.id=COALESCE(c.review_id,c.correlation) OR a.dispatch=c.correlation
             LEFT JOIN calls d ON d.correlation=a.dispatch
-            WHERE COALESCE(c.correlation,'legacy-'||c.id)=$p0
+            WHERE c.correlation=$p0
             """, r => new Timeline(correlation, (string)r["started"], (string)r["agent"],
                 r["source"] is string source ? source + "__" + r["tool"] : "Unknown tool",
                 (string)r["outcome"], r["reference"] as string, r["reviewer"] as string,
                 r["decision"] as string, r["reason"] as string, r["decided"] as long?,
-                r["dispatch"] as string, r["result"] as string),
+                r["dispatch"] as string, r["result"] as string)
+        { Findings = [.. findings], Unresolved = (long)r["investigate"] != 0 },
             correlation, _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision()).SingleOrDefault()
             ?? throw new ConflictException("No retained record for this call.");
     }
+
+    /// <inheritdoc/>
+    public void RecordFinding(string correlation, string result, string evidence)
+    {
+        if (result is not ("Applied" or "Not applied" or "Still unknown") ||
+            evidence == null || !System.Text.RegularExpressions.Regex.IsMatch(evidence, @"\A[A-Z]{1,12}-[0-9]{1,12}\z"))
+        {
+            throw new ArgumentException("Supply an effect and a case ID.");
+        }
+        using var writer = _database.Writer.EnterScope();
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        if (tx.Execute("""
+            INSERT INTO findings(correlation,at,actor,result,evidence)
+            SELECT correlation,$p1,$p2,$p3,$p4 FROM unresolved WHERE correlation=$p0
+            """, correlation, _clock.GetUtcNow().ToString("O"), _actor.Name, result, evidence) != 1)
+        {
+            throw new ConflictException("The call is already resolved or ineligible.");
+        }
+        if (result != "Still unknown")
+        {
+            tx.Execute("UPDATE calls SET resolved=1 WHERE correlation=$p0", correlation);
+        }
+        tx.Commit();
+    }
+
+    private readonly ICurrentOperator _actor;
 
     private readonly TimeProvider _clock;
     private static readonly TimeSpan _reviewPeriod = TimeSpan.FromMinutes(10);

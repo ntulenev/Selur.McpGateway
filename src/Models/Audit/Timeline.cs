@@ -51,4 +51,16 @@ public sealed record Timeline(
     string? Reason,
     long? Decided,
     string? Dispatch,
-    string? DispatchOutcome);
+    string? DispatchOutcome)
+{
+
+    /// <summary>
+    /// Gets the findings recorded for this attempt.
+    /// </summary>
+    public Finding[] Findings { get; init; } = [];
+
+    /// <summary>
+    /// Gets whether the outcome still requires investigation.
+    /// </summary>
+    public bool Unresolved { get; init; }
+}
