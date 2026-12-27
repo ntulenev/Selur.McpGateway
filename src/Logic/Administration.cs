@@ -65,11 +65,15 @@ public sealed class Administration : IAdministration, IAgentIdentity
     public void Assign(Assignment assignment, bool enabled) => _registry.Assign(assignment, enabled);
 
     /// <inheritdoc/>
-    public void Allow(RoleId role, ToolId tool, ImmutableArray<ParameterRule> rules)
+    public void Allow(RoleId role, ToolId tool, ImmutableArray<ParameterRule> rules, DateTimeOffset? expires = null)
     {
         var definition = Read().Tools.SingleOrDefault(t => t.Id == tool)
             ?? throw new ConflictException("Unknown tool.");
-        _registry.Permit(new Grant(role, definition, rules));
+        if (!definition.Supported)
+        {
+            throw new ConflictException("This tool has unsupported input constraints.");
+        }
+        _registry.Permit(new Grant(role, definition, rules) { Expires = expires });
     }
 
     /// <inheritdoc/>

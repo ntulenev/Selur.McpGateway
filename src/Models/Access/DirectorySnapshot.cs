@@ -36,12 +36,43 @@ public sealed record DirectorySnapshot(
     public IEnumerable<(Assignment Assignment, Grant Grant)> Effective(AgentId agent) =>
         from assignment in Assignments
         where assignment.Agent == agent && !Suspended.Contains(agent)
+        where assignment.Expires is null || AsOf < assignment.Expires
         from grant in Grants
-        where grant.VisibleTo(assignment)
+        where grant.Expires is null || AsOf < grant.Expires
+        where grant.Tool.Supported && grant.VisibleTo(assignment)
         select (assignment, grant);
 
     /// <summary>
     /// Identifies suspended accounts that retain their assignments.
     /// </summary>
     public ImmutableArray<AgentId> Suspended { get; init; } = [];
+
+    /// <summary>
+    /// Gets the instant used to evaluate access.
+    /// </summary>
+    public DateTimeOffset AsOf { get; init; } = DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// Finds a complete grant for a proposed call.
+    /// </summary>
+    /// <param name="agent">
+    /// The acting account.
+    /// </param>
+    /// <param name="tool">
+    /// The qualified tool.
+    /// </param>
+    /// <param name="arguments">
+    /// The typed arguments.
+    /// </param>
+    public (Assignment Assignment, Grant Grant)? Match(AgentId agent, string tool, ImmutableArray<Argument> arguments)
+    {
+        foreach (var binding in Effective(agent))
+        {
+            if (binding.Grant.Tool.Id.Qualified == tool && binding.Grant.Allows(binding.Assignment, arguments))
+            {
+                return binding;
+            }
+        }
+        return null;
+    }
 }

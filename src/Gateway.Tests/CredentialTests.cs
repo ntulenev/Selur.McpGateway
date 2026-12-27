@@ -108,6 +108,26 @@ public sealed class CredentialTests
         });
     }
 
+    [Fact]
+    public async Task SimulatesAccessWithoutContactingServicesAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        using var op = host.Client(host.OperatorToken);
+        var before = jira.Requests;
+        var body = new { agent = "reports", tool = "jira__read", arguments = new { project = "CORE" } };
+        Assert.Contains("\"allowed\":true", await (await op.PostAsJsonAsync("/api/preview", body)).Content.ReadAsStringAsync());
+        var assignment = Assert.Single(host.Admin.Read().Assignments);
+        host.Admin.Assign(assignment with { Expires = DateTimeOffset.UtcNow.AddSeconds(-1) }, true);
+        Assert.Contains("\"allowed\":false", await (await op.PostAsJsonAsync("/api/preview", body)).Content.ReadAsStringAsync());
+        await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Equal("Access denied.", await GatewayTests.ReadAsync(client, "jira"));
+        Assert.Equal(before, jira.Requests);
+    }
+
     [Theory]
     [InlineData("Reviewer")]
     [InlineData("ReadOnly")]

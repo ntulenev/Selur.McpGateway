@@ -99,6 +99,14 @@ A tool call from a client using the Jira example would carry this JSON-RPC paylo
 
 The console separates **Rediscover** from **Rotate key**. Both fetch the catalog before committing a change. Failed discovery leaves the previous registration intact. An unchanged schema keeps its grants. Agent tokens are independent of service key rotation. Refresh the catalog after upstream changes.
 
+### Temporary permissions and preview
+
+Roles and tool grants accept independent UTC deadlines. At the deadline the permission expires, even in a
+connected session. Use **Access → Test access** to check an agent, tool and JSON arguments against the current
+rules without dispatch. The result names one complete matching role. Additional review and capacity limits
+apply at execution. The catalog flags unsupported schemas. Supported scalar constraints include exact type,
+enumerated values, numeric bounds and string length. Unsupported constraints keep a tool closed.
+
 ## Deployment and storage
 
 | Setting | Default | Purpose |

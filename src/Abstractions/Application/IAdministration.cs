@@ -54,7 +54,10 @@ public interface IAdministration
     /// <param name="rules">
     /// Permitted argument values.
     /// </param>
-    void Allow(RoleId role, ToolId tool, ImmutableArray<ParameterRule> rules);
+    /// <param name="expires">
+    /// The optional exclusive expiry.
+    /// </param>
+    void Allow(RoleId role, ToolId tool, ImmutableArray<ParameterRule> rules, DateTimeOffset? expires = null);
 
     /// <summary>
     /// Withdraws a tool permission.

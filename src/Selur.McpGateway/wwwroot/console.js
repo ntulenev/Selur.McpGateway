@@ -15,7 +15,7 @@ export function createConsole(document, window) {
   const notice = get("#notice");
   const endpoint = window.location.origin + "/mcp";
   const copy = (text) => window.navigator.clipboard.writeText(text);
-  const editor = createEditor(document, view, send, copy);
+  const editor = createEditor(document, view, send, copy, request);
   let token = "",
     generation = 0,
     timer;

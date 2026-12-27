@@ -61,8 +61,23 @@ public sealed class AccessTests
     public void RefusesUnsafeDestinations(string url) =>
         Assert.Throws<ArgumentException>(() => new ServiceEndpoint(new Uri(url)));
 
+    [Fact]
+    public void ScalarTypesAndConstraintsAreEnforced()
+    {
+        var tool = new ToolDefinition(new(new("jira"), new("check")), "",
+            """{"properties":{"flag":{"type":"boolean"},"count":{"type":"integer","minimum":1}}}""",
+            [new("flag"), new("count")], []);
+        var grant = new Grant(_assignment.Role, tool, [new(new("flag"), []), new(new("count"), [])]);
+        var global = _assignment with { Project = new("global") };
+        Assert.False(grant.Allows(global, [new(new("flag"), "true", TypeCode.String)]));
+        Assert.True(grant.Allows(global, [new(new("flag"), "true", TypeCode.Boolean)]));
+        Assert.False(grant.Allows(global, [new(new("count"), "0", TypeCode.Decimal)]));
+        Assert.False((tool with { Schema = """{"properties":{"arg":{"type":"array"}}}""" }).Supported);
+    }
+
     private static Grant CreateGrant() => new(_assignment.Role,
-        new(new(new("jira"), new("update")), "", "{}", [_project, _status], [_project, _status]),
+        new(new(new("jira"), new("update")), "",
+            """{"properties":{"project":{"type":"string"},"status":{"type":"string"}}}""", [_project, _status], [_project, _status]),
         [new(_status, ["Done"])]);
 
     private static readonly ParameterName _status = new("status");

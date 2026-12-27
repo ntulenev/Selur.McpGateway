@@ -13,6 +13,16 @@ export function restrictions(grant) {
   );
 }
 
+export function remaining(item) {
+  if (!item.expires) return "";
+  const minutes = Math.ceil((Date.parse(item.expires) - Date.now()) / 60000);
+  return minutes <= 0
+    ? " · Expired"
+    : " · " +
+        (minutes < 60 ? minutes + "m" : Math.ceil(minutes / 60) + "h") +
+        " left";
+}
+const active = (item) => !item.expires || Date.parse(item.expires) > Date.now();
 export function agentAccess(state, agent) {
   const bindings = state.assignments
     .filter((assignment) => assignment.agent === agent)
@@ -46,6 +56,9 @@ export function matches(binding, policy, tools) {
   return (
     binding.role === policy.role &&
     definition &&
+    definition.supported !== false &&
+    active(binding) &&
+    active(policy) &&
     definition.parameters.includes("project") === (binding.project !== "global")
   );
 }

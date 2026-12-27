@@ -1,4 +1,10 @@
-import { agentAccess, auditRows, qualified, restrictions } from "./policy.js";
+import {
+  remaining,
+  agentAccess,
+  auditRows,
+  qualified,
+  restrictions,
+} from "./policy.js";
 
 export function createDirectory(
   view,
@@ -200,7 +206,9 @@ export function createDirectory(
                   roles.length
                     ? roles.join(", ")
                     : node("span", "Closed", "status"),
-                  button("Grant access", () => editor.policy(state, t)),
+                  t.supported === false
+                    ? node("span", "Unsupported schema", "failed")
+                    : button("Grant access", () => editor.policy(state, t)),
                 ],
               ];
             });
@@ -219,9 +227,11 @@ export function createDirectory(
 
   function access(state) {
     const actions = [];
+    if (state.agents.length && state.tools.length)
+      actions.push(button("Test access", () => editor.preview(state), "open"));
     if (state.agents.length)
       actions.push(button("Assign role", () => editor.assign(state), ""));
-    if (state.tools.length)
+    if (state.tools.some((t) => t.supported !== false))
       actions.push(
         button("+ Grant tool", () => editor.policy(state), "primary"),
       );
@@ -244,23 +254,26 @@ export function createDirectory(
         )
         .map((a) => [
           agentLabel(a.agent),
-          a.role,
+          a.role + remaining(a),
           node("code", a.project, "project"),
-          button(
-            "Revoke",
-            () =>
-              editor.confirm(
-                "Revoke role?",
-                a.agent +
-                  " will lose the " +
-                  a.role +
-                  " role in " +
-                  a.project +
-                  ".",
-                "Revoke",
-                () => send("revoke", a),
-              ),
-            "link danger",
+          group(
+            button("Edit", () => editor.assign(state, a.agent, a)),
+            button(
+              "Revoke",
+              () =>
+                editor.confirm(
+                  "Revoke role?",
+                  a.agent +
+                    " will lose the " +
+                    a.role +
+                    " role in " +
+                    a.project +
+                    ".",
+                  "Revoke",
+                  () => send("revoke", a),
+                ),
+              "link danger",
+            ),
           ),
         ]);
       const policies = state.grants
@@ -272,7 +285,7 @@ export function createDirectory(
         .map((g) => [
           node("strong", g.role),
           code(qualified(g)),
-          restrictions(g),
+          restrictions(g) + remaining(g),
           group(
             button("Edit", () => editor.policy(state, g, g)),
             button(

@@ -43,10 +43,21 @@ public sealed class ToolCodec : IToolCodec
     public ImmutableArray<Argument> Parse(CallToolRequestParams request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        return ParseFields(request.Arguments ?? new Dictionary<string, JsonElement>());
+    }
+
+    /// <summary>
+    /// Maps scalar JSON values while retaining their types.
+    /// </summary>
+    /// <param name="fields">
+    /// The supplied fields.
+    /// </param>
+    internal static ImmutableArray<Argument> ParseFields(IEnumerable<KeyValuePair<string, JsonElement>> fields)
+    {
         var inputs = ImmutableArray.CreateBuilder<Argument>();
         try
         {
-            foreach (var (name, value) in request.Arguments ?? new Dictionary<string, JsonElement>())
+            foreach (var (name, value) in fields)
             {
                 var field = new ParameterName(name);
                 switch (value.ValueKind)

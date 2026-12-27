@@ -19,4 +19,10 @@ public sealed record PolicyContract(
     string Role,
     string Source,
     string Tool,
-    RuleContract[] Rules);
+    RuleContract[] Rules)
+{
+    /// <summary>
+    /// Gets the exclusive access deadline, or null for permanent access.
+    /// </summary>
+    public DateTimeOffset? Expires { get; init; }
+}

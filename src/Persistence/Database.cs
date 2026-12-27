@@ -85,6 +85,10 @@ public sealed class Database : IDatabase
             action TEXT NOT NULL, target TEXT NOT NULL);
         ALTER TABLE calls ADD COLUMN correlation TEXT;
         CREATE UNIQUE INDEX call_correlation ON calls(correlation);
+        """,
+        """
+        ALTER TABLE assignments ADD COLUMN expires INTEGER;
+        ALTER TABLE grants ADD COLUMN expires INTEGER;
         """
     ];
 }
