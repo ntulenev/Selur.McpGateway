@@ -45,6 +45,7 @@ public static class Composition
                 "Set Operator__Token to a random token of at least 32 printable characters.").ValidateOnStart();
         const int retentionLimit = 36500;
         services.AddHostedService<AuditMaintenance>();
+        services.AddHostedService<CatalogWorker>();
         services.AddOptions<NotificationOptions>().BindConfiguration(NotificationOptions.SECTION)
             .Validate(o => o.IsValid(), "Use HTTPS or loopback HTTP without credentials, query or fragment.")
             .ValidateOnStart();

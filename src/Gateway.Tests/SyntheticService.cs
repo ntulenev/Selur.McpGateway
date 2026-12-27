@@ -47,6 +47,7 @@ internal sealed class SyntheticService : IAsyncDisposable
     private ValueTask<ListToolsResult> ListAsync(RequestContext<ListToolsRequestParams> request,
         CancellationToken cancellationToken)
     {
+        Interlocked.Increment(ref _discoveries);
         var tools = new List<Tool>
         {
             new()
@@ -82,6 +83,7 @@ internal sealed class SyntheticService : IAsyncDisposable
     private async ValueTask<CallToolResult> CallAsync(RequestContext<CallToolRequestParams> request,
         CancellationToken cancellationToken)
     {
+        Interlocked.Increment(ref _invocations);
         await Task.Delay(Delay, cancellationToken);
         var input = request.Params!;
         if (input.Name == "transition")
@@ -104,5 +106,9 @@ internal sealed class SyntheticService : IAsyncDisposable
     internal TimeSpan Delay { get; set; }
 
     private readonly WebApplication _app;
+    internal int Invocations => Volatile.Read(ref _invocations);
+    internal int Discoveries => Volatile.Read(ref _discoveries);
+    private int _invocations;
+    private int _discoveries;
     private int _requests;
 }

@@ -260,4 +260,39 @@ public interface IRegistry
     /// The proposed examples and observed revision.
     /// </param>
     PolicySuite SaveSuite(PolicySuite suite);
+
+    /// <summary>
+    /// Reads the latest scheduled discovery result.
+    /// </summary>
+    /// <param name="source">
+    /// The MCP source.
+    /// </param>
+    CatalogStatus Monitor(SourceId source);
+
+    /// <summary>
+    /// Sets or disables periodic comparison for a trusted MCP source.
+    /// </summary>
+    /// <param name="source">
+    /// The MCP source.
+    /// </param>
+    /// <param name="minutes">
+    /// The interval in minutes, or zero to stop.
+    /// </param>
+    void Schedule(SourceId source, int minutes);
+
+    /// <summary>
+    /// Claims one due check outside the policy revision.
+    /// </summary>
+    CatalogJob? ReserveComparison();
+
+    /// <summary>
+    /// Saves the latest observation if the registration is still current.
+    /// </summary>
+    /// <param name="job">
+    /// The expected schedule and revision.
+    /// </param>
+    /// <param name="changes">
+    /// The observed differences or null on failure.
+    /// </param>
+    void FinishComparison(CatalogJob job, CatalogChange[]? changes);
 }

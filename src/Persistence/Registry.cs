@@ -539,6 +539,89 @@ public sealed class Registry : IRegistry, ISecretStore
         return saved;
     }
 
+    /// <inheritdoc/>
+    public CatalogStatus Monitor(SourceId source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("SELECT * FROM catalog_checks WHERE source=$p0",
+            r => new CatalogStatus(Convert.ToInt32(r["minutes"]), r["attempted"] as long?,
+                r["succeeded"] as long?, (long)r["failed"] != 0,
+                r["differences"] is string json ? JsonSerializer.Deserialize<CatalogChange[]>(json)! : [],
+                r["observed"] as long?), source.Value).SingleOrDefault() ?? new(0, null, null, false, [], null);
+    }
+
+    /// <inheritdoc/>
+    public void Schedule(SourceId source, int minutes)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        const int minimum = 5;
+        const int maximum = 1440;
+        if (minutes != 0 && minutes is < minimum or > maximum)
+        {
+            throw new ArgumentException("Choose zero or 5–1440 minutes.");
+        }
+        using var writer = _database.Writer.EnterScope();
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        if (tx.Execute("""
+            INSERT INTO catalog_checks(source,minutes,due,actor)
+                SELECT id,$p1,0,$p2 FROM services WHERE id=$p0 AND binding IS NULL
+            ON CONFLICT(source) DO UPDATE SET minutes=$p1,due=0,actor=$p2,ticket=NULL
+            """, source.Value, minutes, _actor.Name) != 1)
+        {
+            throw new ConflictException("Select a registered MCP service.");
+        }
+        tx.Commit();
+    }
+
+    /// <inheritdoc/>
+    public CatalogJob? ReserveComparison()
+    {
+        using var writer = _database.Writer.EnterScope();
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        var now = _clock.GetUtcNow();
+        var item = tx.Query("""
+            SELECT source,minutes FROM catalog_checks JOIN services ON id=source
+            WHERE minutes>0 AND disabled=0 AND binding IS NULL AND due<=$p0 ORDER BY due,source LIMIT 1
+            """, r => (Source: r.GetString(0), Minutes: r.GetInt32(1)), now.ToUnixTimeMilliseconds());
+        if (item.IsEmpty)
+        {
+            return null;
+        }
+        var (source, minutes) = item[0];
+        var job = new CatalogJob(new(source), tx.Revision(), Guid.NewGuid().ToString("N"));
+        tx.Execute("UPDATE catalog_checks SET attempted=$p0,due=$p1,ticket=$p2 WHERE source=$p3",
+            now.ToUnixTimeMilliseconds(), now.AddMinutes(minutes).ToUnixTimeMilliseconds(), job.Ticket, source);
+        tx.Commit();
+        return job;
+    }
+
+    /// <inheritdoc/>
+    public void FinishComparison(CatalogJob job, CatalogChange[]? changes)
+    {
+        ArgumentNullException.ThrowIfNull(job);
+        var json = changes == null ? null : JsonSerializer.Serialize(changes);
+        using var writer = _database.Writer.EnterScope();
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        if (tx.Revision() != job.Revision || json == null)
+        {
+            tx.Execute("UPDATE catalog_checks SET failed=1,ticket=NULL WHERE source=$p0 AND ticket=$p1",
+                job.Source.Value, job.Ticket);
+        }
+        else
+        {
+            tx.Execute("""
+                UPDATE catalog_checks SET failed=0,succeeded=$p2,differences=$p3,observed=$p4,ticket=NULL
+                WHERE source=$p0 AND ticket=$p1
+                """, job.Source.Value, job.Ticket, _clock.GetUtcNow().ToUnixTimeMilliseconds(), json, job.Revision);
+        }
+        tx.Commit();
+    }
+
     private long Write(string action, string target, Action<SqliteTransaction> change)
     {
         using var writer = _database.Writer.EnterScope();
