@@ -179,7 +179,8 @@ export function createDirectory(
     ]);
     const header = title(
       "Services",
-      "Connect MCP servers and manage their credentials.",
+      "Manage MCP servers and imported REST operations.",
+      button("Import OpenAPI", () => editor.importApi()),
       button("+ Connect service", () => editor.service(), "primary"),
     );
     const directory = table(

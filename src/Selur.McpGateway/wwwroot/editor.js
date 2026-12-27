@@ -1,3 +1,4 @@
+import { createImport } from "./import.js";
 import { qualified, parseValues } from "./policy.js";
 
 export function createEditor(document, view, send, copy, request) {
@@ -487,6 +488,15 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
   return {
+    importApi: createImport({
+      show,
+      field,
+      dialog,
+      fields,
+      node,
+      send,
+      request,
+    }),
     limit,
     diff,
     destination,
