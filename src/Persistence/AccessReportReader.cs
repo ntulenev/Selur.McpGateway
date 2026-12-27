@@ -13,13 +13,13 @@ namespace Selur.McpGateway.Persistence;
 public sealed class AccessReportReader : IAccessReportReader
 {
     /// <summary>
-    /// Connects the dependencies for this operation.
+    /// Builds access reviews and change reports from the policy journal.
     /// </summary>
     /// <param name="clock">
-    /// The clock used for the access review window.
+    /// Sets the end of the usage window and evaluates current permissions.
     /// </param>
     /// <param name="database">
-    /// The shared database and writer lock.
+    /// Opens the gateway database for consistent policy reads.
     /// </param>
     public AccessReportReader(
         TimeProvider clock,

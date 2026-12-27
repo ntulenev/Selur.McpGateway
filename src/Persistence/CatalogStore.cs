@@ -14,22 +14,22 @@ namespace Selur.McpGateway.Persistence;
 public sealed class CatalogStore : ICatalogStore, ISecretStore
 {
     /// <summary>
-    /// Connects the dependencies for this operation.
+    /// Sets up catalog storage and scheduled service comparisons.
     /// </summary>
     /// <param name="writer">
-    /// The coordinator for audited directory changes.
+    /// Commits changes and records the responsible operator in the journal.
     /// </param>
     /// <param name="database">
-    /// The shared database and writer lock.
+    /// Provides access to service registrations and comparison schedules.
     /// </param>
     /// <param name="clock">
-    /// The host policy clock.
+    /// Timestamps catalog changes and determines when checks are due.
     /// </param>
     /// <param name="actor">
-    /// The operator making the change.
+    /// Identifies the operator scheduling the catalog checks.
     /// </param>
     /// <param name="protection">
-    /// The configured data protection provider.
+    /// Creates the protector used to store upstream credentials.
     /// </param>
     public CatalogStore(
         IRegistryWriter writer,

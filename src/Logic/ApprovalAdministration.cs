@@ -12,10 +12,10 @@ namespace Selur.McpGateway.Logic;
 public sealed class ApprovalAdministration : IApprovalAdministration
 {
     /// <summary>
-    /// Connects the dependencies for this operation.
+    /// Sets up approval decisions and queue monitoring.
     /// </summary>
     /// <param name="registry">
-    /// The transaction coordinator or store for this use case.
+    /// Reads pending requests and alerts and commits operator decisions.
     /// </param>
     public ApprovalAdministration(
         IApprovalStore registry)

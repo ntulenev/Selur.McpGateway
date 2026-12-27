@@ -13,19 +13,19 @@ namespace Selur.McpGateway.Persistence;
 public sealed class AccountStore : IAccountStore
 {
     /// <summary>
-    /// Connects the dependencies for this operation.
+    /// Sets up agent and operator account storage.
     /// </summary>
     /// <param name="writer">
-    /// The coordinator for audited directory changes.
+    /// Commits changes and records the responsible operator in the journal.
     /// </param>
     /// <param name="database">
-    /// The shared database and writer lock.
+    /// Opens the account and credential tables for lookup.
     /// </param>
     /// <param name="clock">
-    /// The host policy clock.
+    /// Determines which credentials and handover windows are active.
     /// </param>
     /// <param name="actor">
-    /// The operator making the change.
+    /// Identifies the signed-in operator to prevent self-revocation.
     /// </param>
     public AccountStore(
         IRegistryWriter writer,

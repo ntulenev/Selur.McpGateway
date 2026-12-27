@@ -15,19 +15,19 @@ namespace Selur.McpGateway.Persistence;
 public sealed class Registry : IPolicyStore, IBaselineStore
 {
     /// <summary>
-    /// Connects the dependencies for this operation.
+    /// Sets up policy publication, history and baseline management.
     /// </summary>
+    /// <param name="writer">
+    /// Commits changes and records the responsible operator in the journal.
+    /// </param>
     /// <param name="database">
-    /// The shared database and writer lock.
+    /// Opens the gateway database for consistent policy reads.
     /// </param>
     /// <param name="actor">
-    /// The operator making the change.
+    /// Identifies the operator recording baselines and drift exceptions.
     /// </param>
     /// <param name="clock">
-    /// The host policy clock.
-    /// </param>
-    /// <param name="writer">
-    /// The coordinator for audited directory changes.
+    /// Evaluates permission lifetimes and timestamps policy observations.
     /// </param>
     public Registry(
         IRegistryWriter writer,
