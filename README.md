@@ -23,6 +23,8 @@ Open `/` and sign in with the operator token. The examples below use synthetic d
 | [![Effective access for release-bot in APP and CORE](docs/backoffice/effective-access.png)](docs/backoffice/effective-access.png) | **Effective access** shows which tools each role grants in each project and which argument values are allowed. For example, `release-bot` can change issue status in `APP` but can only read issues in `CORE`. [View the mobile layout](docs/backoffice/mobile-preview.png). |
 | [![Connected services and tool catalog with a closed publishing tool](docs/backoffice/services.png)](docs/backoffice/services.png) | **Services** lets you connect MCP servers, refresh their catalogs and rotate service keys. **Monitor** schedules optional comparisons. **Rediscover** shows affected roles and policy tests and checks the catalog again before applying changes. Administrators can [import an OpenAPI operation](#import-an-openapi-operation) and preview affected grants. Filter by source or search descriptions and roles. A tool marked **Closed** has no grants. Select **Grant access** to approve it for a role. |
 | [![Development assignments and grants with permitted input values](docs/backoffice/access.png)](docs/backoffice/access.png) | **Access** lets you assign or revoke roles and edit or remove tool grants. Filter by role to review affected agents alongside their permissions. Save synthetic examples under **Policy tests**. Use **Review access** to inspect observed use and stage withdrawals or earlier expiry. **Stage changes** compares drafts against live policy. Required tests apply to drafts and reversals. Immediate edits remain available. |
+| [![Peer review of a submitted permission](docs/backoffice/change-requests.png)](docs/backoffice/change-requests.png) | **Change requests** shows the submitted edits, affected projects, policy tests and approval deadline. Review the live comparison before publishing. |
+| [![Inspecting a broadened grant](docs/backoffice/role-comparison.png)](docs/backoffice/role-comparison.png) | **Role comparison** shows what changed since a role was pinned. Select individual corrections or record an exception with a review deadline. |
 | [![Standing access with dispatch counts and coverage](docs/backoffice/standing-access.png)](docs/backoffice/standing-access.png) | **Review access** shows which assignment and grant versions authorized calls, when they were last used and where history is incomplete. Filter by agent, role, project or tool. Selected rows remain visible as you refine the search. |
 | [![Audit log showing permitted calls, denials, failures and durations](docs/backoffice/audit.png)](docs/backoffice/audit.png) | **Audit log** opens on the newest 200 calls. Use **Full history** to search older pages and export redacted JSON. Search by agent or tool, filter by outcome, or sort by duration. **Denied** means Selur blocked the call locally. **Unresolved** lists calls that need investigation. Open a timeline to see the recorded decision, policy revision, matched role and reservation outcome. Test current access or record a finding without repeating the call. |
 | [![Named operators and changes](docs/backoffice/operators.png)](docs/backoffice/operators.png) | **Operators** lets administrators issue credentials, revoke access and see who changed a policy. Expand a published access review to inspect the selected versions, usage and alternative roles. |
@@ -46,10 +48,25 @@ Open [the console](http://127.0.0.1:5080/) and paste the operator token. Clear t
 
 The database starts empty. For a self-contained exercise with two synthetic servers, run the [integration tests](docs/experiments.md). No external accounts or keys are required for the tests.
 
+### Review and reuse a policy
+
+1. **Operators → Policy history** links retained edits to their authors. Select individual edits
+   to compare a reversal against today's policy. An unrelated later grant stays in place.
+2. **Access → Proposals** lets a named administrator reopen saved work after restart, compare
+   versions and resolve conflicts. Choose **Submit for review** to share a version. A different
+   named administrator can request changes, decline or publish it in **Change requests**.
+3. **Access → Role templates** exports selected MCP grants. Inspect the JSON before sharing
+   it. Map sources on import and review affected members and tests. See the
+   [synthetic file](docs/examples/reporting-role.json).
+4. **Access → Role comparison** pins a role and compares it with a named baseline.
+   Record a temporary exception or stage selected compatible corrections. Removed grants
+   require a separate manual decision.
+
 ## Named operators
 
 Use **Operators** to issue an individual one-time bearer credential. Administrators manage the gateway.
-Reviewers can inspect records and review requests. ReadOnly operators can inspect records. Revocation applies
+Reviewers can inspect records and decide tool-call approvals. Only named administrators can
+share and sign off on policy proposals. Direct changes remain available to administrators. ReadOnly operators can inspect records. Revocation applies
 on the next request. The change log records the operator, action and target with each committed edit.
 
 Migrate from the shared bootstrap token by creating an administrator and testing that login in another
@@ -202,13 +219,12 @@ See [backup, upgrade and recovery](docs/recovery.md) before changing versions or
 This release supports a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers, narrowly mapped REST services and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
-including [standing access reviews in 1.10.0](docs/releases-1.x.md#1100--standing-access-reviews).
+including [role comparison in 1.15.0](docs/releases-1.x.md#1150--role-comparison-and-reconciliation).
 
 ## Feature roadmap
 
-The [proposed 1.11.0–1.15.0 roadmap](docs/roadmap-after-1.10.md) starts with policy history and
-selective reversal after restart. Later milestones cover saved proposals, peer review, portable
-role templates and comparisons against an approved baseline.
+The [1.11.0–1.15.0 roadmap](docs/roadmap-after-1.10.md) covers the delivered change history,
+saved proposals, peer review, MCP templates and role comparison workflows.
 
 Earlier plans cover [1.6.0–1.10.0](docs/roadmap-after-1.5.md), [1.1.0–1.5.0](docs/roadmap-1.x.md)
 and the [original checklist](docs/roadmap.md#100-release-checklist) for the

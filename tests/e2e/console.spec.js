@@ -309,6 +309,26 @@ test("operator registers a client, connects a service, grants access and revokes
     await click("Compare role");
     await expect(page.getByRole("dialog")).toContainText("No edits");
     await click("Done");
+    await click("Role comparison");
+    await click("Pin role");
+    await page.locator("#editor input[name=name]").fill("approved");
+    await page.locator("#editor select[name=role]").selectOption("development");
+    await click("Pin baseline");
+    await expect(page.getByRole("dialog")).toContainText("All grants match.");
+    await click("Close");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await click("Role comparison");
+    await click("Compare");
+    await expect(page.getByRole("dialog")).toContainText("Pinned grants");
+    await page.getByText("Pinned grants", { exact: false }).first().click();
+    await expect(page.getByRole("dialog")).toContainText("jira__transition");
+    expect(
+      await page
+        .getByRole("dialog")
+        .evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true);
+    await click("Close");
+    await page.setViewportSize({ width: 1360, height: 850 });
     await nav("Operators");
     await click("+ Add operator");
     await fill("Operator name", "auditor");

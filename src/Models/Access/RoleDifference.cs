@@ -36,4 +36,14 @@ public sealed record RoleDifference(
     /// Gets the retained author of the change, if available.
     /// </summary>
     public string? Actor { get; init; }
+
+    /// <summary>
+    /// Gets the exception matching this baseline and the observed grant.
+    /// </summary>
+    public DriftException? Exception { get; init; }
+
+    /// <summary>
+    /// Gets whether the difference permits an explicit tested correction.
+    /// </summary>
+    public bool CanCorrect => Exception == null && Kind is "Added" or "Broadened" or "Narrowed";
 }

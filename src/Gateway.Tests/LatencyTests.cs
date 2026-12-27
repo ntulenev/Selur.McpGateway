@@ -9,6 +9,8 @@ using Microsoft.Extensions.Logging;
 
 using ModelContextProtocol.Client;
 
+using Selur.McpGateway.Abstractions.Application;
+using Selur.McpGateway.Persistence;
 using Selur.McpGateway.Transport.Contracts;
 
 using Xunit.Abstractions;
@@ -20,6 +22,42 @@ public sealed class LatencyTests
     public LatencyTests(ITestOutputHelper output)
     {
         _output = output;
+    }
+
+    [Fact]
+    [Trait("Category", "Measurement")]
+    public async Task MeasureLocalComparisonAndHistoryAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        await host.RegisterAsync(jira);
+        var editor = host.Resolve<IPolicyEditor>();
+        var requests = jira.Requests;
+        editor.Pin("reports", new("reporting"), host.Admin.Read().Revision, 0);
+        var initial = host.Admin.Read().Revision;
+        for (var index = 0; index < 100; index++)
+            host.Admin.Assign(new(new("reports"), new("reporting"), new("PROJECT" + index)), true);
+        host.Admin.Deny(new("reporting"), new(new("jira"), new("read")));
+        var samples = new List<double>();
+        for (var index = -5; index < 100; index++)
+        {
+            var start = Stopwatch.GetTimestamp();
+            var compared = editor.CompareRole("reports", 1);
+            var elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            Assert.Single(compared.Differences);
+            if (index >= 0)
+                samples.Add(elapsed);
+        }
+        using var connection = host.Resolve<IDatabase>().Open();
+        using var query = connection.CreateCommand();
+        query.CommandText = "SELECT SUM(length(CAST(delta AS BLOB))) FROM policy_history WHERE revision>$revision";
+        query.Parameters.AddWithValue("$revision", initial);
+        var bytes = Convert.ToInt64(query.ExecuteScalar());
+        Assert.True(bytes > 0);
+        Assert.Equal(requests, jira.Requests);
+        _output.WriteLine($"Comparison p95 {samples.Order().ElementAt(94):F3} ms. History 101 deltas {bytes} bytes.");
     }
 
     [Fact]

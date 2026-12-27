@@ -71,6 +71,10 @@ The remaining routes require Administrator. See the [request types](../src/Trans
 | Agent handover | GET `/agents/{agent}/credentials`. POST `/agents/{agent}/handover` with `until`, then POST `/agents/{agent}/handover/{current}/finish` or `/cancel`. |
 | MCP monitoring | GET `/services/{source}/monitor`. POST `/services/{source}/monitor/{minutes}`, `/services/{source}/catalog` or `/services/{source}/catalog/{confirmation}`. |
 | Saved tests | GET and POST `/suites`. Supply the current version on update. Required failures block draft publication. |
+| Policy history | GET `/policy-history` by actor, agent, tool, role, revision or permission version. POST `/policy-history/{revision}/reverse` with selected keys. |
+| Named administrator proposals | GET `/proposals`, `/proposals/inbox` or `/proposals/{id}/{version}`. POST `/proposals/save/{draftId}`. Use the versioned URL for DELETE or POST subroutes `/rename`, `/resume`, `/submit`, `/review` and `/actions/{action}`. |
+| Role templates | POST `/role-templates/export` or `/role-templates/import`. [Version 1 file format](releases-1.x.md#1140--portable-mcp-roles). |
+| Role comparison | GET or POST `/baselines`. GET `/baselines/{name}/{version}` to compare. POST `/exceptions` or `/correct` under that version. |
 | Standing access | POST `/access-review/drafts` with `revision`, `days`, `versions` and optional `until`. Use the usual draft endpoints for publication or reversal. |
 | Investigations | POST `/audit/{correlation}/lookup` to check a transition or `/audit/{correlation}/findings` to append evidence. |
 

@@ -262,6 +262,10 @@ public sealed class Database : IDatabase
         """
         CREATE TABLE role_baselines(name TEXT NOT NULL,version INTEGER NOT NULL,role TEXT NOT NULL,author TEXT NOT NULL,
             revision INTEGER NOT NULL,detail TEXT NOT NULL,PRIMARY KEY(name,version));
+        """,
+        """
+        CREATE TABLE baseline_exceptions(name TEXT NOT NULL,version INTEGER NOT NULL,target TEXT NOT NULL,
+            detail TEXT NOT NULL,PRIMARY KEY(name,version,target),FOREIGN KEY(name, version) REFERENCES role_baselines(name,version));
         """
     ];
 }

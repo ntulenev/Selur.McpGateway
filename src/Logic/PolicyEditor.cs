@@ -205,6 +205,17 @@ public sealed class PolicyEditor : IPolicyEditor
     /// <inheritdoc/>
     public RoleComparison CompareRole(string name, long version) => _registry.CompareRole(name, version);
 
+    /// <inheritdoc/>
+    public void Except(string name, long version, long revision, string key, string reason, DateTimeOffset until) =>
+        _registry.Except(name, version, revision, key, reason, until);
+
+    /// <inheritdoc/>
+    public PolicyPreview Correct(string name, long version, long revision, ImmutableArray<string> keys)
+    {
+        var edits = CompareRole(name, version).Select(revision, keys);
+        return StageCore(_registry.Read(), revision, edits, null, null, $"Baseline {name} v{version}");
+    }
+
     private string OperatorKey => _actor.Registration is string id ? "named/" + id : _actor.Name;
 
     private PolicyDraft Get(Guid id)

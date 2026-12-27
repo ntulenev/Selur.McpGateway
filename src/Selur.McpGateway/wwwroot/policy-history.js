@@ -19,7 +19,7 @@ export function createHistory(workspace) {
       controls[name] = input;
       filters.append(input.parentElement);
     }
-    if(revision) controls.revision.value=String(revision);
+    if (revision) controls.revision.value = String(revision);
     if (version)
       fields.append(
         node("p", "Original permission version · " + version),

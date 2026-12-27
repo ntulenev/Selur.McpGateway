@@ -268,7 +268,8 @@ export function createDirectory(
 
   function access(state) {
     const actions = [];
-    const workspace = [button("Role comparison",()=>editor.baselines(state)),
+    const workspace = [
+      button("Role comparison", () => editor.baselines(state)),
       button("Policy tests", editor.suites),
       button("Role templates", () => editor.templates(state)),
     ];
@@ -297,6 +298,8 @@ export function createDirectory(
         [...state.assignments, ...state.grants].map((record) => record.role),
       ),
     ].sort();
+    const toolsMenu = group(...workspace);
+    toolsMenu.classList.add("policy-menu");
     const render = ({ includes, filter }) => {
       const assignments = state.assignments
         .filter(
@@ -399,7 +402,7 @@ export function createDirectory(
     };
     return [
       header,
-      group(...workspace),
+      toolsMenu,
       ...(roles.length
         ? explore({
             key: "access",
