@@ -111,7 +111,7 @@ public sealed class CredentialTests
     [Theory]
     [InlineData("Reviewer")]
     [InlineData("ReadOnly")]
-    public async Task NamedOperatorsAreLimitedAndIndividuallyRevocable(string role)
+    public async Task NamedOperatorsAreLimitedAndIndividuallyRevocableAsync(string role)
     {
         await using var host = new GatewayHost();
         await host.StartAsync();

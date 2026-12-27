@@ -90,7 +90,7 @@ public sealed class GatewayTests
     }
 
     [Fact]
-    public async Task SuspendRotateRestartAndResume()
+    public async Task SuspendRotateRestartAndResumeAsync()
     {
         await using var jira = new SyntheticService("jira");
         await jira.StartAsync();

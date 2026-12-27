@@ -92,6 +92,8 @@ internal sealed class GatewayHost : IAsyncDisposable
         _directory.Delete(true);
     }
 
+    internal T Resolve<T>() where T : notnull => _app.Services.GetRequiredService<T>();
+
     internal IAdministration Admin => _app.Services.GetRequiredService<IAdministration>();
     internal Uri Endpoint => new(_app.Urls.Single() + "/mcp");
     internal string OperatorToken { get; } = Guid.NewGuid().ToString("N");

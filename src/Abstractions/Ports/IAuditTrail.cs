@@ -6,12 +6,12 @@ using Selur.McpGateway.Models.Audit;
 namespace Selur.McpGateway.Abstractions.Ports;
 
 /// <summary>
-/// Provides append-only call history.
+/// Persists dispatch intent and final outcomes.
 /// </summary>
 public interface IAuditTrail
 {
     /// <summary>
-    /// Appends a decision to the audit trail.
+    /// Records a denial or a pending dispatch.
     /// </summary>
     /// <param name="entry">
     /// The completed attempt.
@@ -22,4 +22,18 @@ public interface IAuditTrail
     /// Reads recent calls in reverse chronological order.
     /// </summary>
     ImmutableArray<CallRecord> History();
+
+    /// <summary>
+    /// Finalizes a previously recorded dispatch.
+    /// </summary>
+    /// <param name="correlation">
+    /// The pending call.
+    /// </param>
+    /// <param name="outcome">
+    /// The safe result category.
+    /// </param>
+    /// <param name="duration">
+    /// The elapsed time.
+    /// </param>
+    void Finish(string correlation, string outcome, TimeSpan duration);
 }

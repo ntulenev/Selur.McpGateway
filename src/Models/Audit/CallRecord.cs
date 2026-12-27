@@ -29,4 +29,10 @@ public sealed record CallRecord(
     ToolId? Tool,
     bool Allowed,
     string Outcome,
-    TimeSpan Duration);
+    TimeSpan Duration)
+{
+    /// <summary>
+    /// Identifies a call across dispatch and recovery.
+    /// </summary>
+    public string Correlation { get; init; } = Guid.NewGuid().ToString("N");
+}

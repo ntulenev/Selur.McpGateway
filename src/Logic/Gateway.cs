@@ -4,6 +4,7 @@ using System.Diagnostics;
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
 
 namespace Selur.McpGateway.Logic;
 
@@ -54,15 +55,15 @@ public sealed class Gateway : IGateway
         var tool = directory.Tools.SingleOrDefault(t => t.Id.Qualified == name);
         var allowed = tool != null && directory.Effective(agent).Any(pair =>
             pair.Grant.Tool.Id == tool.Id && pair.Grant.Allows(pair.Assignment, arguments));
+        var entry = new CallRecord(started, agent, tool?.Id, allowed, allowed ? "Pending" : "Denied", timer.Elapsed);
+        _audit.Append(entry);
+        if (!allowed || tool is null)
+        {
+            return new("Access denied.", true);
+        }
         var outcome = "Failed";
         try
         {
-            if (!allowed || tool is null)
-            {
-                outcome = "Denied";
-                return new("Access denied.", true);
-            }
-
             var service = directory.Services.Single(s => s.Id == tool.Id.Source);
             var key = _secrets.Get(service.Id);
             var reply = await _servers.InvokeAsync(service, key, tool.Id.Name, arguments, cancellationToken)
@@ -81,7 +82,7 @@ public sealed class Gateway : IGateway
         }
         finally
         {
-            _audit.Append(new(started, agent, tool?.Id, allowed, outcome, timer.Elapsed));
+            _audit.Finish(entry.Correlation, outcome, timer.Elapsed);
         }
     }
 

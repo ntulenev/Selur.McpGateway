@@ -27,4 +27,10 @@ public sealed record CallResponse(
     string Tool,
     bool Allowed,
     string Outcome,
-    double Milliseconds);
+    double Milliseconds)
+{
+    /// <summary>
+    /// Identifies a call across dispatch and recovery.
+    /// </summary>
+    public string Correlation { get; init; } = Guid.NewGuid().ToString("N");
+}
