@@ -362,21 +362,54 @@ export function createEditor(document, view, send, copy, request) {
     fields.append(node("p", description));
     dialog.showModal();
   }
-  async function diff(service){
-    const changes=await request("services/"+service.source+"/compare","POST",{});
-    show("Catalog changes · "+service.source,"Rediscover and apply",async()=>{await send("refresh",{source:service.source,key:null});});
-    if(!changes.length)fields.append(node("p","No changes detected."));
-    for(const c of changes)fields.append(node("p",c.change+" · "+c.tool+(c.roles.length?" · Revokes "+c.roles.join(", "):"")));
-    fields.append(node("p","Applying fetches the latest catalog. Changed and removed tools lose their grants."));
+  async function diff(service) {
+    const changes = await request(
+      "services/" + service.source + "/compare",
+      "POST",
+      {},
+    );
+    show(
+      "Catalog changes · " + service.source,
+      "Rediscover and apply",
+      async () => {
+        await send("refresh", { source: service.source, key: null });
+      },
+    );
+    if (!changes.length) fields.append(node("p", "No changes detected."));
+    for (const c of changes)
+      fields.append(
+        node(
+          "p",
+          c.change +
+            " · " +
+            c.tool +
+            (c.roles.length ? " · Revokes " + c.roles.join(", ") : ""),
+        ),
+      );
+    fields.append(
+      node(
+        "p",
+        "Applying fetches the latest catalog. Changed and removed tools lose their grants.",
+      ),
+    );
     dialog.showModal();
   }
-  function destination(service){
-    const path="services/"+service.source;
-    show("Manage "+service.source,"Confirm",async data=>{
-      if(data.action==="Remove") await send(path,null,"DELETE");
-      else await send(path+"/suspension/"+!service.disabled,{});
-    },true);
-    field("Service action","action",{items:[service.disabled?"Resume":"Suspend","Remove"],help:"Removal deletes the credential, tools and grants. Suspension preserves them."});dialog.showModal();
+  function destination(service) {
+    const path = "services/" + service.source;
+    show(
+      "Manage " + service.source,
+      "Confirm",
+      async (data) => {
+        if (data.action === "Remove") await send(path, null, "DELETE");
+        else await send(path + "/suspension/" + !service.disabled, {});
+      },
+      true,
+    );
+    field("Service action", "action", {
+      items: [service.disabled ? "Resume" : "Suspend", "Remove"],
+      help: "Removal deletes the credential, tools and grants. Suspension preserves them.",
+    });
+    dialog.showModal();
   }
   function controls(tool) {
     show("Controls for " + qualified(tool), "Save controls", async (data) => {
@@ -453,7 +486,9 @@ export function createEditor(document, view, send, copy, request) {
   }
   return {
     limit,
-    diff,destination,decision,
+    diff,
+    destination,
+    decision,
     controls,
     preview,
     operator,

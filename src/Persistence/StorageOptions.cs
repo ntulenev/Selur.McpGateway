@@ -21,6 +21,11 @@ public sealed class StorageOptions
     public string? ApplicationName { get; set; }
 
     /// <summary>
+    /// Gets the number of days to retain resolved events, or zero to keep them.
+    /// </summary>
+    public int RetentionDays { get; set; }
+
+    /// <summary>
     /// Names the storage configuration section.
     /// </summary>
     public const string SECTION = "Storage";

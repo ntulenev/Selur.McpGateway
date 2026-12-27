@@ -240,4 +240,20 @@ public interface IAdministration
     /// The cancellation signal.
     /// </param>
     Task<CatalogChange[]> CompareAsync(SourceId source, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Finds an older page by safe metadata.
+    /// </summary>
+    /// <param name="before">
+    /// Exclusive cursor, null for the newest page.
+    /// </param>
+    /// <param name="query">
+    /// Optional agent, tool or reference fragment.
+    /// </param>
+    ImmutableArray<CallRecord> Search(long? before, string? query);
+
+    /// <summary>
+    /// Summarizes retained service dispatches.
+    /// </summary>
+    ImmutableArray<ServiceMetric> Metrics();
 }

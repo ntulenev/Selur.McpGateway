@@ -145,16 +145,58 @@ public sealed class AuditTrail : IAuditTrail
     }
 
     /// <inheritdoc/>
-    public ImmutableArray<CallRecord> History()
+    public ImmutableArray<CallRecord> History() => Search(null, null);
+
+    /// <inheritdoc/>
+    public ImmutableArray<CallRecord> Search(long? before, string? query)
     {
+        const int maxQuery = 128;
+        if (query?.Length > maxQuery)
+        {
+            throw new ArgumentException("Query too long.");
+        }
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        return tx.Query("SELECT * FROM calls ORDER BY id DESC LIMIT $p0", r =>
+        return tx.Query("""
+            SELECT * FROM calls WHERE ($p1 IS NULL OR id<$p1) AND ($p2='' OR
+            instr(lower(agent),lower($p2)) OR instr(lower(source||'__'||tool),lower($p2))
+            OR instr(lower(correlation),lower($p2))) ORDER BY id DESC LIMIT $p0
+            """, r =>
             new CallRecord(DateTimeOffset.Parse((string)r["started"], CultureInfo.InvariantCulture),
                 new((string)r["agent"]), r["source"] is string source
                     ? new ToolId(new(source), new((string)r["tool"])) : null,
                 (long)r["allowed"] != 0, (string)r["outcome"], TimeSpan.FromTicks((long)r["duration"]))
-            { Correlation = r["correlation"] as string ?? $"legacy-{r["id"]}" }, LIMIT);
+            { Sequence = (long)r["id"], Correlation = r["correlation"] as string ?? $"legacy-{r["id"]}" }, LIMIT, before, query?.Trim() ?? "");
+    }
+
+    /// <inheritdoc/>
+    public ImmutableArray<ServiceMetric> Metrics()
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("""
+            SELECT source,count(*) AS total,sum(outcome<>'Succeeded') AS failures,avg(duration) AS mean
+            FROM calls WHERE allowed=1 AND outcome<>'Pending' AND source IS NOT NULL GROUP BY source ORDER BY source
+            """, r => new ServiceMetric((string)r["source"], (long)r["total"], (long)r["failures"],
+                (double)r["mean"] / TimeSpan.TicksPerMillisecond));
+    }
+
+    /// <inheritdoc/>
+    public int Purge(DateTimeOffset cutoff)
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        var rows = tx.Execute("""
+            DELETE FROM calls WHERE started<$p0 AND outcome NOT IN ('Pending','Outcome unknown')
+            """, cutoff.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        tx.Execute("""
+            DELETE FROM approvals WHERE expires<$p0 AND NOT EXISTS
+            (SELECT 1 FROM calls WHERE calls.correlation=approvals.dispatch AND outcome IN ('Pending','Outcome unknown'))
+            """, cutoff.ToUnixTimeMilliseconds());
+        tx.Execute("DELETE FROM changes WHERE at<$p0 AND id<>(SELECT max(id) FROM changes)",
+            cutoff.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        tx.Commit();
+        return rows;
     }
 
     private readonly TimeProvider _clock;

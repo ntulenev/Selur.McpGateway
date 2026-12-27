@@ -182,10 +182,19 @@ public sealed class Administration : IAdministration, IAgentIdentity
             }
         }
         result.AddRange(prior.Keys.Select(id => new CatalogChange(id.Qualified, "Removed", Roles(id))));
-        return [..result];
+        return [.. result];
 
-        string[] Roles(ToolId id) => [.. current.Grants.Where(g => g.Tool.Id == id).Select(g => g.Role.Value)];
+        string[] Roles(ToolId id)
+        {
+            return [.. current.Grants.Where(g => g.Tool.Id == id).Select(g => g.Role.Value)];
+        }
     }
+
+    /// <inheritdoc/>
+    public ImmutableArray<CallRecord> Search(long? before, string? query) => _audit.Search(before, query);
+
+    /// <inheritdoc/>
+    public ImmutableArray<ServiceMetric> Metrics() => _audit.Metrics();
 
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
