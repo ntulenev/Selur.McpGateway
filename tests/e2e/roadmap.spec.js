@@ -33,23 +33,21 @@ test("operator inspects and imports one scoped OpenAPI operation", async ({
   await nav("Access");
   await click("Policy tests");
   await click("New suite");
-  await page
-    .getByLabel("Suite JSON")
-    .fill(
-      JSON.stringify({
-        name: "sample",
-        version: 0,
-        required: false,
-        cases: [
-          {
-            agent: "reports",
-            tool: "tracker__summary",
-            arguments: { project: "CORE" },
-            expected: "Allow",
-          },
-        ],
-      }),
-    );
+  await page.getByLabel("Suite JSON").fill(
+    JSON.stringify({
+      name: "sample",
+      version: 0,
+      required: false,
+      cases: [
+        {
+          agent: "reports",
+          tool: "tracker__summary",
+          arguments: { project: "CORE" },
+          expected: "Allow",
+        },
+      ],
+    }),
+  );
   await click("Save suite");
   await expect(page.getByRole("dialog")).toContainText("sample · v1");
   await click("Done");
