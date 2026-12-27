@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 
@@ -77,16 +78,15 @@ public sealed class RestAdapter
         {
             using var client = _clients.CreateClient(ToolServer.CLIENT);
             using var response = await client.SendAsync(request, deadline.Token).ConfigureAwait(false);
-            if (binding.Writes && response.IsSuccessStatusCode &&
-                response.StatusCode != System.Net.HttpStatusCode.OK)
+            if (response.StatusCode != HttpStatusCode.OK)
             {
-                return new("Outcome unknown. Reconcile this write before retrying.", true)
+                if (binding.Writes && response.IsSuccessStatusCode)
                 {
-                    Uncertain = true
-                };
-            }
-            if (!response.IsSuccessStatusCode)
-            {
+                    return new("Outcome unknown. Reconcile this write before retrying.", true)
+                    {
+                        Uncertain = true
+                    };
+                }
                 return new("Tool execution failed.", true);
             }
             using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false),
@@ -144,7 +144,7 @@ public sealed class RestAdapter
         try
         {
             using var response = await client.SendAsync(request, deadline.Token).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+            if (response.StatusCode != HttpStatusCode.OK)
             {
                 return "Still unknown";
             }

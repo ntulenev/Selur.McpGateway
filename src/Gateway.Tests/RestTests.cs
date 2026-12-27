@@ -26,11 +26,15 @@ public sealed class RestTests
         var key = Guid.NewGuid().ToString("N");
         var calls = 0;
         var missing = false;
+        var responseStatus = StatusCodes.Status200OK;
         rest.Run(async context =>
         {
             Interlocked.Increment(ref calls);
             Assert.Equal("Bearer " + key, context.Request.Headers.Authorization.ToString());
             Assert.Equal("/projects/CORE/summary", context.Request.Path);
+            context.Response.StatusCode = responseStatus;
+            if (responseStatus == StatusCodes.Status204NoContent)
+                return;
             await context.Response.WriteAsJsonAsync(new { project = "CORE", openCount = missing ? (int?)null : 5, internalNote = key });
         });
         await rest.StartAsync();
@@ -58,6 +62,19 @@ public sealed class RestTests
         Assert.Equal(0, calls);
         Assert.Equal("""{"openCount":5,"project":"CORE"}""", await ReadAsync("CORE"));
         Assert.Equal(1, calls);
+        int[] incomplete =
+        [
+            StatusCodes.Status202Accepted,
+            StatusCodes.Status204NoContent,
+            StatusCodes.Status206PartialContent
+        ];
+        foreach (var status in incomplete)
+        {
+            responseStatus = status;
+            Assert.Equal("Tool execution failed.", await ReadAsync("CORE"));
+            Assert.Equal("Failed", host.Audit.History()[0].Outcome);
+        }
+        responseStatus = StatusCodes.Status200OK;
         key = Guid.NewGuid().ToString("N");
         await host.Catalog.RefreshAsync(source, new(key), default);
         missing = true;
@@ -72,7 +89,7 @@ public sealed class RestTests
         Assert.Equal(HttpStatusCode.NoContent, (await op.PostAsJsonAsync("/api/openapi", changed)).StatusCode);
         Assert.Empty(host.Admin.Read().Grants);
         Assert.Equal("Access denied.", await ReadAsync("CORE"));
-        Assert.Equal(2, calls);
+        Assert.Equal(2 + incomplete.Length, calls);
         host.AssertNotPersisted(key);
         Assert.DoesNotContain(key, host.Logs.Entries);
     }

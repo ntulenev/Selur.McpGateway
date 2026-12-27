@@ -21,6 +21,7 @@ public sealed class TransitionTests
     [InlineData(0, "Failed")]
     [InlineData(202, "Outcome unknown")]
     [InlineData(204, "Outcome unknown")]
+    [InlineData(206, "Outcome unknown")]
     public async Task OneApprovedDispatchSurvivesAnUncertainResponseAsync(int statusCode, string expected)
     {
         var builder = WebApplication.CreateBuilder();
@@ -31,6 +32,7 @@ public sealed class TransitionTests
         var effects = new ConcurrentDictionary<string, string>();
         var attempts = 0;
         var lookups = 0;
+        var lookupStatus = StatusCodes.Status200OK;
         rest.Run(async context =>
         {
             Assert.Equal("Bearer " + key, context.Request.Headers.Authorization.ToString());
@@ -39,6 +41,9 @@ public sealed class TransitionTests
                 Interlocked.Increment(ref lookups);
                 var id = Assert.Single(effects).Key;
                 Assert.Equal("/operations/" + id, context.Request.Path);
+                context.Response.StatusCode = lookupStatus;
+                if (lookupStatus == StatusCodes.Status204NoContent)
+                    return;
                 await context.Response.WriteAsJsonAsync(new { reference = id, outcome = effects[id], hidden = key });
                 return;
             }
@@ -104,7 +109,21 @@ public sealed class TransitionTests
         Assert.Equal(0, lookups);
         var lookup = await reconnected.PostAsync(check, null);
         Assert.Equal("""{"outcome":"Applied"}""", await lookup.Content.ReadAsStringAsync());
-        Assert.Equal(1, lookups);
+        int[] incomplete =
+        [
+            StatusCodes.Status202Accepted,
+            StatusCodes.Status204NoContent,
+            StatusCodes.Status206PartialContent
+        ];
+        foreach (var status in incomplete)
+        {
+            lookupStatus = status;
+            var result = await reconnected.PostAsync(check, null);
+            Assert.Equal("""{"outcome":"Still unknown"}""",
+                await result.Content.ReadAsStringAsync());
+        }
+        Assert.Equal(1 + incomplete.Length, lookups);
+        Assert.Equal(1, attempts);
         Assert.True(host.Audit.Timeline(operation).Unresolved);
         var replacement = request with
         {
@@ -118,6 +137,6 @@ public sealed class TransitionTests
         Assert.Equal(1, attempts);
         Assert.Empty(host.Admin.Read().Grants);
         Assert.Equal(HttpStatusCode.Conflict, (await reconnected.PostAsync(check, null)).StatusCode);
-        Assert.Equal(1, lookups);
+        Assert.Equal(1 + incomplete.Length, lookups);
     }
 }
