@@ -1,5 +1,5 @@
 import { reviewDetails } from "./access-review.js";
-import { qualified } from "./policy.js";
+import { qualified, supportedTool } from "./policy.js";
 
 export function createDrafts({
   field,
@@ -14,7 +14,10 @@ export function createDrafts({
 }) {
   const { node, button, group } = view;
   return function start(state, existing, inverse = false) {
+    // Only drafts created here have the full edit list. A comparison received
+    // from another workflow may also carry server-side publication checks.
     const edits = [];
+    const tools = state.tools.filter(supportedTool);
     const open = () => {
       if (!dialog.open) dialog.showModal();
     };
@@ -42,7 +45,7 @@ export function createDrafts({
               review,
             );
           });
-          field("Tool", "tool", { items: state.tools.map(qualified) });
+          field("Tool", "tool", { items: tools.map(qualified) });
           field("Human approval", "mode", { items: ["Required", "Off"] });
         }
         return true;
@@ -50,8 +53,7 @@ export function createDrafts({
       const actions = [];
       if (state.agents.length) actions.push("Assign or update role");
       if (state.assignments.length) actions.push("Revoke role");
-      if (state.tools.length)
-        actions.push("Grant or update tool", "Change approval");
+      if (tools.length) actions.push("Grant or update tool", "Change approval");
       if (state.grants.length) actions.push("Withdraw grant");
       field("Policy action", "action", { items: actions });
       fields.append(
@@ -178,7 +180,7 @@ export function createDrafts({
         ),
       );
       const actions =
-        reversing || draft.review || draft.proposal
+        existing || reversing || draft.review || draft.proposal
           ? group()
           : group(button("Add change", choose));
       if (

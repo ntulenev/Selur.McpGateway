@@ -1,3 +1,5 @@
+export const supportedTool = (tool) => tool.supported !== false;
+
 export function qualified(tool) {
   return tool.source + "__" + tool.tool;
 }
