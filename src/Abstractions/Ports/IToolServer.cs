@@ -1,0 +1,44 @@
+using System.Collections.Immutable;
+using Selur.McpGateway.Models.Access;
+
+namespace Selur.McpGateway.Abstractions.Ports;
+
+/// <summary>
+/// Exchanges discovery and call messages with MCP services.
+/// </summary>
+public interface IToolServer
+{
+    /// <summary>
+    /// Discovers tools using the proposed credential.
+    /// </summary>
+    /// <param name="service">
+    /// The downstream server.
+    /// </param>
+    /// <param name="key">
+    /// The server credential.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Signals cancellation.
+    /// </param>
+    Task<ImmutableArray<ToolDefinition>> DiscoverAsync(Service service, ServiceKey key, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Calls a tool on a registered server.
+    /// </summary>
+    /// <param name="service">
+    /// The downstream server.
+    /// </param>
+    /// <param name="key">
+    /// The server credential.
+    /// </param>
+    /// <param name="tool">
+    /// The original unqualified tool name.
+    /// </param>
+    /// <param name="arguments">
+    /// The authorized argument set.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Signals cancellation.
+    /// </param>
+    Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolName tool, ImmutableArray<Argument> arguments, CancellationToken cancellationToken);
+}

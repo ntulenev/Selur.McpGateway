@@ -1,0 +1,48 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
+using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Persistence;
+
+namespace Selur.McpGateway.Gateway.Tests;
+
+public sealed class RegistryTests
+{
+    [Fact]
+    public void PersistsRotationsAndRevokesDriftedSchemas()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.db");
+        var options = Options.Create(new StorageOptions { Path = path });
+        var protection = new EphemeralDataProtectionProvider();
+        try
+        {
+            var database = new Database(options);
+            var store = new Registry(database, protection);
+            var service = new Service(new("jira"), new(new Uri("http://localhost/mcp")));
+            var tool = new ToolDefinition(new(service.Id, new("read")), "Read", "{}", [], []);
+            var role = new RoleId("reader");
+            var assignment = new Assignment(new("reporter"), role, new("global"));
+            store.Register(assignment.Agent, "verifier");
+            store.Assign(assignment, true);
+            store.Save(service, new("initial"), [tool], false);
+            Assert.Empty(store.Read().Effective(assignment.Agent));
+            var grant = new Grant(role, tool, []);
+            store.Permit(grant);
+            store.Save(service, new("rotated"), [tool], true);
+            var reopened = new Registry(new Database(options), protection);
+            Assert.Single(reopened.Read().Effective(assignment.Agent));
+            Assert.Equal("rotated", reopened.Get(service.Id).Value);
+            reopened.Save(service, new("rotated"), [tool with { Schema = "changed" }], true);
+            Assert.Empty(store.Read().Grants);
+            Assert.Throws<ConflictException>(() => store.Permit(grant));
+            Assert.Equal(assignment.Agent, store.Find("verifier"));
+            store.Remove(assignment.Agent);
+            Assert.Null(store.Find("verifier"));
+            Assert.Empty(store.Read().Assignments);
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+}

@@ -1,0 +1,193 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Data.Sqlite;
+using Selur.McpGateway.Abstractions.Ports;
+using Selur.McpGateway.Models.Access;
+
+namespace Selur.McpGateway.Persistence;
+
+/// <summary>
+/// Persists account, policy and discovery updates in atomic transactions.
+/// </summary>
+public sealed class Registry : IRegistry, ISecretStore
+{
+    /// <summary>
+    /// Creates the registry and its source-specific credential protector.
+    /// </summary>
+    /// <param name="database">
+    /// The shared connection factory.
+    /// </param>
+    /// <param name="protection">
+    /// The host key ring.
+    /// </param>
+    public Registry(IDatabase database, IDataProtectionProvider protection)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        ArgumentNullException.ThrowIfNull(protection);
+        _database = database;
+        _protection = protection.CreateProtector("Selur.ServiceKey.v1");
+    }
+
+    /// <inheritdoc/>
+    public DirectorySnapshot Read()
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        var agents = tx.Query("SELECT id FROM agents ORDER BY id", r => new AgentId(r.GetString(0)));
+        var services = tx.Query("SELECT id, endpoint FROM services ORDER BY id",
+            r => new Service(new(r.GetString(0)), new(new Uri(r.GetString(1)))));
+        var tools = tx.Query("SELECT * FROM tools ORDER BY source, name", ReadTool);
+        var assignments = tx.Query("SELECT * FROM assignments ORDER BY agent, role, project",
+            r => new Assignment(new((string)r["agent"]), new((string)r["role"]), new((string)r["project"])));
+        var definitions = tools.ToDictionary(t => t.Id);
+        var grants = tx.Query("SELECT * FROM grants ORDER BY role, source, tool", r =>
+        {
+            var id = new ToolId(new((string)r["source"]), new((string)r["tool"]));
+            var rules = JsonSerializer.Deserialize<StoredRule[]>((string)r["rules"])!;
+            return new Grant(new((string)r["role"]), definitions[id],
+                rules.Select(p => new ParameterRule(new(p.Name), [.. p.Values])));
+        });
+        tx.Commit();
+        return new(agents, services, tools, assignments, grants);
+    }
+
+    /// <inheritdoc/>
+    public AgentId? Find(string digest)
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("SELECT id FROM agents WHERE digest=$p0",
+            r => new AgentId(r.GetString(0)), digest).SingleOrDefault();
+    }
+
+    /// <inheritdoc/>
+    public void Register(AgentId agent, string digest)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        Write(tx => tx.Execute("INSERT INTO agents VALUES ($p0,$p1)", agent.Value, digest));
+    }
+
+    /// <inheritdoc/>
+    public void Remove(AgentId agent)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        Write(tx => tx.Execute("DELETE FROM agents WHERE id=$p0", agent.Value));
+    }
+
+    /// <inheritdoc/>
+    public void Assign(Assignment assignment, bool enabled)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+        Write(tx => tx.Execute(enabled
+            ? "INSERT OR IGNORE INTO assignments VALUES ($p0,$p1,$p2)"
+            : "DELETE FROM assignments WHERE agent=$p0 AND role=$p1 AND project=$p2",
+            assignment.Agent.Value, assignment.Role.Value, assignment.Project.Value));
+    }
+
+    /// <inheritdoc/>
+    public void Permit(Grant grant)
+    {
+        ArgumentNullException.ThrowIfNull(grant);
+        var rules = grant.Rules.Select(r => new StoredRule(r.Name.Value, [.. r.Values]));
+        Write(tx =>
+        {
+            var written = tx.Execute("""
+                INSERT OR REPLACE INTO grants SELECT $p0, source, name, $p3 FROM tools
+                WHERE source=$p1 AND name=$p2 AND schema=$p4
+                """, grant.Role.Value, grant.Tool.Id.Source.Value, grant.Tool.Id.Name.Value,
+                JsonSerializer.Serialize(rules), grant.Tool.Schema);
+            if (written == 0)
+            {
+                throw new ConflictException("The tool changed. Review it again.");
+            }
+        });
+    }
+
+    /// <inheritdoc/>
+    public void Deny(RoleId role, ToolId tool)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        ArgumentNullException.ThrowIfNull(tool);
+        Write(tx => tx.Execute("DELETE FROM grants WHERE role=$p0 AND source=$p1 AND tool=$p2",
+            role.Value, tool.Source.Value, tool.Name.Value));
+    }
+
+    /// <inheritdoc/>
+    public ServiceKey Get(SourceId source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        var encrypted = tx.Query("SELECT protected_key FROM secrets WHERE source=$p0",
+            r => r.GetString(0), source.Value).Single();
+        return new(_protection.CreateProtector(source.Value).Unprotect(encrypted));
+    }
+
+    /// <inheritdoc/>
+    public void Save(Service service, ServiceKey key, ImmutableArray<ToolDefinition> tools, bool replace)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(key);
+        var source = service.Id.Value;
+        var encrypted = _protection.CreateProtector(source).Protect(key.Value);
+        Write(tx =>
+        {
+            if (!replace)
+            {
+                tx.Execute("INSERT INTO services VALUES ($p0,$p1)", source, service.Endpoint.Address.AbsoluteUri);
+            }
+
+            tx.Execute("INSERT OR REPLACE INTO secrets VALUES ($p0,$p1)", source, encrypted);
+            var prior = tx.Query("SELECT name, schema FROM tools WHERE source=$p0",
+                r => (Name: r.GetString(0), Schema: r.GetString(1)), source);
+            foreach (var old in prior)
+            {
+                if (!tools.Any(t => t.Id.Name.Value == old.Name && t.Schema == old.Schema))
+                {
+                    // Foreign key cascade revokes old grants on removal or schema drift.
+                    tx.Execute("DELETE FROM tools WHERE source=$p0 AND name=$p1", source, old.Name);
+                }
+            }
+
+            foreach (var tool in tools)
+            {
+                tx.Execute("""
+                    INSERT INTO tools VALUES ($p0,$p1,$p2,$p3,$p4,$p5)
+                    ON CONFLICT(source,name) DO UPDATE SET description=excluded.description
+                    """, source, tool.Id.Name.Value, tool.Description, tool.Schema,
+                    Encode(tool.Parameters), Encode(tool.Required));
+            }
+        });
+    }
+
+    private void Write(Action<SqliteTransaction> change)
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        try
+        {
+            change(tx);
+            tx.Commit();
+        }
+        catch (SqliteException error) when (error.SqliteErrorCode == CONSTRAINT)
+        {
+            throw new ConflictException("Duplicate registration or missing dependency.");
+        }
+    }
+
+    private static ToolDefinition ReadTool(SqliteDataReader row) =>
+        new(new(new((string)row["source"]), new((string)row["name"])),
+            (string)row["description"], (string)row["schema"],
+            Decode((string)row["parameters"]), Decode((string)row["required"]));
+
+    private static ImmutableArray<ParameterName> Decode(string fields) =>
+        [.. JsonSerializer.Deserialize<string[]>(fields)!.Select(name => new ParameterName(name))];
+
+    private static string Encode(ImmutableArray<ParameterName> fields) =>
+        JsonSerializer.Serialize(fields.Select(p => p.Value));
+
+    private const int CONSTRAINT = 19;
+    private readonly IDatabase _database;
+    private readonly IDataProtector _protection;
+}

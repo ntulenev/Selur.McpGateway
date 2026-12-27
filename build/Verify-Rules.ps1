@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $missing = @"
 /// <summary>Inline type.</summary>
-internal sealed class MissingDocs
+public sealed class MissingDocs
 {
     internal MissingDocs() { }
     public string Name => string.Empty;
