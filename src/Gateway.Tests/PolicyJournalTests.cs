@@ -36,4 +36,41 @@ public sealed class PolicyJournalTests
         Assert.Equal(grant.Version, Assert.Single(Assert.Single(rows!).Changes).After.Version);
         host.AssertNotPersisted(token);
     }
+
+    [Fact]
+    public async Task ReversesOnlyTheSelectedAssignmentAndRejectsRecreatedIdentitiesAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        var editor = host.Resolve<IPolicyEditor>();
+        var other = new Assignment(new("reports"), new("reporting"), new("OTHER"));
+        var extra = new PolicyEdit(other, null, null, [], null, true);
+        var draft = editor.Stage(host.Admin.Read().Revision, [extra, extra with { Assignment = other with { Project = new("APP") } }]);
+        editor.Publish(draft.Id);
+        var revision = host.Admin.Read().Revision;
+        host.Admin.Assign(new(other.Agent, new("audit"), new("OPS")), true);
+        await host.RestartAsync();
+        editor = host.Resolve<IPolicyEditor>();
+        var undo = editor.Revert(revision, [extra.Key]);
+        Assert.Single(undo.Changes);
+        editor.Publish(undo.Id);
+        Assert.Equal(3, host.Admin.Read().Assignments.Length);
+        Assert.DoesNotContain(host.Admin.Read().Assignments, a => a.Project == other.Project);
+        await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(client, "jira"));
+        Assert.True((await client.CallToolAsync("jira__read", new Dictionary<string, object?> { ["project"] = "OTHER" })).IsError);
+        Assert.Equal(1, jira.Invocations);
+        var removed = host.Admin.Read().Revision;
+        host.Admin.Assign(other, true);
+        Assert.Throws<ConflictException>(() => editor.Revert(revision, [extra.Key]));
+        host.Admin.Assign(other, false);
+        Assert.Throws<ConflictException>(() => editor.Revert(removed, [extra.Key]));
+        var beforeRecreation = host.Admin.Read().Revision;
+        host.Admin.Remove(other.Agent);
+        host.Admin.Create(other.Agent);
+        Assert.Throws<ConflictException>(() => editor.Revert(beforeRecreation, [extra.Key]));
+    }
 }

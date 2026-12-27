@@ -175,6 +175,8 @@ internal static class AdminEndpoints
         api.MapGet("/policy-history", (IPolicyEditor editor, long? before, long? revision, string? actor,
             string? agent, string? role, string? tool, string? version) =>
             editor.History(new(before, revision, actor, agent, role, tool, version)));
+        api.MapPost("/policy-history/{revision:long}/reverse", (long revision, string[] keys, IPolicyEditor editor) =>
+            editor.Revert(revision, [.. keys]));
         api.MapPost("/drafts", (DraftRequest input, IPolicyEditor editor) =>
         {
             ArgumentNullException.ThrowIfNull(input.Edits);

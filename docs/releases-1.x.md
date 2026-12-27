@@ -254,3 +254,17 @@ after upgrade. Upgrades from 1.0.0 and 1.5.0 attributed 101 and flagged the lega
 The client probe used a fresh Codex app-server process and Selkie inspector calls with the
 replacement credential. The retired token then received HTTP 401. Validate production traffic
 and the actual downstream services separately.
+
+## 1.11.0 · Policy history and selective reversal
+
+Administrators can open **Operators → Policy history** or follow **Permission versions** from a
+call timeline. Filter by actor, agent, role, qualified tool or revision. The call revision identifies
+the evaluation. The linked change identifies where the permission was issued. Older events may have
+only a summary. Retention removes details with their change. Detailed history begins at upgrade.
+
+Select up to 32 entries in one revision and choose **Compare reversal**. The gateway checks current
+registrations, tool controls and target versions, including intervening removals. A fresh comparison
+runs policy tests and shows affected approvals before publication. Expired access cannot be restored.
+Account removal, catalog replacement, credentials and output projection edits are outside reversal.
+The administrator API provides GET `/api/policy-history` with an exclusive `before` cursor and pages
+of 25 revisions. POST the selected edit keys as a JSON array to `/api/policy-history/{revision}/reverse`.

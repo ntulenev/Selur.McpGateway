@@ -35,6 +35,15 @@ public sealed class PolicyEditor : IPolicyEditor
     public ImmutableArray<PolicyRevision> History(HistoryQuery query) => _registry.History(query);
 
     /// <inheritdoc/>
+    public PolicyPreview Revert(long revision, ImmutableArray<string> keys)
+    {
+        var retained = History(new(Revision: revision)).SingleOrDefault()
+            ?? throw new ConflictException("This policy revision is no longer available.");
+        var state = _registry.Workspace();
+        return Stage(state.Directory.Revision, retained.Reverse(state, keys));
+    }
+
+    /// <inheritdoc/>
     public PolicyPreview Stage(long revision, ImmutableArray<PolicyEdit> edits) =>
         StageCore(_registry.Read(), revision, edits, null, null);
 

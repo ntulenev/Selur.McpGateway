@@ -23,4 +23,19 @@ public sealed record PolicyPoint(
     string? Registration,
     string? Version,
     long Generation,
-    string? Controls);
+    string? Controls)
+{
+
+    /// <summary>
+    /// Checks identity and version equality, including removed and re-created targets.
+    /// </summary>
+    /// <param name="current">
+    /// The current observation for this target.
+    /// </param>
+    public bool Matches(PolicyPoint current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        return Registration != null && Registration == current.Registration && Edit.Key == current.Edit.Key &&
+            Version == current.Version && Generation == current.Generation && Controls == current.Controls;
+    }
+}

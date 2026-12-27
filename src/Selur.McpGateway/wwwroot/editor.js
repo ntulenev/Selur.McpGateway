@@ -1,4 +1,4 @@
-import {createHistory} from "./policy-history.js";
+import { createHistory } from "./policy-history.js";
 import { createAccessReport } from "./access-review.js";
 import { createSuites } from "./suites.js";
 import { createDrafts } from "./drafts.js";
@@ -693,8 +693,20 @@ export function createEditor(document, view, send, copy, request) {
     send,
     request,
   });
-  const workspace={view,show,field,dialog,fields,submit,cancel,error,request,drafts,document};
-  const history=createHistory(workspace);
+  const workspace = {
+    view,
+    show,
+    field,
+    dialog,
+    fields,
+    submit,
+    cancel,
+    error,
+    request,
+    drafts,
+    document,
+  };
+  const history = createHistory(workspace);
   return {
     history,
     accessReport: createAccessReport({
@@ -710,7 +722,8 @@ export function createEditor(document, view, send, copy, request) {
     }),
     suites: createSuites({ show, field, fields, view, dialog, request }),
     drafts,
-    timeline: createTimeline({history,
+    timeline: createTimeline({
+      history,
       preview,
       field,
       show,

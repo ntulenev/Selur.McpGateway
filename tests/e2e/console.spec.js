@@ -281,6 +281,15 @@ test("operator registers a client, connects a service, grants access and revokes
     await nav("Metrics");
     await expect(page.locator("tbody")).toContainText("jira");
     await nav("Operators");
+    await click("Policy history");
+    await page.getByLabel("Agent", { exact: true }).fill("dev");
+    await click("Search");
+    const history = page.getByRole("dialog");
+    await history.locator("summary").first().click();
+    await history.getByRole("checkbox").first().check();
+    await click("Compare reversal");
+    await expect(history).toContainText("Review reverse draft");
+    await click("Cancel");
     await click("+ Add operator");
     await fill("Operator name", "auditor");
     await click("Issue token");
