@@ -598,6 +598,13 @@ export function createDirectory(
       ),
     ];
   }
+  function reference(id) {
+    const details = node("details");
+    const label = node("summary", id.slice(0, 8) + "…");
+    label.title = "Show full reference";
+    details.append(label, code(id));
+    return details;
+  }
   function approvals(items) {
     return [
       title(
@@ -609,11 +616,21 @@ export function createDirectory(
         items.map((a) => [
           agentLabel(a.agent),
           code(a.tool + " / " + a.project),
-          code(a.id),
-          new Date(a.expires).toLocaleString(),
+          reference(a.id),
+          new Date(a.expires).toLocaleString(undefined, {
+            month: "short",
+            day: "numeric",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+          }),
           a.reviewer
             ? a.status + " · " + a.reviewer + " · " + a.reason
-            : a.status,
+            : node(
+                "span",
+                a.status,
+                a.status === "Waiting" ? "status" : "muted",
+              ),
           a.status === "Waiting"
             ? button("Review", () => editor.decision(a), "link open decision")
             : "",

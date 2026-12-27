@@ -24,6 +24,9 @@ Open `/` and sign in with the operator token. The examples below use synthetic d
 | [![Connected services and tool catalog with a closed publishing tool](docs/backoffice/services.png)](docs/backoffice/services.png) | **Services** lets you connect MCP servers, refresh their catalogs and rotate service keys. Filter by source or search descriptions and roles. A tool marked **Closed** has no grants. Select **Grant access** to approve it for a role. |
 | [![Development assignments and grants with permitted input values](docs/backoffice/access.png)](docs/backoffice/access.png) | **Access** lets you assign or revoke roles and edit or remove tool grants. Filter by role to review affected agents alongside their permissions. Here the `development` role can set `status` to `In progress` or `Done`. |
 | [![Audit log showing permitted calls, denials, failures and durations](docs/backoffice/audit.png)](docs/backoffice/audit.png) | **Audit log** shows the newest 200 calls. Search by agent or tool, filter by outcome, or sort by duration. **Denied** means Selur blocked the call locally. **Allowed** with **Failed** means the policy passed but execution failed. |
+| [![Named operators and changes](docs/backoffice/operators.png)](docs/backoffice/operators.png) | **Operators** lets administrators issue credentials, revoke access and see who changed a policy. |
+| [![Sensitive operations awaiting a decision](docs/backoffice/approvals.png)](docs/backoffice/approvals.png) | **Approvals** lets reviewers and administrators check a reference and record a reason for approval or rejection. |
+| [![Service failures and response times](docs/backoffice/metrics.png)](docs/backoffice/metrics.png) | **Metrics** compares dispatch counts, failure rates and average latency by service. |
 
 Press `/` to focus the current search field. **Reset** clears the current view's filters. Searches and filters survive navigation and **Refresh** until you sign out or reload the page.
 

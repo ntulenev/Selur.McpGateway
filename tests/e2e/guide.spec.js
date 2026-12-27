@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { directory, entries } from "./guide-data.js";
+import { directory, entries, operations } from "./guide-data.js";
 
 test.use({
   viewport: { width: 1360, height: 850 },
@@ -11,7 +11,10 @@ test.use({
 test("backoffice guide shows effective access and the difference between denials and failures", async ({
   page,
 }) => {
-  // Only the two read models use fixtures. Load the UI and version from the published host.
+  // Documentation uses synthetic read models and the actual published UI and version.
+  for (const [name, json] of Object.entries(operations)) {
+    await page.route("**/api/" + name, (route) => route.fulfill({ json }));
+  }
   await page.route("**/api/state", (route) =>
     route.fulfill({ json: directory }),
   );
@@ -64,6 +67,11 @@ test("backoffice guide shows effective access and the difference between denials
   await expect(page.locator("tbody tr")).toHaveCount(6);
   await page.setViewportSize({ width: 1360, height: 880 });
   await capture("access");
+  await page.setViewportSize({ width: 1360, height: 850 });
+  for (const name of ["Operators", "Approvals", "Metrics"]) {
+    await nav(name);
+    await capture(name.toLowerCase());
+  }
   await nav("Audit log");
   await page.setViewportSize({ width: 1360, height: 850 });
   await capture("audit");

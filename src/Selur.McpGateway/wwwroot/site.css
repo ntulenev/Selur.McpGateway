@@ -987,3 +987,17 @@ td .actions {
     flex-wrap: wrap;
   }
 }
+
+td summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  white-space: nowrap;
+}
+td details[open] {
+  max-width: 15rem;
+}
+td details[open] code {
+  user-select: all;
+}
