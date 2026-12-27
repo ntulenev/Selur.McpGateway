@@ -148,7 +148,12 @@ async function invoke(name = "read") {
   );
 }
 const bind = { agent: "pilot", project: "CORE", role: "development" };
-const old = "artifacts/pilot/legacy",
+const baselineVersion = process.argv[2] ?? "v0.2.1";
+assert.ok(["v0.2.1", "v0.9.0"].includes(baselineVersion));
+const old =
+    baselineVersion === "v0.2.1"
+      ? "artifacts/pilot/legacy"
+      : "artifacts/pilot/v090",
   current = "artifacts/publish";
 async function check() {
   const state = await admin("state");
@@ -159,7 +164,7 @@ async function check() {
 }
 try {
   await start(old, "original");
-  assert.equal(await (await fetch(url() + "/version")).text(), "v0.2.1");
+  assert.equal(await (await fetch(url() + "/version")).text(), baselineVersion);
   bearer = (await admin("agents", { agent: "pilot" })).token;
   await admin("services", {
     source: "jira",
@@ -179,6 +184,7 @@ try {
     "Upgrade and authenticated read ms",
     Math.round(performance.now() - restore),
   );
+  const previousEntries = (await admin("audit")).length;
   const startTime = performance.now();
   const samples = [];
   const baseline = calls;
@@ -192,10 +198,13 @@ try {
     }),
   );
   assert.equal(calls - baseline, 100);
+  const history = await admin("audit");
+  assert.equal(history.length, previousEntries + samples.length);
   assert.equal(
-    (await admin("audit")).filter((c) => c.outcome !== "Succeeded").length,
-    0,
+    new Set(history.map((entry) => entry.correlation)).size,
+    history.length,
   );
+  assert.ok(history.every((entry) => entry.outcome === "Succeeded"));
   console.log(
     "100 calls, 4 workers, 0 errors. Duration ms",
     Math.round(performance.now() - startTime),

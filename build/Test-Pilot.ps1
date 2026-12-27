@@ -2,11 +2,17 @@
 <#
 .SYNOPSIS
 Build the two releases and rehearse a loopback upgrade, load test and rollback.
+.PARAMETER FromVersion
+Published baseline for upgrade and rollback. Use v0.2.1 for migrations or v0.9.0 for the latest pilot.
 .PARAMETER Selkie
 Optional local Selkie checkout. Include the real inspector and Codex app-server protocol in the pilot.
 #>
 [CmdletBinding()]
-param([string]$Selkie)
+param(
+    [string]$Selkie,
+    [ValidateSet('v0.2.1', 'v0.9.0', IgnoreCase = $false)]
+    [string]$FromVersion = 'v0.2.1'
+)
 
 $ErrorActionPreference = 'Stop'
 $root = [IO.Directory]::GetParent($PSScriptRoot).FullName
@@ -14,11 +20,12 @@ $previous = $env:SELUR_CLIENT_PROBE
 Push-Location -LiteralPath $root
 try {
     $pilot = Join-Path $root 'artifacts/pilot'
-    $null = New-Item -ItemType Directory -Force -Path "$pilot/legacy-source"
-    git archive --format=zip -o "$pilot/legacy.zip" v0.2.1 src NuGet.Config
-    if ($LASTEXITCODE) { throw 'Cannot archive v0.2.1. Fetch the release tag.' }
-    Expand-Archive -LiteralPath "$pilot/legacy.zip" -DestinationPath "$pilot/legacy-source" -Force
-    dotnet publish "$pilot/legacy-source/src/Selur.McpGateway" -o "$pilot/legacy" -c Release -v:q
+    $baseline = if ($FromVersion -ceq 'v0.2.1') { 'legacy' } else { 'v090' }
+    $null = New-Item -ItemType Directory -Force -Path "$pilot/$baseline-source"
+    git archive --format=zip -o "$pilot/$baseline.zip" $FromVersion src NuGet.Config
+    if ($LASTEXITCODE) { throw "Cannot archive $FromVersion. Fetch the release tag." }
+    Expand-Archive -LiteralPath "$pilot/$baseline.zip" -DestinationPath "$pilot/$baseline-source" -Force
+    dotnet publish "$pilot/$baseline-source/src/Selur.McpGateway" -o "$pilot/$baseline" -c Release -v:q
     if ($LASTEXITCODE) { throw 'Legacy build failed.' }
     dotnet publish src/Selur.McpGateway -o artifacts/publish -c Release -v:q
     if ($LASTEXITCODE) { throw 'Current build failed.' }
@@ -59,7 +66,7 @@ Console.WriteLine(await LocalInspector.SendAsync(spec, token, default));
         if ($LASTEXITCODE) { throw 'Selkie harness build failed.' }
         $env:SELUR_CLIENT_PROBE = '1'
     }
-    node tests/pilot.mjs
+    node tests/pilot.mjs $FromVersion
     if ($LASTEXITCODE) { throw 'Pilot checks failed.' }
 } finally {
     $env:SELUR_CLIENT_PROBE = $previous

@@ -309,6 +309,7 @@ public sealed class Registry : IRegistry, ISecretStore
         {
             throw new ArgumentException("Select a review reason.");
         }
+        using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
         if (tx.Execute("""
@@ -375,6 +376,7 @@ public sealed class Registry : IRegistry, ISecretStore
 
     private void Write(string action, string target, Action<SqliteTransaction> change)
     {
+        using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
         try

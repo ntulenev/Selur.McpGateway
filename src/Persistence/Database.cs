@@ -55,6 +55,9 @@ public sealed class Database : IDatabase
         return connection;
     }
 
+    /// <inheritdoc/>
+    public Lock Writer { get; } = new();
+
     private readonly string _connectionString;
     private const string SCHEMA = """
         CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, digest TEXT NOT NULL UNIQUE);

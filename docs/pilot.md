@@ -31,6 +31,14 @@ The [Ubuntu CI pilot](https://github.com/ntulenev/Selur.McpGateway/actions/runs/
 completed 100 mixed calls in 660 ms with zero errors and p95 of 20.93 ms. Upgrade took 986 ms and
 rollback took 863 ms including the authenticated read. It used the hosted Linux runner and the same workload.
 
+## Release candidate testing
+
+A second upgrade path from v0.9.0 exposed intermittent write contention on the Windows reference host.
+The first candidate exceeded the mixed p95 budget at 168 ms. SQLite can commit one writer at a time.
+The second candidate serializes local write transactions and releases the lock before network I/O.
+Four consecutive runs from v0.9.0 recorded p95 values of 19.3, 16.4, 17.2 and 18.6 ms with zero errors
+and exactly 400 dispatches. The portable check now verifies that each call also has a distinct audit record.
+
 ## Client matrix
 
 | Client tested on Windows | Verified behavior |
@@ -41,11 +49,12 @@ rollback took 863 ms including the authenticated read. It used the hosted Linux 
 
 ## Repeat the checks
 
-From the repository root with the v0.2.1 Git tag, PowerShell 7, .NET 10 and Node.js installed, run the
+From the repository root with the v0.2.1 and v0.9.0 Git tags, PowerShell 7, .NET 10 and Node.js installed, run the
 following. Omit the optional Selkie path to run only the portable upgrade and mixed workload.
 
 ```powershell
 ./build/Test-Pilot.ps1 -Selkie ../Selkie
+./build/Test-Pilot.ps1 -FromVersion v0.9.0 -Selkie ../Selkie
 dotnet test src/Gateway.Tests -c Release --filter Category=Measurement --logger "console;verbosity=detailed"
 ```
 
