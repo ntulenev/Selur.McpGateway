@@ -145,7 +145,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     {
         var member = context.Symbol;
         if (member.DeclaredAccessibility != Accessibility.Public || member.IsStatic ||
-            member.ContainingNamespace.ToDisplayString() != CONTRACT_NAMESPACE)
+            !IsContract(member.ContainingNamespace.ToDisplayString()))
             return;
 
         var type = member is IPropertySymbol property
@@ -159,23 +159,54 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     private static bool ContainsModel(ITypeSymbol type) =>
         ContainsModel(type, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
 
+    private static bool IsContract(string ns) =>
+        ns == CONTRACT_NAMESPACE ||
+        ns.StartsWith(CONTRACT_NAMESPACE + ".", StringComparison.Ordinal);
+
     private static bool ContainsModel(ITypeSymbol type, HashSet<ITypeSymbol> visited)
     {
         if (type is IArrayTypeSymbol array)
             return ContainsModel(array.ElementType, visited);
-        if (type is not INamedTypeSymbol named || !visited.Add(type))
+        if (type is not INamedTypeSymbol named)
             return false;
 
-        var ns = type.ContainingNamespace?.ToDisplayString() ?? "";
-        if (ns == MODEL_NAMESPACE || ns.StartsWith(MODEL_NAMESPACE + ".", StringComparison.Ordinal))
+        var ns = named.ContainingNamespace?.ToDisplayString() ?? "";
+        if (ns == MODEL_NAMESPACE ||
+            ns.StartsWith(MODEL_NAMESPACE + ".", StringComparison.Ordinal))
             return true;
         if (named.TypeArguments.Any(t => ContainsModel(t, visited)))
             return true;
-        if (!named.IsAnonymousType)
-            return false;
 
-        return named.GetMembers().OfType<IPropertySymbol>()
-            .Any(p => ContainsModel(p.Type, visited));
+        // Follow DTOs, including anonymous payloads and base records. Avoid expanding
+        // framework implementation details and recursive generic member graphs.
+        if (!named.IsAnonymousType && !IsContract(ns) &&
+            !named.Locations.Any(location => location.IsInSource))
+            return false;
+        if (!visited.Add(named.OriginalDefinition))
+            return false;
+        try
+        {
+            if (named.BaseType is { } parent && ContainsModel(parent, visited))
+                return true;
+            foreach (var member in named.GetMembers())
+            {
+                if (member.IsStatic || member.DeclaredAccessibility != Accessibility.Public)
+                    continue;
+                var memberType = member switch
+                {
+                    IPropertySymbol { IsIndexer: false } property => property.Type,
+                    IFieldSymbol field => field.Type,
+                    _ => null
+                };
+                if (memberType != null && ContainsModel(memberType, visited))
+                    return true;
+            }
+            return false;
+        }
+        finally
+        {
+            visited.Remove(named.OriginalDefinition);
+        }
     }
 
     private static void Route(OperationAnalysisContext context)
@@ -210,7 +241,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             {
                 IAnonymousFunctionOperation lambda => lambda.Symbol,
                 IMethodReferenceOperation reference => reference.Method,
-                _ => null
+                _ => (value.Type as INamedTypeSymbol)?.DelegateInvokeMethod
             };
             if (handler is null)
                 continue;
@@ -238,7 +269,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             return true;
         var ns = type.ContainingNamespace?.ToDisplayString() ?? "";
         if (ns.StartsWith("Selur.McpGateway", StringComparison.Ordinal) &&
-            ns != CONTRACT_NAMESPACE &&
+            !IsContract(ns) &&
             !(ns == "Selur.McpGateway.Abstractions.Application" &&
                 type.TypeKind == TypeKind.Interface))
             return false;
