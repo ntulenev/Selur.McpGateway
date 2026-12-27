@@ -23,8 +23,11 @@ internal static class Composition
         builder.Logging.ClearProviders();
         builder.Services.AddOptions<AgentOptions>().BindConfiguration(AgentOptions.SECTION)
             .Configure(o => o.ApiKey = o.Live ? builder.Configuration["OPENAI_API_KEY"] ?? "" : "")
-            .Validate(o => o.Endpoint is { IsAbsoluteUri: true, Scheme: "http", Host: "127.0.0.1",
-                AbsolutePath: "/mcp", UserInfo: "", Query: "", Fragment: "" } && !string.IsNullOrWhiteSpace(o.Token),
+            .Validate(o => o.Endpoint is
+            {
+                IsAbsoluteUri: true, Scheme: "http", Host: "127.0.0.1",
+                AbsolutePath: "/mcp", UserInfo: "", Query: "", Fragment: ""
+            } && !string.IsNullOrWhiteSpace(o.Token),
                 "Supply a local Selur endpoint and an agent token.")
             .Validate(o => !o.Live || !string.IsNullOrWhiteSpace(o.ApiKey) && !string.IsNullOrWhiteSpace(o.Model),
                 "Live mode requires OPENAI_API_KEY and a model.").ValidateOnStart();
