@@ -39,6 +39,38 @@ using Microsoft.Extensions.Logging;
 internal sealed class Unguarded
 {
     internal Unguarded(ILogger<Unguarded>? logger = null) { }
+    internal static void Run(ILogger source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        static void Missing(ILogger log) => log.LogInformation("Missing");
+        static void Late(ILogger log)
+        {
+            log.LogInformation("Late");
+            ArgumentNullException.ThrowIfNull(log);
+        }
+        static void Checked(ILogger log)
+        {
+            ArgumentNullException.ThrowIfNull(log);
+            log.LogInformation("Checked");
+        }
+        Missing(source);
+        Late(source);
+        Checked(source);
+    }
+}
+"@
+$numbers = @"
+internal sealed class Magic
+{
+    private int Direct() => 47;
+    private int Multiply(int count)
+    {
+        const int offset = 23;
+        var factor = 13;
+        var negative = -11;
+        var result = count * 47;
+        return result * factor + offset + negative;
+    }
 }
 "@
 $child = @"
@@ -64,6 +96,23 @@ internal static class LeakingResponse
         Func<IAdministration, Selur.McpGateway.Models.Access.DirectorySnapshot> read =
             admin => admin.Read();
         app.MapGet("/delegate", read);
+        Delegate indirect = read;
+        app.MapGet("/indirect", indirect);
+        app.MapGet("/local", (IAdministration admin) =>
+        {
+            object response = admin.Read();
+            object alias = response;
+            return Results.Ok(alias);
+        });
+        app.MapGet("/reassigned", (IAdministration admin) =>
+        {
+            object response = admin.Read();
+            response = "done";
+            return Results.Ok(response);
+        });
+        Func<IAdministration, long> revision = admin => admin.Read().Revision;
+        Delegate safe = revision;
+        app.MapGet("/revision", safe);
         app.MapGet("/named", () => new Selur.McpGateway.Transport.Contracts.Details.ProbeChild(
             new Selur.McpGateway.Models.Access.Usage("example", 1, 0), null));
         app.MapGet("/raw", (IAdministration admin) => admin.Read());
@@ -105,12 +154,12 @@ internal class MisplacedConfiguration
         @{ Source = $configuration; Rule = 'SEL004'; Count = 1 }
         @{ Source = $missing; Rule = 'SEL001'; Count = 9 }
         @{ Source = $publicDocs; Rule = 'SEL001'; Count = 2 }
-        @{ Source = $logger; Rule = 'SEL003'; Count = 2 }
+        @{ Source = $logger; Rule = 'SEL003'; Count = 4; Exact = $true }
         @{ Source = $route; Rule = 'SEL007'; Count = 5 }
         @{ Source = $contract; Rule = 'SEL008'; Count = 4; Child = $true }
-        @{ Source = $response; Rule = 'SEL009'; Count = 5; Child = $true }
+        @{ Source = $response; Rule = 'SEL009'; Count = 7; Exact = $true; Child = $true }
         @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
-        @{ Source = 'internal class Magic { private int Read() => 47; }'; Rule = 'SEL005'; Count = 1 }
+        @{ Source = $numbers; Rule = 'SEL005'; Count = 2; Exact = $true }
         @{ Source = 'internal interface IFirst { } internal interface ISecond { }'; Rule = 'SEL006'; Count = 1 }
         @{ Source = 'internal class Outer { private class Inner { } }'; Rule = 'SEL006'; Count = 1 }
     )) {
@@ -128,7 +177,8 @@ internal class MisplacedConfiguration
                 if ($status -ne 0) { throw "Test exemption failed. $result" }
             } else {
                 $diagnostics = @($result -match "error $($sample.Rule)" | Sort-Object -Unique)
-                if ($status -eq 0 -or $diagnostics.Count -lt $sample.Count) {
+                if ($status -eq 0 -or $diagnostics.Count -lt $sample.Count -or
+                    ($sample['Exact'] -and $diagnostics.Count -ne $sample.Count)) {
                     throw "Expected $($sample.Count) diagnostics for $($sample.Rule). $result"
                 }
             }

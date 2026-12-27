@@ -48,10 +48,10 @@ public sealed class NotificationQueue : INotificationQueue, IDeliveryMonitor
         var ready = tx.Query($"""
             SELECT id,kind,reference,attempts FROM notifications n WHERE {ACTIONABLE}
             AND due<=$p1 AND attempts<$p3 ORDER BY due,rowid LIMIT 1
-            """, r => (Message: new OperatorNotification(r.GetString(0),
-                r.GetString(1), r.GetString(2)),
-            Attempts: r.GetInt32(3)), _destination,
-                now.ToUnixTimeMilliseconds(), tx.Revision(), MAX_ATTEMPTS);
+            """, r => (Message: new OperatorNotification(r.GetString(ID_COLUMN),
+                r.GetString(KIND_COLUMN), r.GetString(REFERENCE_COLUMN)),
+                Attempts: r.GetInt32(ATTEMPTS_COLUMN)), _destination,
+            now.ToUnixTimeMilliseconds(), tx.Revision(), MAX_ATTEMPTS);
         if (ready.IsEmpty)
         {
             return null;
@@ -96,6 +96,10 @@ public sealed class NotificationQueue : INotificationQueue, IDeliveryMonitor
             tx.Revision(), MAX_ATTEMPTS).Single();
     }
 
+    private const int ID_COLUMN = 0;
+    private const int KIND_COLUMN = 1;
+    private const int REFERENCE_COLUMN = 2;
+    private const int ATTEMPTS_COLUMN = 3;
     private const int MAX_ATTEMPTS = 5;
     private const int INITIAL_DELAY_SECONDS = 2;
     private const string ACTIONABLE = """
