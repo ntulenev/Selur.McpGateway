@@ -202,6 +202,16 @@ public sealed class Database : IDatabase
             minutes INTEGER NOT NULL, due INTEGER NOT NULL, ticket TEXT, attempted INTEGER, succeeded INTEGER,
             failed INTEGER NOT NULL DEFAULT 0, differences TEXT, observed INTEGER, actor TEXT NOT NULL);
         CREATE INDEX catalog_due ON catalog_checks(due);
+        """,
+        """
+        ALTER TABLE agents ADD COLUMN credential TEXT;
+        ALTER TABLE agents ADD COLUMN last_used INTEGER;
+        ALTER TABLE agents ADD COLUMN previous_id TEXT;
+        ALTER TABLE agents ADD COLUMN previous_digest TEXT;
+        ALTER TABLE agents ADD COLUMN previous_used INTEGER;
+        ALTER TABLE agents ADD COLUMN retire_at INTEGER;
+        UPDATE agents SET credential=lower(hex(randomblob(16)));
+        CREATE UNIQUE INDEX previous_credential ON agents(previous_digest);
         """
     ];
 }

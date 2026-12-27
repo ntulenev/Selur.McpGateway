@@ -78,6 +78,8 @@ internal static class AdminEndpoints
             admin.Remove(new(agent));
             return Results.NoContent();
         });
+        api.MapPost("/agents/{agent}/handover", (string agent, HandoverRequest input, IAdministration admin) =>
+            new TokenResponse(admin.StartHandover(new(agent), new(input.Until))));
         api.MapPost("/agents/{agent}/rotate", (string agent, IAdministration admin) =>
             new TokenResponse(admin.Rotate(new(agent))));
         api.MapPost("/agents/{agent}/suspension/{suspended:bool}", (string agent, bool suspended, IAdministration admin) =>
