@@ -4,6 +4,7 @@ using System.Text.Json;
 
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Persistence;
 using Selur.McpGateway.Transport.Contracts;
 
 namespace Selur.McpGateway.Gateway.Tests;
@@ -11,9 +12,10 @@ namespace Selur.McpGateway.Gateway.Tests;
 public sealed class PermissionRuleTests
 {
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task RoleExportCanBeReadBackAsync(bool duplicate)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task RoleExportCanBeReadBackAsync(bool duplicate, bool legacy)
     {
         await using var jira = new SyntheticService("jira");
         await jira.StartAsync();
@@ -26,6 +28,23 @@ public sealed class PermissionRuleTests
             rules = new[] { new {name = "status", values} } };
         var put = await admin.PostAsJsonAsync("/api/grant", grant);
         Assert.Equal(HttpStatusCode.NoContent, put.StatusCode);
+        if (legacy)
+        {
+            using var connection = host.Resolve<IDatabase>().Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                UPDATE grants SET rules=$rules
+                WHERE role='reporting' AND source='jira' AND tool='transition'
+                """;
+            var parameter = command.Parameters.AddWithValue("$rules",
+                """[{"Name":"status","Values":[""]}]""");
+            Assert.Equal(1, command.ExecuteNonQuery());
+            var stored = host.Admin.Read().Grants.Single(g => g.Tool.Id.Name.Value == "transition");
+            Assert.Equal("", Assert.Single(Assert.Single(stored.Rules).Values));
+            parameter.Value = """[{"Name":"status","Values":["Done","Done"]}]""";
+            Assert.Equal(1, command.ExecuteNonQuery());
+        }
+
         var selection = new {role = "reporting", tools = new[] {"jira__transition"}};
         var file = await admin.PostAsJsonAsync("/api/role-templates/export", selection);
         var template = await file.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<JsonElement>();

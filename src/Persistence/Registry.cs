@@ -26,14 +26,20 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     /// <param name="clock">
     /// The host policy clock.
     /// </param>
+    /// <param name="writer">
+    /// The coordinator for audited directory changes.
+    /// </param>
     public Registry(
+        IRegistryWriter writer,
         IDatabase database,
         ICurrentOperator actor,
         TimeProvider clock)
     {
+        ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(clock);
+        _writer = writer;
         _database = database;
         _actor = actor;
         _clock = clock;
@@ -44,23 +50,14 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        return Read(tx);
+        return SnapshotReader.Read(tx, _clock.GetUtcNow());
     }
-
-    /// <summary>
-    /// Reads the directory consistently inside a caller's transaction.
-    /// </summary>
-    /// <param name="tx">
-    /// The transaction that also reads usage.
-    /// </param>
-    internal DirectorySnapshot Read(SqliteTransaction tx) =>
-        SnapshotReader.Read(tx, _clock.GetUtcNow());
 
     /// <inheritdoc/>
     public void Assign(Assignment assignment, bool enabled)
     {
         ArgumentNullException.ThrowIfNull(assignment);
-        Write(enabled ? "Assign" : "Revoke",
+        _writer.Write(enabled ? "Assign" : "Revoke",
             $"{assignment.Agent.Value}/{assignment.Project.Value}/{assignment.Role.Value}", tx => SaveAssignment(tx, assignment, enabled),
             edits: [new(assignment, null, null, [], null, enabled)]);
     }
@@ -89,7 +86,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     public void Permit(Grant grant)
     {
         ArgumentNullException.ThrowIfNull(grant);
-        Write("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}", tx => SaveGrant(tx, grant),
+        _writer.Write("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}", tx => SaveGrant(tx, grant),
             edits: [new(null, grant.Tool.Id, grant.Role, grant.Rules, grant.Expires, true)]);
     }
 
@@ -98,7 +95,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     {
         ArgumentNullException.ThrowIfNull(role);
         ArgumentNullException.ThrowIfNull(tool);
-        Write("Withdraw", $"{role.Value}/{tool.Qualified}", tx => tx.Execute(
+        _writer.Write("Withdraw", $"{role.Value}/{tool.Qualified}", tx => tx.Execute(
             "DELETE FROM grants WHERE role=$p0 AND source=$p1 AND tool=$p2",
             role.Value, tool.Source.Value, tool.Name.Value), edits: [new(null, tool, role, [], null, false)]);
     }
@@ -107,7 +104,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     public void Review(ToolId tool, bool required, ImmutableArray<ParameterName> projection = default)
     {
         ArgumentNullException.ThrowIfNull(tool);
-        Write(required ? "Require approval" : "Disable approval", tool.Qualified, tx =>
+        _writer.Write(required ? "Require approval" : "Disable approval", tool.Qualified, tx =>
         {
             var mapping = tx.Query("SELECT binding FROM services WHERE id=$p0",
                 row => row["binding"] as string, tool.Source.Value).SingleOrDefault();
@@ -120,38 +117,11 @@ public sealed class Registry : IPolicyStore, IBaselineStore
                 throw new ConflictException("Reimport the operation to change selected fields.");
             }
             if (tx.Execute("UPDATE tools SET review=$p0,projection=COALESCE($p3,projection) WHERE source=$p1 AND name=$p2",
-                required, tool.Source.Value, tool.Name.Value, projection.IsDefault ? null : Encode(projection)) == 0)
+                required, tool.Source.Value, tool.Name.Value, projection.IsDefault ? null : PolicyJson.Encode(projection)) == 0)
             {
                 throw new ConflictException("Unknown tool.");
             }
         }, edits: [new(null, tool, null, [], null, required)]);
-    }
-
-    /// <summary>
-    /// Validates and records a quota or capacity change.
-    /// </summary>
-    /// <param name="action">
-    /// The recorded change type.
-    /// </param>
-    /// <param name="id">
-    /// The affected registration.
-    /// </param>
-    /// <param name="limit">
-    /// The new bound or zero for no bound.
-    /// </param>
-    /// <param name="sql">
-    /// The store's parameterized update.
-    /// </param>
-    internal void SetLimit(string action, string id, int limit, string sql)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(limit);
-        Write(action, id, tx =>
-        {
-            if (tx.Execute(sql, limit, id) == 0)
-            {
-                throw new ConflictException("Unknown target.");
-            }
-        });
     }
 
     /// <inheritdoc/>
@@ -172,7 +142,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
             target += $" | proposal {saved.Id.Value:N} v{saved.Version}";
         if (draft.Preview.Proposal?.Author is string author)
             target += $" | submitted by {author}";
-        return Write("Publish policy", target, tx =>
+        return _writer.Write("Publish policy", target, tx =>
         {
             var now = _clock.GetUtcNow();
             var suites = tx.Query("SELECT name,version FROM current_suites ORDER BY name",
@@ -262,20 +232,8 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         return Workspace(tx);
     }
 
-    private PolicyWorkspace Workspace(SqliteTransaction tx)
-    {
-        var ids = tx.Query("""
-            SELECT 'agent/'||id,registration FROM agents
-            UNION ALL SELECT 'tool/'||source||'__'||name,registration FROM tools
-            """, r => (Key: r.GetString(0), Value: new RegistrationId(r.GetString(1))));
-        var controls = tx.Query("SELECT source||'__'||name,controls FROM tools",
-            r => (Key: r.GetString(0), Value: new ControlVersion(r.GetString(1))));
-        var revisions = tx.Query("SELECT target,revision FROM target_revisions",
-            r => (Key: r.GetString(0), Value: r.GetInt64(1)));
-        return new(Read(tx), ids.ToImmutableDictionary(p => p.Key, p => p.Value),
-            controls.ToImmutableDictionary(p => p.Key, p => p.Value),
-            revisions.ToImmutableDictionary(p => p.Key, p => p.Value));
-    }
+    private PolicyWorkspace Workspace(SqliteTransaction tx) =>
+        SnapshotReader.Workspace(tx, _clock.GetUtcNow());
 
     /// <inheritdoc/>
     public ImmutableArray<PolicyRevision> History(HistoryQuery query)
@@ -378,78 +336,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         }
     }
 
-    /// <summary>
-    /// Commits a mutation together with revision and reversal evidence.
-    /// </summary>
-    /// <param name="action">
-    /// The change type.
-    /// </param>
-    /// <param name="target">
-    /// The affected registration or policy.
-    /// </param>
-    /// <param name="change">
-    /// The transactional storage operation.
-    /// </param>
-    /// <param name="review">
-    /// Optional evidence from an access review.
-    /// </param>
-    /// <param name="edits">
-    /// The policy changes to capture in history.
-    /// </param>
-    /// <param name="proposal">
-    /// A proposal consumed on publication.
-    /// </param>
-    internal long Write(string action, string target, Action<SqliteTransaction> change,
-        ReviewEvidence? review = null, ImmutableArray<PolicyEdit> edits = default, ProposalReference? proposal = null)
-    {
-        using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
-        try
-        {
-            var before = edits.IsDefaultOrEmpty ? null : Workspace(tx);
-            change(tx);
-            if (!edits.IsDefaultOrEmpty)
-            {
-                var now = _clock.GetUtcNow();
-                foreach (var edit in edits)
-                    edit.ValidateDeadline(now);
-            }
-            tx.Execute("INSERT INTO changes(at,actor,action,target,review_evidence) VALUES ($p0,$p1,$p2,$p3,$p4)",
-                _clock.GetUtcNow().ToString("O"), _actor.Name, action, target,
-                review == null ? null : PolicyJson.Serialize(review));
-            var revision = tx.Revision();
-            if (proposal?.Author != null)
-                tx.Execute("""
-                    INSERT INTO proposal_activity(proposal,version,author,actor,action,at,revision)
-                    VALUES ($p0,$p1,$p2,$p3,'Published',$p4,$p5)
-                    """, proposal.Id.Value.ToString("N"), proposal.Version, proposal.Author, _actor.Name,
-                    _clock.GetUtcNow().ToUnixTimeMilliseconds(), revision);
-            if (before != null)
-            {
-                foreach (var edit in edits)
-                    tx.Execute("INSERT OR REPLACE INTO target_revisions VALUES ($p0,$p1)", edit.Key, revision);
-                PolicyJournal.Record(tx, revision, before, Workspace(tx), edits);
-            }
-            tx.Commit();
-            return revision;
-        }
-        catch (SqliteException error) when (error.SqliteErrorCode == CONSTRAINT)
-        {
-            throw new ConflictException("Duplicate registration or missing dependency.");
-        }
-    }
-
-    /// <summary>
-    /// Serializes approved parameter names for persisted tool definitions.
-    /// </summary>
-    /// <param name="fields">
-    /// The field names in catalog order.
-    /// </param>
-    internal static string Encode(ImmutableArray<ParameterName> fields) =>
-        JsonSerializer.Serialize(fields.Select(p => p.Value));
-
-    private const int CONSTRAINT = 19;
+    private readonly IRegistryWriter _writer;
     private readonly IDatabase _database;
     private readonly ICurrentOperator _actor;
     private readonly TimeProvider _clock;

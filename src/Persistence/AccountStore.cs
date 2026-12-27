@@ -15,8 +15,8 @@ public sealed class AccountStore : IAccountStore
     /// <summary>
     /// Connects the dependencies for this operation.
     /// </summary>
-    /// <param name="registry">
-    /// The transaction coordinator or store for this use case.
+    /// <param name="writer">
+    /// The coordinator for audited directory changes.
     /// </param>
     /// <param name="database">
     /// The shared database and writer lock.
@@ -28,16 +28,16 @@ public sealed class AccountStore : IAccountStore
     /// The operator making the change.
     /// </param>
     public AccountStore(
-        Registry registry,
+        IRegistryWriter writer,
         IDatabase database,
         TimeProvider clock,
         ICurrentOperator actor)
     {
-        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(actor);
-        _registry = registry;
+        _writer = writer;
         _database = database;
         _clock = clock;
         _actor = actor;
@@ -64,7 +64,7 @@ public sealed class AccountStore : IAccountStore
     public void Register(AgentId agent, string digest)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _registry.Write("Register agent", agent.Value, tx =>
+        _writer.Write("Register agent", agent.Value, tx =>
             tx.Execute("""
                 INSERT INTO agents(id,digest,credential)
                 VALUES ($p0,$p1,lower(hex(randomblob(16))))
@@ -75,7 +75,7 @@ public sealed class AccountStore : IAccountStore
     public void Remove(AgentId agent)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _registry.Write("Remove agent", agent.Value, tx => tx.Execute("DELETE FROM agents WHERE id=$p0", agent.Value));
+        _writer.Write("Remove agent", agent.Value, tx => tx.Execute("DELETE FROM agents WHERE id=$p0", agent.Value));
     }
 
     /// <inheritdoc/>
@@ -93,7 +93,7 @@ public sealed class AccountStore : IAccountStore
     {
         ArgumentNullException.ThrowIfNull(agent);
         var action = value is bool suspended ? suspended ? "Suspend agent" : "Resume agent" : "Rotate token";
-        _registry.Write(action, agent.Value, tx =>
+        _writer.Write(action, agent.Value, tx =>
         {
             if (tx.Execute(statement, agent.Value, value) == 0)
             {
@@ -106,7 +106,7 @@ public sealed class AccountStore : IAccountStore
     public void RegisterOperator(OperatorAccount account, string digest)
     {
         ArgumentNullException.ThrowIfNull(account);
-        _registry.Write($"Create {account.Permission}", account.Id.Value, tx =>
+        _writer.Write($"Create {account.Permission}", account.Id.Value, tx =>
             tx.Execute(
                 "INSERT INTO operators VALUES ($p0,$p1,$p2,lower(hex(randomblob(16))))",
                 account.Id.Value, digest, account.Permission));
@@ -116,7 +116,7 @@ public sealed class AccountStore : IAccountStore
     public void RevokeOperator(OperatorId id)
     {
         ArgumentNullException.ThrowIfNull(id);
-        _registry.Write("Revoke operator", id.Value, tx =>
+        _writer.Write("Revoke operator", id.Value, tx =>
     {
         if (_actor.Name == id.Value || tx.Execute("DELETE FROM operators WHERE id=$p0", id.Value) == 0)
         {
@@ -148,7 +148,7 @@ public sealed class AccountStore : IAccountStore
     public void Budget(AgentId agent, int limit)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _registry.SetLimit("Agent budget", agent.Value, limit, "UPDATE agents SET budget=$p0 WHERE id=$p1");
+        _writer.SetLimit("Agent budget", agent.Value, limit, "UPDATE agents SET budget=$p0 WHERE id=$p1");
     }
 
     /// <inheritdoc/>
@@ -158,7 +158,7 @@ public sealed class AccountStore : IAccountStore
         ArgumentNullException.ThrowIfNull(window);
         ArgumentException.ThrowIfNullOrWhiteSpace(digest);
         var id = Guid.NewGuid().ToString("N");
-        _registry.Write("Start token handover", $"{agent.Value}/{id} until {window.Until:O}", tx =>
+        _writer.Write("Start token handover", $"{agent.Value}/{id} until {window.Until:O}", tx =>
         {
             var now = _clock.GetUtcNow();
             window.Validate(now);
@@ -193,7 +193,7 @@ public sealed class AccountStore : IAccountStore
     public void CloseHandover(AgentId agent, Guid current, bool cancel)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _registry.Write(cancel ? "Cancel token handover" : "Finish token handover", $"{agent.Value}/{current:N}", tx =>
+        _writer.Write(cancel ? "Cancel token handover" : "Finish token handover", $"{agent.Value}/{current:N}", tx =>
         {
             if (tx.Execute("""
                 UPDATE agents SET credential=CASE WHEN $p3 THEN previous_id ELSE credential END,
@@ -208,7 +208,7 @@ public sealed class AccountStore : IAccountStore
         });
     }
 
-    private readonly Registry _registry;
+    private readonly IRegistryWriter _writer;
     private readonly IDatabase _database;
     private readonly TimeProvider _clock;
     private readonly ICurrentOperator _actor;

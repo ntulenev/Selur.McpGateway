@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Models.Access;
@@ -28,7 +29,7 @@ public sealed class TemplateTests
         var json = await response.EnsureSuccessStatusCode().Content.ReadAsStringAsync();
         foreach (var secret in new[] { jira.Key, jira.Endpoint.Host, "reports", "CORE", "Original", "transition" })
             Assert.DoesNotContain(secret, json);
-        var template = (await response.Content.ReadFromJsonAsync<RoleTemplate>())!;
+        var template = (await response.Content.ReadFromJsonAsync<RoleTemplateResponse>())!;
         Assert.Equal(1, template.Version);
         Assert.Equal("9818CF3CA67759A00414E4D8F25F58E7744B4BE10B34E3F422698D5A8040B9AB", Assert.Single(template.Grants).SchemaSha256);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(url,
@@ -49,7 +50,8 @@ public sealed class TemplateTests
         await source.StartAsync();
         await host.StartAsync();
         await source.RegisterAsync(jira);
-        var original = source.Resolve<IPolicyEditor>().Export(new("reporting"), ["jira__read"]);
+        var original = RoleTemplateResponse.From(
+            source.Resolve<IPolicyEditor>().Export(new("reporting"), ["jira__read"]));
         await host.Catalog.ConnectAsync(new(new("issues"), new(local.Endpoint)), new(local.Key), default);
         host.Accounts.Create(new("local"));
         host.Accounts.Create(new("isolated"));
@@ -100,5 +102,26 @@ public sealed class TemplateTests
         Assert.Single(current.Effective(new("local")));
         Assert.Empty(current.Effective(new("isolated")));
         Assert.Equal(count, local.Requests);
+    }
+
+    [Theory]
+    [InlineData("\"values\":[\"Done\",null]", "")]
+    [InlineData("\"values\":null", "")]
+    [InlineData("\"values\":[null]", "")]
+    [InlineData("\"values\":[],\"values\":[\"Done\"]", "")]
+    [InlineData("\"other\":[]", "")]
+    [InlineData("\"values\":[]", ",\"extra\":true")]
+    [InlineData("\"values\":[]", ",\"version\":1")]
+    public void StrictImportRejectsAmbiguousOrIncompleteFiles(string values, string extra)
+    {
+        var file = $$$"""
+            {"version":1,"role":"source","grants":[{
+              "tool":"jira__move","schemaSha256":"hash","review":true,
+              "projection":[],"rules":[{"name":"status",{{{values}}}}],"expires":null
+            }]{{{extra}}}}
+            """;
+        var request = new TemplateImport(JsonSerializer.Deserialize<JsonElement>(file),
+            "target", [], []);
+        Assert.Throws<ArgumentException>(() => request.Read());
     }
 }

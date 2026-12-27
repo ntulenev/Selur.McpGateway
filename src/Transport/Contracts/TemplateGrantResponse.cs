@@ -48,4 +48,18 @@ public sealed record TemplateGrantResponse(
             [.. item.Rules.Select(TemplateFieldResponse.From)],
             item.Expires);
     }
+
+    /// <summary>
+    /// Copies the declared controls and exact field restrictions into the template.
+    /// </summary>
+    internal TemplateGrant ToGrant()
+    {
+        if (Projection.Any(field => field == null) ||
+            Rules.Any(rule => rule == null || rule.Values.Any(value => value == null)))
+            throw new ArgumentException("Supply valid fields and values.");
+
+        return new(Tool, SchemaSha256, Review, [.. Projection],
+            [.. Rules.Select(rule => new TemplateField(rule.Name, [.. rule.Values]))],
+            Expires);
+    }
 }

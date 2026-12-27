@@ -14,6 +14,30 @@ namespace Selur.McpGateway.Persistence;
 internal static class SnapshotReader
 {
     /// <summary>
+    /// Loads policy generations, registrations and rules at a single observation time.
+    /// </summary>
+    /// <param name="tx">
+    /// The transaction that owns the snapshot.
+    /// </param>
+    /// <param name="now">
+    /// The time used for policy and usage windows.
+    /// </param>
+    internal static PolicyWorkspace Workspace(SqliteTransaction tx, DateTimeOffset now)
+    {
+        var ids = tx.Query("""
+            SELECT 'agent/'||id,registration FROM agents
+            UNION ALL SELECT 'tool/'||source||'__'||name,registration FROM tools
+            """, r => (Key: r.GetString(0), Value: new RegistrationId(r.GetString(1))));
+        var controls = tx.Query("SELECT source||'__'||name,controls FROM tools",
+            r => (Key: r.GetString(0), Value: new ControlVersion(r.GetString(1))));
+        var revisions = tx.Query("SELECT target,revision FROM target_revisions",
+            r => (Key: r.GetString(0), Value: r.GetInt64(1)));
+        return new(Read(tx, now), ids.ToImmutableDictionary(p => p.Key, p => p.Value),
+            controls.ToImmutableDictionary(p => p.Key, p => p.Value),
+            revisions.ToImmutableDictionary(p => p.Key, p => p.Value));
+    }
+
+    /// <summary>
     /// Loads all rows from the same read transaction.
     /// </summary>
     /// <param name="tx">
