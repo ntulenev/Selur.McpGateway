@@ -424,3 +424,11 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Gateway state
+*.db
+*.db-*
+.selur/
+.env
+playwright-report/
+test-results/
