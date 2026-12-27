@@ -88,20 +88,58 @@ public sealed class ProposalStore : IProposalStore
     internal static void Consume(SqliteTransaction tx, ICurrentOperator actor, ProposalReference reference, DateTimeOffset now)
     {
         if (tx.Execute("""
-            DELETE FROM proposals WHERE id=$p0 AND version=$p1 AND owner=$p2 AND updated>$p3
+            DELETE FROM proposals WHERE id=$p0 AND version=$p1 AND owner=$p2 AND updated>$p3 AND status<>'Submitted'
             """, reference.Id.ToString("N"), reference.Version, actor.Registration,
             now.AddDays(-RETENTION_DAYS).ToUnixTimeMilliseconds()) != 1)
             throw new ConflictException("The saved proposal changed or expired.");
     }
 
+    /// <inheritdoc/>
+    public ImmutableArray<Proposal> Inbox() => Write((tx, owner, _) =>
+        tx.Query("SELECT * FROM proposals WHERE status='Submitted' AND owner<>$p0 ORDER BY updated,id", Read, owner));
+
+    /// <inheritdoc/>
+    public void Submit(Guid id, long version, Submission submission) => Write((tx, owner, now) =>
+    {
+        var item = Find(tx, owner, id, version);
+        if (submission.Revision != tx.Revision() || submission.Until.ToUnixTimeMilliseconds() <= now)
+            throw new ConflictException("Refresh the proposal before submitting.");
+        return Transition(tx, item, "Submitted", now, submission);
+    });
+
+    /// <inheritdoc/>
+    public void Respond(Guid id, long version, string action) => Write((tx, owner, now) =>
+    {
+        var item = tx.Query("SELECT * FROM proposals WHERE id=$p0 AND version=$p1 AND status='Submitted'",
+            Read, id.ToString("N"), version).SingleOrDefault() ?? throw new ConflictException("Refresh the request list.");
+        var owns = tx.Query("SELECT owner FROM proposals WHERE id=$p0", r => r.GetString(0), id.ToString("N")).Single() == owner;
+        return Transition(tx, item, item.Respond(action, owns), now, null);
+    });
+
+    private int Transition(SqliteTransaction tx, Proposal item, string status, long now, Submission? submission)
+    {
+        var id = item.Id.ToString("N");
+        tx.Execute("UPDATE proposals SET status=$p1,version=version+1,updated=$p2,submission=$p3 WHERE id=$p0",
+            id, status, now, submission == null ? null : JsonSerializer.Serialize(submission));
+        tx.Execute("DELETE FROM proposal_activity WHERE at<=$p0",
+            DateTimeOffset.FromUnixTimeMilliseconds(now).AddDays(-RETENTION_DAYS).ToUnixTimeMilliseconds());
+        return tx.Execute("""
+            INSERT INTO proposal_activity(proposal,version,author,actor,action,at) VALUES ($p0,$p1,$p2,$p3,$p4,$p5)
+            """, id, item.Version + 1, item.Author, _actor.Name, status, now);
+    }
+
     private static Proposal Find(SqliteTransaction tx, string owner, Guid id, long version) =>
-        tx.Query("SELECT * FROM proposals WHERE owner=$p0 AND id=$p1 AND version=$p2", Read,
+        tx.Query("SELECT * FROM proposals WHERE owner=$p0 AND id=$p1 AND version=$p2 AND status<>'Submitted'", Read,
             owner, id.ToString("N"), version).SingleOrDefault()
             ?? throw new ConflictException("The proposal is unavailable. Refresh your list.");
 
     private static Proposal Read(SqliteDataReader r) => new(Guid.Parse((string)r["id"]), (long)r["version"],
         (string)r["title"], (string)r["author"], DateTimeOffset.FromUnixTimeMilliseconds((long)r["updated"]),
-        JsonSerializer.Deserialize<ProposalPlan>((string)r["plan"])!);
+        JsonSerializer.Deserialize<ProposalPlan>((string)r["plan"])!)
+    {
+        Status = (string)r["status"],
+        Submission = r["submission"] is string json ? JsonSerializer.Deserialize<Submission>(json) : null
+    };
 
     private T Write<T>(Func<SqliteTransaction, string, long, T> action)
     {

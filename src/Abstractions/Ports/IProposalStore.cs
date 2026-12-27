@@ -50,4 +50,37 @@ public interface IProposalStore
     /// The saved policy changes.
     /// </param>
     Proposal Save(string title, ProposalPlan plan);
+
+    /// <summary>
+    /// Lists pending changes by other named administrators.
+    /// </summary>
+    ImmutableArray<Proposal> Inbox();
+
+    /// <summary>
+    /// Requests peer review for an exact version.
+    /// </summary>
+    /// <param name="id">
+    /// The proposal identifier.
+    /// </param>
+    /// <param name="version">
+    /// The expected proposal version.
+    /// </param>
+    /// <param name="submission">
+    /// The comparison for review.
+    /// </param>
+    void Submit(Guid id, long version, Submission submission);
+
+    /// <summary>
+    /// Withdraws, returns or declines a pending change.
+    /// </summary>
+    /// <param name="id">
+    /// The proposal identifier.
+    /// </param>
+    /// <param name="version">
+    /// The expected proposal version.
+    /// </param>
+    /// <param name="action">
+    /// The requested transition.
+    /// </param>
+    void Respond(Guid id, long version, string action);
 }

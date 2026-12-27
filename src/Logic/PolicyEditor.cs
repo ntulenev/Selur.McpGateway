@@ -120,7 +120,7 @@ public sealed class PolicyEditor : IPolicyEditor
     /// <inheritdoc/>
     public ProposalComparison Inspect(Guid id, long version)
     {
-        var item = Proposals().SingleOrDefault(p => p.Id == id && p.Version == version)
+        var item = Proposals().SingleOrDefault(p => p.Id == id && p.Version == version && p.Submission == null)
             ?? throw new ConflictException("Refresh your saved proposals.");
         return ProposalComparison.Inspect(item, _registry.Workspace());
     }
@@ -149,6 +149,21 @@ public sealed class PolicyEditor : IPolicyEditor
         return StageCore(state, comparison.Revision, edits, selection, item.Plan.Until,
             item.Plan.Source, new(item.Id, item.Version));
     }
+
+    /// <inheritdoc/>
+    public ImmutableArray<Proposal> Inbox() => _proposals.Inbox();
+
+    /// <inheritdoc/>
+    public void Submit(Guid id, long version)
+    {
+        var comparison = Inspect(id, version);
+        var preview = ResumeCore(comparison, comparison.Resolve(comparison.Revision, [], []));
+        _proposals.Submit(id, version, new(comparison.Revision, preview.Until, [.. preview.Impact],
+            [.. preview.Approvals], preview.Checks));
+    }
+
+    /// <inheritdoc/>
+    public void Respond(Guid id, long version, string action) => _proposals.Respond(id, version, action);
 
     private string OperatorKey => _actor.Registration is string id ? "named/" + id : _actor.Name;
 

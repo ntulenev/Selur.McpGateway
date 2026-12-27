@@ -179,6 +179,18 @@ internal static class AdminEndpoints
             editor.Revert(revision, [.. keys]));
         var proposals = api.MapGroup("/proposals").RequireAuthorization(policy =>
             policy.RequireClaim(System.Security.Claims.ClaimTypes.NameIdentifier));
+        proposals.MapGet("/inbox", (IPolicyEditor editor) => editor.Inbox());
+        proposals.MapPost("/{id:guid}/{version:long}/submit", (Guid id, long version, IPolicyEditor editor) =>
+        {
+            editor.Submit(id, version);
+            return Results.NoContent();
+        });
+        proposals.MapPost("/{id:guid}/{version:long}/actions/{action}", (Guid id, long version, string action, IPolicyEditor editor) =>
+        {
+            editor.Respond(id, version, action);
+            return Results.NoContent();
+        });
+
         proposals.MapGet("", (IPolicyEditor editor) => editor.Proposals());
         proposals.MapPost("/save/{id:guid}", (Guid id, ProposalName input, IPolicyEditor editor) => editor.Save(id, input.Title));
         proposals.MapPost("/{id:guid}/{version:long}/rename", (Guid id, long version, ProposalName input, IPolicyEditor editor) =>

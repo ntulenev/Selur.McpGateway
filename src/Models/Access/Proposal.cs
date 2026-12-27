@@ -43,4 +43,31 @@ public sealed record Proposal(
             throw new ArgumentException("Choose a shorter name.");
         return title.Trim();
     }
+
+    /// <summary>
+    /// Gets the lifecycle state.
+    /// </summary>
+    public string Status { get; init; } = "Private";
+
+    /// <summary>
+    /// Gets the frozen comparison pending review.
+    /// </summary>
+    public Submission? Submission { get; init; }
+
+    /// <summary>
+    /// Validates a response against the current state and ownership.
+    /// </summary>
+    /// <param name="action">
+    /// The requested transition.
+    /// </param>
+    /// <param name="owner">
+    /// Whether the responder owns this proposal.
+    /// </param>
+    public string Respond(string action, bool owner) => (Status, action, owner) switch
+    {
+        ("Submitted", "withdraw", true) => "Withdrawn",
+        ("Submitted", "return", false) => "Changes requested",
+        ("Submitted", "decline", false) => "Declined",
+        _ => throw new ConflictException("This request is unavailable for that action.")
+    };
 }

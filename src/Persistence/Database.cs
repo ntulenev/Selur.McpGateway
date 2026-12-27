@@ -248,6 +248,13 @@ public sealed class Database : IDatabase
         CREATE TABLE proposals(id TEXT PRIMARY KEY,owner TEXT NOT NULL REFERENCES operators(registration) ON DELETE CASCADE,
          author TEXT NOT NULL,title TEXT NOT NULL,version INTEGER NOT NULL,updated INTEGER NOT NULL,plan TEXT NOT NULL);
         CREATE INDEX private_proposals ON proposals(owner,updated);
+        """,
+        """
+        ALTER TABLE proposals ADD COLUMN status TEXT NOT NULL DEFAULT 'Private';
+        ALTER TABLE proposals ADD COLUMN submission TEXT;
+        CREATE TABLE proposal_activity(id INTEGER PRIMARY KEY, proposal TEXT NOT NULL,version INTEGER NOT NULL,
+            author TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL,revision INTEGER);
+        CREATE INDEX request_status ON proposals(status,updated);
         """
     ];
 }

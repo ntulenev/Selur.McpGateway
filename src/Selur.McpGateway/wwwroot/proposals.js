@@ -2,21 +2,22 @@ export function createProposals(workspace) {
   const { show, dialog, field, fields, cancel, submit, view, request, drafts } =
     workspace;
   const { node, button, group } = view;
-  return async function proposals(state) {
-    show("Saved proposals", "Close", async () => {});
+  return async function proposals(state, inbox=false) {
+    show(inbox?"Change requests":"Saved proposals", "Close", async () => {});
     submit.hidden = true;
     cancel.textContent = "Close";
     const list = node("div", null, "policy-list");
     fields.append(
-      node("p", "Private proposals expire 30 days after their last edit."),
+      group(button(inbox?"Saved proposals":"Change requests",()=>proposals(state,!inbox))),
+node("p", inbox?"Review policy changes submitted by other administrators. Tool calls use Approvals.":"Private proposals expire 30 days after their last edit."),
       list,
     );
     if (!dialog.open) dialog.showModal();
     list.textContent = "Loading…";
     try {
-      const items = await request("proposals");
+      const items = await request(inbox?"proposals/inbox":"proposals");
       if (!list.isConnected) return;
-      list.textContent = items.length ? "" : "No saved proposals.";
+      list.textContent = items.length ? "" : inbox?"No pending requests.":"No saved proposals.";
       for (const item of items) {
         const path = "proposals/" + item.id + "/" + item.version;
         const row = node("details");
@@ -24,7 +25,7 @@ export function createProposals(workspace) {
           node("summary", item.title + " · v" + item.version),
           node(
             "small",
-            item.plan.source +
+            item.author+" · "+item.status+" · "+ item.plan.source +
               " · Revision " +
               item.plan.revision +
               " · " +
@@ -35,7 +36,24 @@ export function createProposals(workspace) {
         const actions = group();
         const issue = node("p", null, "error");
         row.append(issue);
-        actions.append(
+const respond=(label,action)=>button(label,()=>{
+  show(label,label,async()=>{await request(path+"/"+action,"POST",{});await proposals(state,inbox);return true;});
+  fields.append(node("strong",item.title),node("p",action==="submit"?"Share this version with other named administrators for up to ten minutes. Direct edits, personal drafts and emergency revocation remain available.":"This version will leave the inbox. Live policy stays unchanged."));
+});
+if(item.submission){
+const basis=item.submission;
+row.append(node("small","Review by "+new Date(basis.until).toLocaleString()+" · Revision "+basis.revision));
+for(const effect of basis.impact)row.append(node("p",effect));
+for(const id of basis.approvals)row.append(node("p","Approval will expire · "+id));
+for(const check of basis.checks){
+row.append(node("p",check.name+" v"+check.version+" · "+(check.passed?"Passed":"Failed")));
+for(const example of check.results) row.append(node("small",example.agent+" · "+example.tool+" · "+example.before+" → "+example.after+" · Expected "+example.expected));
+}
+if(inbox) actions.append(respond("Request changes","actions/return"),respond("Decline","actions/decline"));
+else actions.append(respond("Withdraw","actions/withdraw"));
+row.append(actions);list.append(row);continue;
+}
+actions.append(respond("Submit for review","submit"),
           button("Open comparison", async () => {
             try {
               const compared = await request(path);
