@@ -47,9 +47,10 @@ public sealed class Registry : IRegistry, ISecretStore
         using var tx = connection.BeginTransaction(deferred: true);
         var agents = tx.Query("SELECT id FROM agents ORDER BY id", r => new AgentId(r.GetString(0)));
         var revision = tx.Revision();
-        var services = tx.Query("SELECT id,endpoint,disabled,discovered,binding FROM services ORDER BY id",
+        var services = tx.Query("SELECT id,endpoint,disabled,discovered,binding,binding_id FROM services ORDER BY id",
             r => new Service(new(r.GetString(0)), new(new Uri(r.GetString(1))))
             {
+                BindingId = r["binding_id"] as string,
                 Binding = r["binding"] is string json ? JsonSerializer.Deserialize<RestBinding>(json) : null,
                 Revision = revision,
                 Disabled = (long)r["disabled"] != 0,
@@ -162,8 +163,8 @@ public sealed class Registry : IRegistry, ISecretStore
         using var tx = connection.BeginTransaction(deferred: true);
         var encrypted = tx.Query("""
             SELECT protected_key FROM secrets JOIN services ON services.id=secrets.source
-            WHERE source=$p0 AND endpoint=$p1
-            """, r => r.GetString(0), source.Value, service.Endpoint.Address.AbsoluteUri).SingleOrDefault()
+            WHERE source=$p0 AND endpoint=$p1 AND services.binding_id IS $p2
+            """, r => r.GetString(0), source.Value, service.Endpoint.Address.AbsoluteUri, service.BindingId).SingleOrDefault()
             ?? throw new ServiceException();
         return new(_protection.CreateProtector(source.Value).Unprotect(encrypted));
     }
@@ -207,7 +208,7 @@ public sealed class Registry : IRegistry, ISecretStore
                     throw new ConflictException("Cannot change a service transport.");
                 }
                 tx.Execute("DELETE FROM tools WHERE source=$p0", source);
-                tx.Execute("UPDATE services SET binding=$p0 WHERE id=$p1", binding, source);
+                tx.Execute("UPDATE services SET binding=$p0,binding_id=lower(hex(randomblob(16))) WHERE id=$p1", binding, source);
             }
             var prior = tx.Query("SELECT name, schema FROM tools WHERE source=$p0",
                 r => (Name: r.GetString(0), Schema: r.GetString(1)), source);

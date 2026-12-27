@@ -27,9 +27,18 @@ public sealed class TransitionTests
         var key = Guid.NewGuid().ToString("N");
         var effects = new ConcurrentDictionary<string, string>();
         var attempts = 0;
+        var lookups = 0;
         rest.Run(async context =>
         {
             Assert.Equal("Bearer " + key, context.Request.Headers.Authorization.ToString());
+            if (context.Request.Method == "GET")
+            {
+                Interlocked.Increment(ref lookups);
+                var id = Assert.Single(effects).Key;
+                Assert.Equal("/operations/" + id, context.Request.Path);
+                await context.Response.WriteAsJsonAsync(new { reference = id, outcome = effects[id], hidden = key });
+                return;
+            }
             Interlocked.Increment(ref attempts);
             Assert.Equal("POST", context.Request.Method);
             Assert.Equal("/projects/CORE/transition", context.Request.Path);
@@ -80,12 +89,24 @@ public sealed class TransitionTests
         var pending = host.Admin.Approvals().First(a => a.Status == "Waiting");
         host.Admin.Decide(Guid.Parse(pending.Id), true, "Verified");
         using var reconnected = host.Client(host.OperatorToken);
-        var replacement = request with { Document = fixture.Replace("/projects", "/boards"),
-            Key = null, Revision = host.Admin.Read().Revision };
+        var check = "/api/audit/" + operation + "/lookup";
+        Assert.Equal(0, lookups);
+        var lookup = await reconnected.PostAsync(check, null);
+        Assert.Equal("""{"outcome":"Applied"}""", await lookup.Content.ReadAsStringAsync());
+        Assert.Equal(1, lookups);
+        Assert.True(host.Admin.Timeline(operation).Unresolved);
+        var replacement = request with
+        {
+            Document = fixture.Replace("/projects", "/boards"),
+            Key = null,
+            Revision = host.Admin.Read().Revision
+        };
         Assert.Equal(HttpStatusCode.NoContent, (await reconnected.PostAsJsonAsync("/api/openapi", replacement)).StatusCode);
         await using var after = await GatewayTests.ClientAsync(host.Endpoint, token);
         await AttemptAsync(after);
         Assert.Equal(1, attempts);
         Assert.Empty(host.Admin.Read().Grants);
+        Assert.Equal(HttpStatusCode.Conflict, (await reconnected.PostAsync(check, null)).StatusCode);
+        Assert.Equal(1, lookups);
     }
 }

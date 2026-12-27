@@ -45,3 +45,20 @@ Administrators can POST a [draft](../src/Transport/Contracts/DraftRequest.cs) to
 The server retains one in-memory comparison per operator. A newer comparison, restart, policy change,
 expiry or ten-minute deadline requires a fresh review. Changes in outstanding review references also
 block publication. Credentials stay outside drafts. Expired entries cannot be reactivated by reversal.
+
+## 1.4.0 · Approved status transitions
+
+The only supported OpenAPI write is the [status transition profile](examples/transition.json).
+Verify the destination independently before checking the confirmation box (`confirmWrite` in the API).
+It must enforce the required `Idempotency-Key` header for the declared `x-selur-idempotency-hours`
+window (1–8760 hours, 24 in the fixture) and provide a separate `GET /operations/{reference}` lookup.
+The document declares these capabilities. Only the destination can guarantee them. Test duplicate
+suppression and lookup against a sandbox before use. Do not bind a service that lacks either.
+
+Grant explicit values from the required status enum. Every transition requires approval. Selur stores
+the dispatch reference before the POST and sends it as the idempotency key. A lost response can
+follow a successful write. In **Audit log → Unresolved**, select the dispatch and choose **Check
+destination**. Administrator `POST /api/audit/{correlation}/lookup` performs a read and returns only
+a matching effect label. Missing or invalid responses mean **Still unknown**. Expired, suspended,
+replaced or deleted mappings require manual investigation. Record a case finding separately.
+A fresh approval creates a new operation reference. Never use a fresh request to check a prior outcome.

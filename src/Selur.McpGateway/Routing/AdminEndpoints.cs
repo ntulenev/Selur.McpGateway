@@ -144,6 +144,8 @@ internal static class AdminEndpoints
             return Results.NoContent();
         });
         api.MapPost("/drafts/{id:guid}/reverse", (Guid id, IPolicyEditor editor) => editor.Reverse(id));
+        api.MapPost("/audit/{correlation}/lookup", async (string correlation, IAdministration admin, CancellationToken token) =>
+            Results.Ok(new { outcome = await admin.LookupAsync(correlation, token) }));
         api.MapPost("/services", ConnectAsync);
         api.MapPost("/refresh", RefreshAsync);
         api.MapPost("/assign", (AssignmentRequest input, IAdministration admin) =>

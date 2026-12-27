@@ -63,4 +63,9 @@ public sealed record Timeline(
     /// Gets whether the outcome still requires investigation.
     /// </summary>
     public bool Unresolved { get; init; }
+
+    /// <summary>
+    /// Gets the exclusive destination lookup deadline in Unix milliseconds.
+    /// </summary>
+    public long? LookupUntil { get; init; }
 }

@@ -232,6 +232,16 @@ public sealed class Administration : IAdministration, IAgentIdentity
     public void RecordFinding(string correlation, string result, string evidence) =>
         _audit.RecordFinding(correlation, result, evidence);
 
+    /// <inheritdoc/>
+    public Task<string> LookupAsync(string correlation, CancellationToken token)
+    {
+        var binding = _audit.LookupBinding(correlation);
+        var service = Read().Services.SingleOrDefault(s =>
+            s.BindingId == binding && !s.Disabled && s.Binding?.Writes == true)
+            ?? throw new ConflictException("Original mapping unavailable. Investigate directly at the destination.");
+        return _servers.LookupAsync(service, _secrets.Get(service), correlation, token);
+    }
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

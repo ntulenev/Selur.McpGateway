@@ -23,4 +23,11 @@ public sealed record DispatchIntent(
     DateTimeOffset? Deadline,
     string Project,
     string? Fingerprint,
-    string Fields);
+    string Fields)
+{
+
+    /// <summary>
+    /// Gets the verified outcome window for a REST mutation.
+    /// </summary>
+    public int RetentionHours { get; init; }
+}

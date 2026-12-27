@@ -96,4 +96,12 @@ public interface IAuditTrail
     /// A case identifier without payloads.
     /// </param>
     void RecordFinding(string correlation, string result, string evidence);
+
+    /// <summary>
+    /// Locates an unresolved operation within its lookup window.
+    /// </summary>
+    /// <param name="correlation">
+    /// The exact persisted dispatch reference.
+    /// </param>
+    string LookupBinding(string correlation);
 }
