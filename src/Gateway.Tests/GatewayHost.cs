@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Hosting;
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Persistence;
 
 namespace Selur.McpGateway.Gateway.Tests;
 
@@ -72,9 +73,15 @@ internal sealed class GatewayHost : IAsyncDisposable
     internal void AssertNotPersisted(string secret)
     {
         var value = System.Text.Encoding.UTF8.GetBytes(secret);
+        using var writer = Resolve<IDatabase>().Writer.EnterScope();
         foreach (var file in _directory.EnumerateFiles())
         {
-            using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            // The shared WAL index holds SQLite byte-range locks on Windows. Scan the data and WAL.
+            if (file.Name == "state.db-shm")
+                continue;
+
+            using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete);
             using var snapshot = new MemoryStream();
             stream.CopyTo(snapshot);
             Assert.Equal(-1, snapshot.ToArray().AsSpan().IndexOf(value));
