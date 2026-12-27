@@ -212,6 +212,9 @@ public sealed class Database : IDatabase
         ALTER TABLE agents ADD COLUMN retire_at INTEGER;
         UPDATE agents SET credential=lower(hex(randomblob(16)));
         CREATE UNIQUE INDEX previous_credential ON agents(previous_digest);
+        """,
+        """
+        CREATE INDEX permitted_history ON calls(started,assignment_version,grant_version) WHERE allowed=1;
         """
     ];
 }

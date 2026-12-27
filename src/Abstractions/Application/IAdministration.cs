@@ -406,4 +406,12 @@ public interface IAdministration
     /// Whether to discard the replacement and retain the original.
     /// </param>
     void CloseHandover(AgentId agent, Guid current, bool cancel);
+
+    /// <summary>
+    /// Lists standing access and its attributed dispatch history.
+    /// </summary>
+    /// <param name="days">
+    /// The rolling period in days, from one to 365.
+    /// </param>
+    AccessReport AccessReview(int days);
 }

@@ -348,7 +348,10 @@ export function createDirectory(
           ),
         ]);
       const content = [
-        section("Role assignments"),
+        section(
+          "Role assignments",
+          button("Review access", () => editor.accessReport(state), "open"),
+        ),
         table(
           ["Agent", "Role", "Project", ""],
           assignments,
