@@ -1,0 +1,100 @@
+using System.Collections.Immutable;
+
+using Microsoft.Data.Sqlite;
+
+using Selur.McpGateway.Abstractions.Ports;
+using Selur.McpGateway.Models.Access;
+
+namespace Selur.McpGateway.Persistence;
+
+/// <summary>
+/// Runs a catalog, account or policy mutation under the shared SQLite writer lock.
+/// </summary>
+public sealed class RegistryWriter : IRegistryWriter
+{
+    /// <summary>
+    /// Uses the host clock and operator for every audited write.
+    /// </summary>
+    /// <param name="database">
+    /// The shared database and writer lock.
+    /// </param>
+    /// <param name="actor">
+    /// The operator making the change.
+    /// </param>
+    /// <param name="clock">
+    /// The host policy clock.
+    /// </param>
+    public RegistryWriter(
+        IDatabase database,
+        ICurrentOperator actor,
+        TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+        ArgumentNullException.ThrowIfNull(actor);
+        ArgumentNullException.ThrowIfNull(clock);
+        _database = database;
+        _actor = actor;
+        _clock = clock;
+    }
+
+    /// <inheritdoc/>
+    public long Write(string action, string target, Action<SqliteTransaction> change,
+        ReviewEvidence? review = null, ImmutableArray<PolicyEdit> edits = default, ProposalReference? proposal = null)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        using var writer = _database.Writer.EnterScope();
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        try
+        {
+            var before = edits.IsDefaultOrEmpty ? null : SnapshotReader.Workspace(tx, _clock.GetUtcNow());
+            change(tx);
+            if (!edits.IsDefaultOrEmpty)
+            {
+                var now = _clock.GetUtcNow();
+                foreach (var edit in edits)
+                    edit.ValidateDeadline(now);
+            }
+            tx.Execute("INSERT INTO changes(at,actor,action,target,review_evidence) VALUES ($p0,$p1,$p2,$p3,$p4)",
+                _clock.GetUtcNow().ToString("O"), _actor.Name, action, target,
+                review == null ? null : PolicyJson.Serialize(review));
+            var revision = tx.Revision();
+            if (proposal?.Author != null)
+                tx.Execute("""
+                    INSERT INTO proposal_activity(proposal,version,author,actor,action,at,revision)
+                    VALUES ($p0,$p1,$p2,$p3,'Published',$p4,$p5)
+                    """, proposal.Id.Value.ToString("N"), proposal.Version, proposal.Author, _actor.Name,
+                    _clock.GetUtcNow().ToUnixTimeMilliseconds(), revision);
+            if (before != null)
+            {
+                foreach (var edit in edits)
+                    tx.Execute("INSERT OR REPLACE INTO target_revisions VALUES ($p0,$p1)", edit.Key, revision);
+                PolicyJournal.Record(tx, revision, before, SnapshotReader.Workspace(tx, _clock.GetUtcNow()), edits);
+            }
+            tx.Commit();
+            return revision;
+        }
+        catch (SqliteException error) when (error.SqliteErrorCode == CONSTRAINT)
+        {
+            throw new ConflictException("Duplicate registration or missing dependency.");
+        }
+    }
+
+    /// <inheritdoc/>
+    public void SetLimit(string action, string id, int limit, string sql)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        Write(action, id, tx =>
+        {
+            if (tx.Execute(sql, limit, id) == 0)
+            {
+                throw new ConflictException("Unknown target.");
+            }
+        });
+    }
+
+    private const int CONSTRAINT = 19;
+    private readonly IDatabase _database;
+    private readonly ICurrentOperator _actor;
+    private readonly TimeProvider _clock;
+}

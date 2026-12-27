@@ -3,7 +3,7 @@ using Selur.McpGateway.Models.Access;
 namespace Selur.McpGateway.Transport.Contracts;
 
 /// <summary>
-/// HTTP representation of a role template.
+/// Versioned role file shared by import and export.
 /// </summary>
 /// <param name="Version">
 /// The file format version.
@@ -32,5 +32,15 @@ public sealed record RoleTemplateResponse(
             item.Version,
             item.Role,
             [.. item.Grants.Select(TemplateGrantResponse.From)]);
+    }
+
+    /// <summary>
+    /// Maps the uploaded file without binding JSON to domain constructors.
+    /// </summary>
+    internal RoleTemplate ToTemplate()
+    {
+        if (Grants.Any(grant => grant == null))
+            throw new ArgumentException("Supply valid template grants.");
+        return new(Version, Role, [.. Grants.Select(grant => grant.ToGrant())]);
     }
 }

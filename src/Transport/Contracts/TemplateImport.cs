@@ -35,8 +35,9 @@ public sealed record TemplateImport(
     {
         try
         {
-            if (Template.ValueKind == JsonValueKind.Object && Template.Deserialize<RoleTemplate>(_format) is { } value)
-                return value;
+            if (Template.ValueKind == JsonValueKind.Object &&
+                Template.Deserialize<RoleTemplateResponse>(_format) is { } file)
+                return file.ToTemplate();
         }
         catch (JsonException error)
         {
@@ -58,6 +59,7 @@ public sealed record TemplateImport(
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         AllowDuplicateProperties = false,
         RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 }

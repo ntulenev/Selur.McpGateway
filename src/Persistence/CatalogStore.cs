@@ -16,8 +16,8 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     /// <summary>
     /// Connects the dependencies for this operation.
     /// </summary>
-    /// <param name="registry">
-    /// The transaction coordinator or store for this use case.
+    /// <param name="writer">
+    /// The coordinator for audited directory changes.
     /// </param>
     /// <param name="database">
     /// The shared database and writer lock.
@@ -32,18 +32,18 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     /// The configured data protection provider.
     /// </param>
     public CatalogStore(
-        Registry registry,
+        IRegistryWriter writer,
         IDatabase database,
         TimeProvider clock,
         ICurrentOperator actor,
         IDataProtectionProvider protection)
     {
-        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(actor);
         ArgumentNullException.ThrowIfNull(protection);
-        _registry = registry;
+        _writer = writer;
         _database = database;
         _clock = clock;
         _actor = actor;
@@ -73,7 +73,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         ArgumentNullException.ThrowIfNull(key);
         var source = service.Id.Value;
         var encrypted = _protection.CreateProtector(source).Protect(key.Value);
-        _registry.Write(replace ? "Refresh service" : "Connect service", source, tx =>
+        _writer.Write(replace ? "Refresh service" : "Connect service", source, tx =>
         {
             if (!compared.IsDefault && !tx.Query("SELECT name,version FROM current_suites ORDER BY name",
                 r => (r.GetString(0), r.GetInt64(1))).SequenceEqual(compared.Select(s => (s.Name, s.Version))))
@@ -82,7 +82,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
             }
             if (replace && service.Revision is { } revision && revision != tx.Revision())
             {
-                throw new ConflictException("The registry changed. Repeat discovery.");
+                throw new ConflictException("The writer changed. Repeat discovery.");
             }
             if (!replace)
             {
@@ -133,7 +133,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
                     INSERT INTO tools(source,name,description,schema,parameters,required) VALUES ($p0,$p1,$p2,$p3,$p4,$p5)
                     ON CONFLICT(source,name) DO UPDATE SET description=excluded.description
                     """, source, tool.Id.Name.Value, tool.Description, tool.Schema,
-                    Registry.Encode(tool.Parameters), Registry.Encode(tool.Required));
+                    PolicyJson.Encode(tool.Parameters), PolicyJson.Encode(tool.Required));
                 if (tool.MandatoryReview)
                 {
                     tx.Execute("UPDATE tools SET review=1 WHERE source=$p0 AND name=$p1", source, tool.Id.Name.Value);
@@ -146,14 +146,14 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     public void Capacity(SourceId source, int limit)
     {
         ArgumentNullException.ThrowIfNull(source);
-        _registry.SetLimit("Service capacity", source.Value, limit, "UPDATE services SET capacity=$p0 WHERE id=$p1");
+        _writer.SetLimit("Service capacity", source.Value, limit, "UPDATE services SET capacity=$p0 WHERE id=$p1");
     }
 
     /// <inheritdoc/>
     public void Disable(SourceId source, bool disabled)
     {
         ArgumentNullException.ThrowIfNull(source);
-        _registry.Write(disabled ? "Suspend service" : "Resume service", source.Value, tx =>
+        _writer.Write(disabled ? "Suspend service" : "Resume service", source.Value, tx =>
         {
             if (tx.Execute("UPDATE services SET disabled=$p0 WHERE id=$p1", disabled, source.Value) != 1)
             {
@@ -166,7 +166,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     public void Disconnect(SourceId source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        _registry.Write("Remove service", source.Value, tx =>
+        _writer.Write("Remove service", source.Value, tx =>
         {
             tx.Execute("DELETE FROM tools WHERE source=$p0", source.Value);
             tx.Execute("DELETE FROM secrets WHERE source=$p0", source.Value);
@@ -257,7 +257,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         tx.Commit();
     }
 
-    private readonly Registry _registry;
+    private readonly IRegistryWriter _writer;
     private readonly IDatabase _database;
     private readonly TimeProvider _clock;
     private readonly ICurrentOperator _actor;

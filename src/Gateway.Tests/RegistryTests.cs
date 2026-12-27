@@ -19,9 +19,10 @@ public sealed class RegistryTests : ICurrentOperator
         try
         {
             var database = new Database(options, Options.Create(new NotificationOptions()));
-            var store = new Registry(database, this, TimeProvider.System);
-            var accounts = new AccountStore(store, database, TimeProvider.System, this);
-            var catalog = new CatalogStore(store, database, TimeProvider.System, this, protection);
+            var writer = new RegistryWriter(database, this, TimeProvider.System);
+            var store = new Registry(writer, database, this, TimeProvider.System);
+            var accounts = new AccountStore(writer, database, TimeProvider.System, this);
+            var catalog = new CatalogStore(writer, database, TimeProvider.System, this, protection);
             var service = new Service(new("jira"), new(new Uri("http://localhost/mcp")));
             var tool = new ToolDefinition(new(service.Id, new("read")), "Read", "{}", [], []);
             var role = new RoleId("reader");
@@ -37,8 +38,9 @@ public sealed class RegistryTests : ICurrentOperator
             var expires = clock.Now.AddHours(1);
             store.Assign(assignment with { Expires = expires }, true);
             var restored = new Database(options, Options.Create(new NotificationOptions()));
-            var reopened = new Registry(restored, this, clock);
-            var refreshed = new CatalogStore(reopened, restored, clock, this, protection);
+            var nextWriter = new RegistryWriter(restored, this, clock);
+            var reopened = new Registry(nextWriter, restored, this, clock);
+            var refreshed = new CatalogStore(nextWriter, restored, clock, this, protection);
             Assert.Single(reopened.Read().Effective(assignment.Agent));
             clock.Now = expires;
             Assert.Empty(reopened.Read().Effective(assignment.Agent));

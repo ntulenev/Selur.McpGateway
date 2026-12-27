@@ -87,6 +87,7 @@ public static class Composition
         services.AddHttpContextAccessor();
         services.AddSingleton<ICurrentOperator, CurrentOperator>();
         services.AddSingleton<IDatabase, Database>();
+        services.AddSingleton<IRegistryWriter, RegistryWriter>();
         services.AddSingleton<Registry>();
         services.AddSingleton<IRegistry>(s => s.GetRequiredService<Registry>());
         services.AddSingleton<IPolicyStore>(s => s.GetRequiredService<Registry>());

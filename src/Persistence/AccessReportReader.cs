@@ -15,19 +15,19 @@ public sealed class AccessReportReader : IAccessReportReader
     /// <summary>
     /// Connects the dependencies for this operation.
     /// </summary>
-    /// <param name="registry">
-    /// The transaction coordinator or store for this use case.
+    /// <param name="clock">
+    /// The clock used for the access review window.
     /// </param>
     /// <param name="database">
     /// The shared database and writer lock.
     /// </param>
     public AccessReportReader(
-        Registry registry,
+        TimeProvider clock,
         IDatabase database)
     {
-        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(database);
-        _registry = registry;
+        _clock = clock;
         _database = database;
     }
 
@@ -54,7 +54,7 @@ public sealed class AccessReportReader : IAccessReportReader
         }
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        var state = _registry.Read(tx);
+        var state = SnapshotReader.Read(tx, _clock.GetUtcNow());
         var from = state.AsOf.AddDays(-days);
         var coverage = tx.Query("SELECT since FROM attribution_coverage",
             r => DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(0))).Single();
@@ -72,6 +72,6 @@ public sealed class AccessReportReader : IAccessReportReader
             rows.Where(r => r.Version != null).ToDictionary(r => r.Version!, r => r.Usage));
     }
 
-    private readonly Registry _registry;
+    private readonly TimeProvider _clock;
     private readonly IDatabase _database;
 }

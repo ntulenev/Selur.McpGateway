@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 
 using Selur.McpGateway.Models.Access;
@@ -9,6 +10,15 @@ namespace Selur.McpGateway.Persistence;
 /// </summary>
 internal static class PolicyJson
 {
+    /// <summary>
+    /// Serializes approved parameter names for persisted tool definitions.
+    /// </summary>
+    /// <param name="fields">
+    /// The field names in catalog order.
+    /// </param>
+    internal static string Encode(ImmutableArray<ParameterName> fields) =>
+        JsonSerializer.Serialize(fields.Select(p => p.Value));
+
     /// <summary>
     /// Encodes a stored policy record.
     /// </summary>
