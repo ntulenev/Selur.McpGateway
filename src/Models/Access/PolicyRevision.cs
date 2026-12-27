@@ -44,6 +44,9 @@ public sealed record PolicyRevision(
         {
             var change = Changes.SingleOrDefault(c => c.After.Edit.Key == key)
                 ?? throw new ConflictException("No retained details for this target.");
+            if (!change.SupportsReversal())
+                throw new ConflictException(
+                    "Approval was unchanged. Edit output settings separately.");
             var edit = change.Before.Edit;
             if (!change.After.Matches(live.Capture(edit)))
                 throw new ConflictException(

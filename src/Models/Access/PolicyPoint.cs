@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Selur.McpGateway.Models.Access;
 
 /// <summary>
@@ -25,6 +27,12 @@ public sealed record PolicyPoint(
     long Generation,
     ControlVersion? Controls)
 {
+
+    /// <summary>
+    /// Gets the selected output fields for a control change, if recorded.
+    /// An empty array indicates trusted text.
+    /// </summary>
+    public ImmutableArray<ParameterName>? Projection { get; init; }
 
     /// <summary>
     /// Checks identity and version equality, including removed and re-created targets.

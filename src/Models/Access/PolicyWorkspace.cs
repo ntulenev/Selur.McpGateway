@@ -50,7 +50,10 @@ public sealed record PolicyWorkspace(
         var controls = Controls.GetValueOrDefault(qualified);
         if (target.Role == null)
             return new(new(null, target.Tool, null, [], null, tool?.Review == true),
-                registration, VersionOf(controls?.Value), generation, controls);
+                registration, VersionOf(controls?.Value), generation, controls)
+            {
+                Projection = tool?.Projection
+            };
         var grant = Directory.Grants.SingleOrDefault(g =>
             g.Role == target.Role && g.Tool.Id == target.Tool);
         var permission = new PolicyEdit(null,
