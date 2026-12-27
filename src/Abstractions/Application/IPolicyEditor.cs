@@ -229,4 +229,37 @@ public interface IPolicyEditor
     /// Selected qualified tool names.
     /// </param>
     TemplatePreview Import(RoleTemplate template, RoleId role, ImmutableArray<SourceMapping> sources, ImmutableArray<string> selected);
+
+    /// <summary>
+    /// Lists baseline versions in descending order.
+    /// </summary>
+    ImmutableArray<BaselineVersion> Baselines();
+
+    /// <summary>
+    /// Pins a local role or explicitly replaces its latest pinned version.
+    /// </summary>
+    /// <param name="name">
+    /// The baseline identifier.
+    /// </param>
+    /// <param name="role">
+    /// The local role.
+    /// </param>
+    /// <param name="revision">
+    /// The reviewed policy revision.
+    /// </param>
+    /// <param name="replace">
+    /// The version confirmed for replacement, or zero to create.
+    /// </param>
+    RoleBaseline Pin(string name, RoleId role, long revision, long replace);
+
+    /// <summary>
+    /// Compares a retained version with the live directory.
+    /// </summary>
+    /// <param name="name">
+    /// The baseline identifier.
+    /// </param>
+    /// <param name="version">
+    /// The pinned version.
+    /// </param>
+    RoleComparison CompareRole(string name, long version);
 }

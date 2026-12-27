@@ -196,6 +196,15 @@ public sealed class PolicyEditor : IPolicyEditor
         return new([.. members], edits.IsEmpty ? null : StageCore(state, state.Revision, edits, null, null, $"Template {template.Role}"));
     }
 
+    /// <inheritdoc/>
+    public ImmutableArray<BaselineVersion> Baselines() => _registry.Baselines();
+
+    /// <inheritdoc/>
+    public RoleBaseline Pin(string name, RoleId role, long revision, long replace) => _registry.Pin(name, role, revision, replace);
+
+    /// <inheritdoc/>
+    public RoleComparison CompareRole(string name, long version) => _registry.CompareRole(name, version);
+
     private string OperatorKey => _actor.Registration is string id ? "named/" + id : _actor.Name;
 
     private PolicyDraft Get(Guid id)

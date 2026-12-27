@@ -268,7 +268,7 @@ export function createDirectory(
 
   function access(state) {
     const actions = [];
-    const workspace = [
+    const workspace = [button("Role comparison",()=>editor.baselines(state)),
       button("Policy tests", editor.suites),
       button("Role templates", () => editor.templates(state)),
     ];

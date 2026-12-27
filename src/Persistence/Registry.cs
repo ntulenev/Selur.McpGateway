@@ -774,6 +774,62 @@ public sealed class Registry : IRegistry, ISecretStore
         return PolicyJournal.Search(tx, query);
     }
 
+    /// <inheritdoc/>
+    public ImmutableArray<BaselineVersion> Baselines()
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("SELECT name,version,role,author,revision FROM role_baselines ORDER BY name,version DESC",
+            r => new BaselineVersion((string)r["name"], (long)r["version"], (string)r["role"], (string)r["author"], (long)r["revision"]));
+    }
+
+    /// <inheritdoc/>
+    public RoleBaseline Pin(string name, RoleId role, long revision, long replace)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        using var writer = _database.Writer.EnterScope();
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        var current = LatestBaseline(tx, name);
+        if (revision != tx.Revision() || current != replace || (replace != 0 && ReadBaseline(tx, name, replace).Role != role))
+            throw new ConflictException("Refresh the role and confirm the current baseline before replacing it.");
+        var baseline = RoleBaseline.Pin(Workspace(tx), name, current + 1, role, _actor.Name);
+        tx.Execute("INSERT INTO role_baselines VALUES ($p0,$p1,$p2,$p3,$p4,$p5)",
+            name, baseline.Version, role.Value, _actor.Name, revision, JsonSerializer.Serialize(baseline));
+        tx.Commit();
+        return baseline;
+    }
+
+    private static long LatestBaseline(SqliteTransaction tx, string name) =>
+        tx.Query("SELECT COALESCE(MAX(version),0) FROM role_baselines WHERE name=$p0", r => r.GetInt64(0), name).Single();
+
+    private static RoleBaseline ReadBaseline(SqliteTransaction tx, string name, long version) =>
+        tx.Query("SELECT detail FROM role_baselines WHERE name=$p0 AND version=$p1",
+            r => JsonSerializer.Deserialize<RoleBaseline>(r.GetString(0))!, name, version).SingleOrDefault()
+            ?? throw new ConflictException("Refresh the list of pinned roles.");
+
+    /// <inheritdoc/>
+    public RoleComparison CompareRole(string name, long version)
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return CompareRole(tx, name, version);
+    }
+
+    private RoleComparison CompareRole(SqliteTransaction tx, string name, long version)
+    {
+        var baseline = ReadBaseline(tx, name, version);
+        var live = Workspace(tx);
+        var changes = baseline.Compare(live);
+        var authors = tx.Query("""
+            SELECT DISTINCT c.id,c.actor FROM target_revisions t JOIN changes c ON c.id=t.revision
+            WHERE t.target LIKE 'control/%' OR substr(t.target,1,length($p0))=$p0
+            """, r => (Revision: r.GetInt64(0), Actor: r.GetString(1)), $"grant/{baseline.Role.Value}/")
+            .ToDictionary(x => x.Revision, x => x.Actor);
+        return new(baseline, live.Directory.Revision, version == LatestBaseline(tx, name),
+            [.. changes.Select(d => d with { Actor = authors.GetValueOrDefault(d.Revision) })]);
+    }
+
     private long Write(string action, string target, Action<SqliteTransaction> change,
         ReviewEvidence? review = null, ImmutableArray<PolicyEdit> edits = default, ProposalReference? proposal = null)
     {
