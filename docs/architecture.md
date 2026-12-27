@@ -23,6 +23,11 @@ Selur runs as a single ASP.NET Core process. Kestrel serves the operator console
 
 A revocation takes effect for later policy reads. An update does not cancel an in-flight call. Selur commits a correlated pending record before dispatch. If this fails it stops locally. It updates that record after dispatch and marks any remaining pending records as **Outcome unknown** on restart. Operators must reconcile uncertain writes with the source. The gateway does not automatically retry writes.
 
+The single database instance admits one local writer at a time. Each writer holds its lock only for
+connection setup and the short SQLite transaction. Readers use deferred transactions. A downstream
+exchange runs after the dispatch reservation has committed and released the lock. A busy service cannot
+hold the writer while it waits on the network.
+
 ## Durable state and trust
 
 The SQLite schema is upgraded transactionally at startup using `PRAGMA user_version`. Unversioned v0.2.1 installations retain their data. Unsupported newer schemas stop startup. Unique keys distinguish accounts, assignments, grants and source-local tool names. Deleting an agent cascades to its assignments. Losing a tool definition cascades to its grants. Updating a grant verifies the current schema in the same transaction. Credentials and catalog changes commit together after successful discovery.

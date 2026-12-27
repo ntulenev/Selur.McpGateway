@@ -11,4 +11,9 @@ public interface IDatabase
     /// Opens a connection owned by the caller.
     /// </summary>
     SqliteConnection Open();
+
+    /// <summary>
+    /// Serializes short write transactions within this database instance.
+    /// </summary>
+    Lock Writer { get; }
 }

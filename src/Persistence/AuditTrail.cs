@@ -32,6 +32,7 @@ public sealed class AuditTrail : IAuditTrail
     public void Append(CallRecord entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
+        using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
         Insert(tx, entry);
@@ -43,6 +44,7 @@ public sealed class AuditTrail : IAuditTrail
     {
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(intent);
+        using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
         var now = _clock.GetUtcNow();
@@ -133,6 +135,7 @@ public sealed class AuditTrail : IAuditTrail
     /// <inheritdoc/>
     public void Finish(string correlation, string outcome, TimeSpan duration)
     {
+        using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
         if (tx.Execute("""
@@ -184,6 +187,7 @@ public sealed class AuditTrail : IAuditTrail
     /// <inheritdoc/>
     public int Purge(DateTimeOffset cutoff)
     {
+        using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
         var rows = tx.Execute("""
