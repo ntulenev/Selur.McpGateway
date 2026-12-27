@@ -16,7 +16,7 @@ internal sealed class CatalogWorker : BackgroundService
     /// <param name="logger">
     /// Receives sanitized maintenance failures.
     /// </param>
-    public CatalogWorker(IAdministration admin, ILogger<CatalogWorker> logger)
+    public CatalogWorker(ICatalogAdministration admin, ILogger<CatalogWorker> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
         _admin = admin ?? throw new ArgumentNullException(nameof(admin));
@@ -45,6 +45,6 @@ internal sealed class CatalogWorker : BackgroundService
 
     private static readonly TimeSpan _interval = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan _spacing = TimeSpan.FromSeconds(1);
-    private readonly IAdministration _admin;
+    private readonly ICatalogAdministration _admin;
     private readonly ILogger<CatalogWorker> _logger;
 }

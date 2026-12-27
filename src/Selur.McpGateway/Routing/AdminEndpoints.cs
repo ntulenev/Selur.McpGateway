@@ -24,13 +24,13 @@ internal static class AdminEndpoints
             .InformationalVersion.Split('+')[0];
         app.MapGet("/version", () => Results.Text($"v{version}"));
         var read = app.MapGroup("/api").RequireAuthorization(GatewayAuthentication.OPERATOR);
-        read.MapGet("/access-review", (IAdministration admin, int days) => admin.AccessReview(days));
+        read.MapGet("/access-review", (IAuditAdministration admin, int days) => admin.AccessReview(days));
         read.MapGet("/state", (IAdministration admin) => AdminMapper.Directory(admin.Read()));
-        read.MapGet("/audit", (IAdministration admin, long? before, string? query, bool? unresolved) =>
+        read.MapGet("/audit", (IAuditAdministration admin, long? before, string? query, bool? unresolved) =>
             admin.Search(before, query, unresolved == true).Select(AdminMapper.Call));
-        read.MapGet("/audit/{correlation}", (string correlation, IAdministration admin) =>
+        read.MapGet("/audit/{correlation}", (string correlation, IAuditAdministration admin) =>
             admin.Timeline(correlation));
-        read.MapGet("/metrics", (IAdministration admin) => admin.Metrics());
+        read.MapGet("/metrics", (IAuditAdministration admin) => admin.Metrics());
         app.MapGet("/ready", (IAdministration admin) =>
         {
             try
@@ -43,8 +43,8 @@ internal static class AdminEndpoints
                 return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             }
         });
-        read.MapGet("/changes", (IAdministration admin) => admin.Changes());
-        read.MapGet("/operators", (IAdministration admin) => admin.Operators()
+        read.MapGet("/changes", (IAuditAdministration admin) => admin.Changes());
+        read.MapGet("/operators", (IAccountAdministration admin) => admin.Operators()
             .Select(o => new OperatorRequest(o.Id.Value, o.Permission)));
         read.MapPost("/preview", (PreviewRequest input, IAdministration admin) =>
         {
@@ -65,24 +65,24 @@ internal static class AdminEndpoints
             });
         });
         var api = read.MapGroup("").RequireAuthorization(OperatorAccount.ADMIN);
-        api.MapPost("/operators", (OperatorRequest input, IAdministration admin) =>
+        api.MapPost("/operators", (OperatorRequest input, IAccountAdministration admin) =>
             new TokenResponse(admin.Issue(new(new(input.Name), input.Permission))));
-        api.MapDelete("/operators/{name}", (string name, IAdministration admin) =>
+        api.MapDelete("/operators/{name}", (string name, IAccountAdministration admin) =>
         {
             admin.RevokeOperator(new(name));
             return Results.NoContent();
         });
-        api.MapPost("/agents", (AgentRequest input, IAdministration admin) =>
+        api.MapPost("/agents", (AgentRequest input, IAccountAdministration admin) =>
             new TokenResponse(admin.Create(new(input.Agent))));
-        api.MapDelete("/agents/{agent}", (string agent, IAdministration admin) =>
+        api.MapDelete("/agents/{agent}", (string agent, IAccountAdministration admin) =>
         {
             admin.Remove(new(agent));
             return Results.NoContent();
         });
-        api.MapGet("/agents/{agent}/credentials", (string agent, IAdministration admin) =>
+        api.MapGet("/agents/{agent}/credentials", (string agent, IAccountAdministration admin) =>
             admin.Credentials(new(agent)));
         api.MapPost("/agents/{agent}/handover/{current:guid}/{action}",
-            (string agent, Guid current, string action, IAdministration admin) =>
+            (string agent, Guid current, string action, IAccountAdministration admin) =>
             {
                 if (action is not ("finish" or "cancel"))
                 {
@@ -91,24 +91,24 @@ internal static class AdminEndpoints
                 admin.CloseHandover(new(agent), current, action == "cancel");
                 return Results.NoContent();
             });
-        api.MapPost("/agents/{agent}/handover", (string agent, HandoverRequest input, IAdministration admin) =>
+        api.MapPost("/agents/{agent}/handover", (string agent, HandoverRequest input, IAccountAdministration admin) =>
             new TokenResponse(admin.StartHandover(new(agent), new(input.Until))));
-        api.MapPost("/agents/{agent}/rotate", (string agent, IAdministration admin) =>
+        api.MapPost("/agents/{agent}/rotate", (string agent, IAccountAdministration admin) =>
             new TokenResponse(admin.Rotate(new(agent))));
-        api.MapPost("/agents/{agent}/suspension/{suspended:bool}", (string agent, bool suspended, IAdministration admin) =>
+        api.MapPost("/agents/{agent}/suspension/{suspended:bool}", (string agent, bool suspended, IAccountAdministration admin) =>
         {
             admin.Suspend(new(agent), suspended);
             return Results.NoContent();
         });
         read.MapGet("/deliveries", (IDeliveryMonitor monitor) => monitor.Status());
-        read.MapGet("/alerts", (IAdministration admin) => admin.Alerts());
-        read.MapGet("/approvals", (IAdministration admin, bool? expiring) =>
+        read.MapGet("/alerts", (IApprovalAdministration admin) => admin.Alerts());
+        read.MapGet("/approvals", (IApprovalAdministration admin, bool? expiring) =>
             expiring.HasValue ? admin.Waiting(expiring.Value) : admin.Approvals());
-        read.MapGet("/approvals/{id:guid}", (Guid id, IAdministration admin) =>
+        read.MapGet("/approvals/{id:guid}", (Guid id, IApprovalAdministration admin) =>
             admin.Waiting(false).SingleOrDefault(a => a.Id == id.ToString("N"))
                 ?? throw new ConflictException("This operation no longer awaits a decision."))
             .RequireAuthorization(OperatorAccount.REVIEW);
-        read.MapPost("/approvals/{id:guid}", (Guid id, DecisionRequest input, IAdministration admin) =>
+        read.MapPost("/approvals/{id:guid}", (Guid id, DecisionRequest input, IApprovalAdministration admin) =>
         {
             admin.Decide(id, input.Approve, input.Reason);
             return Results.NoContent();
@@ -119,50 +119,50 @@ internal static class AdminEndpoints
                 input.Projection == null ? default : [.. input.Projection.Distinct().Select(field => new ParameterName(field))]);
             return Results.NoContent();
         });
-        api.MapPost("/agents/{agent}/budget/{limit:int}", (string agent, int limit, IAdministration admin) =>
+        api.MapPost("/agents/{agent}/budget/{limit:int}", (string agent, int limit, IAccountAdministration admin) =>
         {
             admin.Budget(new(agent), limit);
             return Results.NoContent();
         });
-        api.MapPost("/services/{source}/capacity/{limit:int}", (string source, int limit, IAdministration admin) =>
+        api.MapPost("/services/{source}/capacity/{limit:int}", (string source, int limit, ICatalogAdministration admin) =>
         {
             admin.Capacity(new(source), limit);
             return Results.NoContent();
         });
-        api.MapGet("/services/{source}/monitor", (string source, IAdministration admin) =>
+        api.MapGet("/services/{source}/monitor", (string source, ICatalogAdministration admin) =>
             admin.Monitor(new(source)));
-        api.MapPost("/services/{source}/monitor/{minutes:int}", (string source, int minutes, IAdministration admin) =>
+        api.MapPost("/services/{source}/monitor/{minutes:int}", (string source, int minutes, ICatalogAdministration admin) =>
         {
             admin.Schedule(new(source), minutes);
             return Results.NoContent();
         });
-        api.MapPost("/services/{source}/catalog", (string source, IAdministration admin, CancellationToken token) =>
+        api.MapPost("/services/{source}/catalog", (string source, ICatalogAdministration admin, CancellationToken token) =>
             admin.ReviewCatalogAsync(new(source), null, token));
         api.MapPost("/services/{source}/catalog/{confirmation}",
-            (string source, string confirmation, IAdministration admin, CancellationToken token) =>
+            (string source, string confirmation, ICatalogAdministration admin, CancellationToken token) =>
                 admin.ReviewCatalogAsync(new(source), confirmation, token));
-        api.MapPost("/services/{source}/compare", (string source, IAdministration admin, CancellationToken token) =>
+        api.MapPost("/services/{source}/compare", (string source, ICatalogAdministration admin, CancellationToken token) =>
             admin.CompareAsync(new(source), token));
-        api.MapPost("/services/{source}/suspension/{disabled:bool}", (string source, bool disabled, IAdministration admin) =>
+        api.MapPost("/services/{source}/suspension/{disabled:bool}", (string source, bool disabled, ICatalogAdministration admin) =>
         {
             admin.Disable(new(source), disabled);
             return Results.NoContent();
         });
-        api.MapDelete("/services/{source}", (string source, IAdministration admin) =>
+        api.MapDelete("/services/{source}", (string source, ICatalogAdministration admin) =>
         {
             admin.Disconnect(new(source));
             return Results.NoContent();
         });
         api.MapPost("/openapi/inspect", (string[] documents) =>
             documents.Length == 1 ? OpenApiReader.Inspect(documents[0]) : throw new ArgumentException("Provide one definition."));
-        api.MapPost("/openapi/preview", (ImportRequest input, IAdministration admin) =>
+        api.MapPost("/openapi/preview", (ImportRequest input, ICatalogAdministration admin) =>
             admin.Import(input.Bind(), input.Key == null ? null : new(input.Key), false));
-        api.MapPost("/openapi", (ImportRequest input, IAdministration admin) =>
+        api.MapPost("/openapi", (ImportRequest input, ICatalogAdministration admin) =>
         {
             admin.Import(input.Bind(), input.Key == null ? null : new(input.Key), true);
             return Results.NoContent();
         });
-        api.MapPost("/audit/{correlation}/findings", (string correlation, FindingRequest input, IAdministration admin) =>
+        api.MapPost("/audit/{correlation}/findings", (string correlation, FindingRequest input, IAuditAdministration admin) =>
         {
             admin.RecordFinding(correlation, input.Result, input.Evidence);
             return Results.NoContent();
@@ -251,7 +251,7 @@ internal static class AdminEndpoints
             return Results.NoContent();
         });
         api.MapPost("/drafts/{id:guid}/reverse", (Guid id, IPolicyEditor editor) => editor.Reverse(id));
-        api.MapPost("/audit/{correlation}/lookup", async (string correlation, IAdministration admin, CancellationToken token) =>
+        api.MapPost("/audit/{correlation}/lookup", async (string correlation, IAuditAdministration admin, CancellationToken token) =>
             Results.Ok(new { outcome = await admin.LookupAsync(correlation, token) }));
         api.MapPost("/services", ConnectAsync);
         api.MapPost("/refresh", RefreshAsync);
@@ -277,7 +277,7 @@ internal static class AdminEndpoints
         });
     }
 
-    private static async Task<IResult> ConnectAsync(ConnectRequest input, IAdministration admin,
+    private static async Task<IResult> ConnectAsync(ConnectRequest input, ICatalogAdministration admin,
         CancellationToken cancellationToken)
     {
         var service = new Service(new(input.Source), new(new Uri(input.Endpoint, UriKind.Absolute)));
@@ -285,7 +285,7 @@ internal static class AdminEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> RefreshAsync(RefreshRequest input, IAdministration admin,
+    private static async Task<IResult> RefreshAsync(RefreshRequest input, ICatalogAdministration admin,
         CancellationToken cancellationToken)
     {
         var replacement = input.Key == null ? null : new ServiceKey(input.Key);

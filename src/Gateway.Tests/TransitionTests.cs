@@ -62,7 +62,7 @@ public sealed class TransitionTests
         await rest.StartAsync();
         await using var host = new GatewayHost();
         await host.StartAsync();
-        var token = host.Admin.Create(new("developer"));
+        var token = host.Accounts.Create(new("developer"));
         using var op = host.Client(host.OperatorToken);
         var fixture = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "transition.json"));
         var request = new ImportRequest(fixture, "tracker", rest.Urls.Single(), "transition", "project",
@@ -84,28 +84,28 @@ public sealed class TransitionTests
             Assert.True(reply.IsError);
         }
         await AttemptAsync(first);
-        var review = Assert.Single(host.Admin.Approvals());
-        host.Admin.Decide(Guid.Parse(review.Id), true, "Verified");
+        var review = Assert.Single(host.Reviews.Approvals());
+        host.Reviews.Decide(Guid.Parse(review.Id), true, "Verified");
         await AttemptAsync(first, "OTHER");
         await AttemptAsync(first, "CORE", "Open");
         Assert.Equal(0, attempts);
         await Task.WhenAll(AttemptAsync(first), AttemptAsync(second));
         Assert.Equal(1, attempts);
         var operation = Assert.Single(effects).Key;
-        Assert.Equal(operation, host.Admin.Timeline(review.Id).Dispatch);
-        Assert.Equal(expected, host.Admin.Timeline(operation).Outcome);
-        Assert.Equal(operation, Assert.Single(host.Admin.Search(null, null, true)).Correlation);
+        Assert.Equal(operation, host.Audit.Timeline(review.Id).Dispatch);
+        Assert.Equal(expected, host.Audit.Timeline(operation).Outcome);
+        Assert.Equal(operation, Assert.Single(host.Audit.Search(null, null, true)).Correlation);
         await host.RestartAsync();
-        Assert.True(host.Admin.Timeline(operation).Unresolved);
-        var pending = host.Admin.Approvals().First(a => a.Status == "Waiting");
-        host.Admin.Decide(Guid.Parse(pending.Id), true, "Verified");
+        Assert.True(host.Audit.Timeline(operation).Unresolved);
+        var pending = host.Reviews.Approvals().First(a => a.Status == "Waiting");
+        host.Reviews.Decide(Guid.Parse(pending.Id), true, "Verified");
         using var reconnected = host.Client(host.OperatorToken);
         var check = "/api/audit/" + operation + "/lookup";
         Assert.Equal(0, lookups);
         var lookup = await reconnected.PostAsync(check, null);
         Assert.Equal("""{"outcome":"Applied"}""", await lookup.Content.ReadAsStringAsync());
         Assert.Equal(1, lookups);
-        Assert.True(host.Admin.Timeline(operation).Unresolved);
+        Assert.True(host.Audit.Timeline(operation).Unresolved);
         var replacement = request with
         {
             Document = fixture.Replace("/projects", "/boards"),

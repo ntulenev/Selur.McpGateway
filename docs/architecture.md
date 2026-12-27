@@ -13,6 +13,18 @@ Selur runs as a single ASP.NET Core process. Kestrel serves the operator console
 | Analyzers | Error-level source rules for the compiler and IDE | Roslyn only |
 | Gateway.Tests | Domain, storage, loopback HTTP and latency checks | Gateway host and runtime projects |
 
+## Use-case boundaries
+
+The gateway reads policy through `IRegistry`. Direct edits, identity management, catalog administration,
+approvals and evidence queries each have a separate application interface. The authentication handler
+uses the account service and the catalog worker uses the catalog service. Both resolve the same
+singleton instances as the corresponding administration routes.
+
+`AccountStore`, `CatalogStore`, `ApprovalStore` and `AccessReportReader` own their SQL and map
+database rows to domain values. `SnapshotReader` materializes the directory at one instant.
+`Registry` coordinates writes that must share a transaction with the change journal, policy history
+and proposal consumption. All adapters use the same `IDatabase` instance and writer lock.
+
 ## How a call reaches a service
 
 1. The host checks transport and browser origin. Authentication compares an operator credential or resolves an agent token digest. Policies admit only agent identities to MCP and only the operator to the administration API.

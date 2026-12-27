@@ -66,7 +66,7 @@ public sealed class NotificationTests : ICurrentOperator
             first = await events.Reader.ReadAsync(limit.Token);
             Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(client, "jira"));
         }
-        var approval = Assert.Single(host.Admin.Waiting(false));
+        var approval = Assert.Single(host.Reviews.Waiting(false));
         Assert.Equal(["eventId", "reference", "type"], first.EnumerateObject().Select(p => p.Name).Order());
         Assert.True(Guid.TryParseExact(first.GetProperty("eventId").GetString(), "N", out _));
         Assert.Equal("review.pending", first.GetProperty("type").GetString());

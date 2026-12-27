@@ -18,16 +18,16 @@ public sealed class HistoryTests
         {
             log.Append(call with { Correlation = Guid.NewGuid().ToString("N") });
         }
-        var first = host.Admin.Search(null, "JIRA__READ");
+        var first = host.Audit.Search(null, "JIRA__READ");
         Assert.Equal(200, first.Length);
-        Assert.Single(host.Admin.Search(first[^1].Sequence, "reports"));
-        var metric = Assert.Single(host.Admin.Metrics());
+        Assert.Single(host.Audit.Search(first[^1].Sequence, "reports"));
+        var metric = Assert.Single(host.Audit.Metrics());
         Assert.Equal(201, metric.Calls);
         Assert.Equal(8, metric.AverageMs);
         log.Append(call with { Outcome = "Outcome unknown" });
         log.Append(call with { Correlation = "pending", Outcome = "Pending" });
         Assert.Equal(201, log.Purge(at.AddDays(1)));
-        Assert.Equal(2, host.Admin.History().Length);
+        Assert.Equal(2, host.Audit.History().Length);
         using var http = host.Client(host.OperatorToken);
         Assert.True((await http.GetAsync("/ready")).IsSuccessStatusCode);
         Assert.True((await http.GetAsync("/api/metrics")).IsSuccessStatusCode);

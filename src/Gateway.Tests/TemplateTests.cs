@@ -17,7 +17,7 @@ public sealed class TemplateTests
         await host.StartAsync();
         await host.RegisterAsync(jira);
         using var admin = host.Client(host.OperatorToken);
-        using var reader = host.Client(host.Admin.Issue(new(new("reader"), "ReadOnly")));
+        using var reader = host.Client(host.Accounts.Issue(new(new("reader"), "ReadOnly")));
         var requests = jira.Requests;
         var revision = host.Admin.Read().Revision;
         const string url = "/api/role-templates/export";
@@ -49,12 +49,12 @@ public sealed class TemplateTests
         await host.StartAsync();
         await source.RegisterAsync(jira);
         var original = source.Resolve<IPolicyEditor>().Export(new("reporting"), ["jira__read"]);
-        await host.Admin.ConnectAsync(new(new("issues"), new(local.Endpoint)), new(local.Key), default);
-        host.Admin.Create(new("local"));
-        host.Admin.Create(new("isolated"));
+        await host.Catalog.ConnectAsync(new(new("issues"), new(local.Endpoint)), new(local.Key), default);
+        host.Accounts.Create(new("local"));
+        host.Accounts.Create(new("isolated"));
         host.Admin.Assign(new(new("local"), new("reports"), new("APP")), true);
-        using var author = host.Client(host.Admin.Issue(new(new("author"), "Administrator")));
-        using var peer = host.Client(host.Admin.Issue(new(new("peer"), "Administrator")));
+        using var author = host.Client(host.Accounts.Issue(new(new("author"), "Administrator")));
+        using var peer = host.Client(host.Accounts.Issue(new(new("peer"), "Administrator")));
         const string url = "/api/role-templates/import";
         var data = new { template = original, role = "reports", sources = new[] { new SourceMapping("jira", "issues") }, selected = new[] { "jira__read" } };
         var count = local.Requests;
@@ -65,7 +65,7 @@ public sealed class TemplateTests
         Assert.Equal(before, host.Admin.Read().Revision);
         Assert.Equal(count, local.Requests);
         local.Revision = jira.Revision;
-        await host.Admin.RefreshAsync(new("issues"), null, default);
+        await host.Catalog.RefreshAsync(new("issues"), null, default);
         count = local.Requests;
         var grant = original.Grants.Single();
         foreach (var invalid in new[] {

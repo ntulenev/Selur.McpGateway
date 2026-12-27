@@ -25,9 +25,9 @@ public sealed class ProposalTests
         var clock = new TestClock();
         await using var host = new GatewayHost { Clock = clock };
         await host.StartAsync();
-        host.Admin.Create(new("reports"));
-        var owner = host.Admin.Issue(new(new("author"), "Administrator"));
-        var other = host.Admin.Issue(new(new("other"), "Administrator"));
+        host.Accounts.Create(new("reports"));
+        var owner = host.Accounts.Issue(new(new("author"), "Administrator"));
+        var other = host.Accounts.Issue(new(new("other"), "Administrator"));
         var revision = host.Admin.Read().Revision;
         using var shared = host.Client(host.OperatorToken);
         Assert.Equal(HttpStatusCode.Forbidden, (await shared.GetAsync("/api/proposals")).StatusCode);
@@ -49,8 +49,8 @@ public sealed class ProposalTests
         clock.Now = clock.Now.AddDays(30);
         Assert.Empty((await author.GetFromJsonAsync<Proposal[]>(path))!);
         await SaveAsync(author, revision);
-        host.Admin.RevokeOperator(new("author"));
-        using var replacement = host.Client(host.Admin.Issue(new(new("author"), "Administrator")));
+        host.Accounts.RevokeOperator(new("author"));
+        using var replacement = host.Client(host.Accounts.Issue(new(new("author"), "Administrator")));
         Assert.Empty((await replacement.GetFromJsonAsync<Proposal[]>(path))!);
     }
 
@@ -59,8 +59,8 @@ public sealed class ProposalTests
     {
         await using var host = new GatewayHost();
         await host.StartAsync();
-        host.Admin.Create(new("reports"));
-        var token = host.Admin.Issue(new(new("author"), "Administrator"));
+        host.Accounts.Create(new("reports"));
+        var token = host.Accounts.Issue(new(new("author"), "Administrator"));
         using var first = host.Client(token);
         var saved = await SaveAsync(first, host.Admin.Read().Revision);
         var path = "/api/proposals/" + saved.Id + "/1";
@@ -87,10 +87,10 @@ public sealed class ProposalTests
     {
         await using var host = new GatewayHost();
         await host.StartAsync();
-        host.Admin.Create(new("reports"));
-        using var author = host.Client(host.Admin.Issue(new(new("author"), "Administrator")));
-        using var other = host.Client(host.Admin.Issue(new(new("peer"), "Administrator")));
-        using var reviewer = host.Client(host.Admin.Issue(new(new("limited"), "Reviewer")));
+        host.Accounts.Create(new("reports"));
+        using var author = host.Client(host.Accounts.Issue(new(new("author"), "Administrator")));
+        using var other = host.Client(host.Accounts.Issue(new(new("peer"), "Administrator")));
+        using var reviewer = host.Client(host.Accounts.Issue(new(new("limited"), "Reviewer")));
         var revision = host.Admin.Read().Revision;
         var item = await SaveAsync(author, revision);
         var path = "/api/proposals/" + item.Id + "/";
@@ -116,11 +116,11 @@ public sealed class ProposalTests
     {
         await using var host = new GatewayHost();
         await host.StartAsync();
-        host.Admin.Create(new("reports"));
-        using var author = host.Client(host.Admin.Issue(new(new("author"), "Administrator")));
-        using var first = host.Client(host.Admin.Issue(new(new("first"), "Administrator")));
-        using var second = host.Client(host.Admin.Issue(new(new("second"), "Administrator")));
-        using var retired = host.Client(host.Admin.Issue(new(new("retired"), "Administrator")));
+        host.Accounts.Create(new("reports"));
+        using var author = host.Client(host.Accounts.Issue(new(new("author"), "Administrator")));
+        using var first = host.Client(host.Accounts.Issue(new(new("first"), "Administrator")));
+        using var second = host.Client(host.Accounts.Issue(new(new("second"), "Administrator")));
+        using var retired = host.Client(host.Accounts.Issue(new(new("retired"), "Administrator")));
         var item = await SaveAsync(author, host.Admin.Read().Revision);
         var path = "/api/proposals/" + item.Id + "/";
         (await author.PostAsync(path + "1/submit", null)).EnsureSuccessStatusCode();
@@ -137,7 +137,7 @@ public sealed class ProposalTests
         host.Admin.SaveSuite(new("scope", 0, true, [new(new("reports"), new(new("jira"), new("read")), [], "Deny")]));
         Assert.Equal(HttpStatusCode.Conflict, (await first.PostAsync(stale, null)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await first.PostAsync(path + "2/review", null)).StatusCode);
-        host.Admin.RevokeOperator(new("retired"));
+        host.Accounts.RevokeOperator(new("retired"));
         Assert.Equal(HttpStatusCode.Unauthorized, (await retired.PostAsync(removed, null)).StatusCode);
         (await author.PostAsync(path + "2/actions/withdraw", null)).EnsureSuccessStatusCode();
         (await author.PostAsync(path + "3/submit", null)).EnsureSuccessStatusCode();
@@ -150,7 +150,7 @@ public sealed class ProposalTests
         await host.RestartAsync();
         Assert.Equal(revision + 1, host.Admin.Read().Revision);
         Assert.Single(host.Admin.Read().Assignments);
-        var change = host.Admin.Changes()[0];
+        var change = host.Audit.Changes()[0];
         Assert.Contains(change.Actor, new[] { "first", "second" });
         Assert.Contains("submitted by author", change.Target);
     }
@@ -163,7 +163,7 @@ public sealed class ProposalTests
         await using var host = new GatewayHost();
         await host.StartAsync();
         await host.RegisterAsync(jira);
-        var token = host.Admin.Issue(new(new("author"), "Administrator"));
+        var token = host.Accounts.Issue(new(new("author"), "Administrator"));
         using var owner = host.Client(token);
         var state = host.Admin.Read();
         var grant = Assert.Single(state.Grants);

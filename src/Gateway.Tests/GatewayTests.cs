@@ -26,7 +26,7 @@ public sealed class GatewayTests
             new Dictionary<string, object?> { ["project"] = new { key = "CORE" } });
         Assert.True(malformed.IsError);
         Assert.Equal(before, jira.Requests);
-        var audit = host.Admin.History();
+        var audit = host.Audit.History();
         Assert.Equal(2, audit.Length);
         Assert.Null(audit[1].Tool);
         Assert.All(audit, row => Assert.False(row.Allowed));
@@ -42,10 +42,9 @@ public sealed class GatewayTests
         await wiki.StartAsync();
         await using var host = new GatewayHost();
         await host.StartAsync();
-        var admin = host.Admin;
         foreach (var server in new[] { jira, wiki })
         {
-            await admin.ConnectAsync(new(new(server.Name), new(server.Endpoint)), new(server.Key), default);
+            await host.Catalog.ConnectAsync(new(new(server.Name), new(server.Endpoint)), new(server.Key), default);
         }
 
         var reporting = new Assignment(new("reports"), new("reporting"), new("CORE"));
@@ -54,18 +53,18 @@ public sealed class GatewayTests
         using var anonymous = new HttpClient();
         using var unauthenticated = await anonymous.PostAsync(url, null);
         Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
-        await using var reporter = await ClientAsync(url, admin.Create(reporting.Agent));
-        await using var developer = await ClientAsync(url, admin.Create(development.Agent));
-        admin.Assign(reporting, true);
-        admin.Assign(development, true);
+        await using var reporter = await ClientAsync(url, host.Accounts.Create(reporting.Agent));
+        await using var developer = await ClientAsync(url, host.Accounts.Create(development.Agent));
+        host.Admin.Assign(reporting, true);
+        host.Admin.Assign(development, true);
         Assert.Empty(await developer.ListToolsAsync());
-        foreach (var read in admin.Read().Tools.Where(t => t.Id.Name.Value == "read"))
+        foreach (var read in host.Admin.Read().Tools.Where(t => t.Id.Name.Value == "read"))
         {
-            admin.Allow(reporting.Role, read.Id, []);
-            admin.Allow(development.Role, read.Id, []);
+            host.Admin.Allow(reporting.Role, read.Id, []);
+            host.Admin.Allow(development.Role, read.Id, []);
         }
 
-        admin.Allow(development.Role, new(new("jira"), new("transition")), [new(new("status"), ["Done"])]);
+        host.Admin.Allow(development.Role, new(new("jira"), new("transition")), [new(new("status"), ["Done"])]);
         Assert.Equal(["jira__read", "wiki__read"], (await reporter.ListToolsAsync()).Select(t => t.Name));
         Assert.Equal(["jira__read", "jira__transition", "wiki__read"],
             (await developer.ListToolsAsync()).Select(t => t.Name));
@@ -80,13 +79,13 @@ public sealed class GatewayTests
         Assert.Equal("Open", jira.Status);
         Assert.False((await ChangeAsync(developer)).IsError);
         Assert.Equal("Done", jira.Status);
-        admin.Assign(development, false);
+        host.Admin.Assign(development, false);
         before = (jira.Requests, wiki.Requests);
         Assert.True((await ChangeAsync(developer)).IsError);
         Assert.Empty(await developer.ListToolsAsync());
         Assert.Equal(before, (jira.Requests, wiki.Requests));
-        Assert.Equal(4, admin.History().Count(e => !e.Allowed));
-        Assert.Equal("Denied", admin.History()[0].Outcome);
+        Assert.Equal(4, host.Audit.History().Count(e => !e.Allowed));
+        Assert.Equal("Denied", host.Audit.History()[0].Outcome);
     }
 
     [Fact]
@@ -100,15 +99,15 @@ public sealed class GatewayTests
         var id = new AgentId("reports");
         await using var client = await ClientAsync(host.Endpoint, token);
         var before = jira.Requests;
-        host.Admin.Suspend(id, true);
+        host.Accounts.Suspend(id, true);
         await Assert.ThrowsAnyAsync<Exception>(() => ReadAsync(client, "jira"));
         Assert.Equal(before, jira.Requests);
-        var next = host.Admin.Rotate(id);
+        var next = host.Accounts.Rotate(id);
         await host.RestartAsync();
         Assert.Contains(id, host.Admin.Read().Suspended);
         using var suspended = host.Client(next);
         Assert.Equal(HttpStatusCode.Unauthorized, (await suspended.PostAsync("/mcp", null)).StatusCode);
-        host.Admin.Suspend(id, false);
+        host.Accounts.Suspend(id, false);
         using var old = host.Client(token);
         Assert.Equal(HttpStatusCode.Unauthorized, (await old.PostAsync("/mcp", null)).StatusCode);
         await using var connected = await ClientAsync(host.Endpoint, next);

@@ -17,10 +17,10 @@ public sealed class DraftTests
         await host.StartAsync();
         var token = await host.RegisterAsync(jira);
         using var admin = host.Client(host.OperatorToken);
-        using var other = host.Client(host.Admin.Issue(new(new("other"), "Administrator")));
-        var reader = host.Admin.Issue(new(new("viewer"), "ReadOnly"));
+        using var other = host.Client(host.Accounts.Issue(new(new("other"), "Administrator")));
+        var reader = host.Accounts.Issue(new(new("viewer"), "ReadOnly"));
         using var viewer = host.Client(reader);
-        var independent = host.Admin.Create(new("independent"));
+        var independent = host.Accounts.Create(new("independent"));
         host.Admin.Assign(new(new("independent"), new("audit"), new("CORE")), true);
         host.Admin.Allow(new("audit"), new(new("jira"), new("read")), []);
         var before = jira.Requests;
@@ -46,7 +46,7 @@ public sealed class DraftTests
         await using var agent = await GatewayTests.ClientAsync(host.Endpoint, token);
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(agent, "jira"));
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(path + "/publish", null)).StatusCode);
-        Assert.Equal("Publish policy", host.Admin.Changes()[0].Action);
+        Assert.Equal("Publish policy", host.Audit.Changes()[0].Action);
         Assert.Equal("Access denied.", await GatewayTests.ReadAsync(agent, "jira"));
         await using var second = await GatewayTests.ClientAsync(host.Endpoint, independent);
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(second, "jira"));

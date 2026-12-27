@@ -19,7 +19,7 @@ public sealed class AccessReportTests
         await using var host = new GatewayHost { Clock = clock };
         await host.StartAsync();
         var token = await host.RegisterAsync(jira);
-        using var viewer = host.Client(host.Admin.Issue(new(new("viewer"), "ReadOnly")));
+        using var viewer = host.Client(host.Accounts.Issue(new(new("viewer"), "ReadOnly")));
         var agent = new AgentId("reports");
         var extra = new Assignment(agent, new("secondary"), new("CORE")) { Expires = clock.Now.AddHours(1) };
         host.Admin.Allow(extra.Role, new(new("jira"), new("read")), []);
@@ -41,13 +41,13 @@ public sealed class AccessReportTests
         await host.RestartAsync();
         var original = host.Admin.Read().Assignments.Single(a => a.Role.Value == "reporting");
         host.Admin.Assign(original, true);
-        Assert.Equal("Grant", Assert.Single(host.Admin.AccessReview(30).Entries, r => r.Usage.Count == 1).Kind);
+        Assert.Equal("Grant", Assert.Single(host.Audit.AccessReview(30).Entries, r => r.Usage.Count == 1).Kind);
         host.Admin.Allow(original.Role, new(new("jira"), new("read")), []);
-        host.Admin.Remove(agent);
-        host.Admin.Create(agent);
+        host.Accounts.Remove(agent);
+        host.Accounts.Create(agent);
         host.Admin.Assign(original, true);
-        host.Admin.Suspend(agent, true);
-        Assert.All(host.Admin.AccessReview(30).Entries, r =>
+        host.Accounts.Suspend(agent, true);
+        Assert.All(host.Audit.AccessReview(30).Entries, r =>
         {
             Assert.False(r.Effective);
             Assert.Null(r.Usage.LastUsed);
@@ -60,19 +60,19 @@ public sealed class AccessReportTests
         var clock = new TestClock { Now = DateTimeOffset.UtcNow.AddDays(2) };
         await using var host = new GatewayHost { Clock = clock };
         await host.StartAsync();
-        Assert.True(host.Admin.AccessReview(1).Complete);
+        Assert.True(host.Audit.AccessReview(1).Complete);
         var log = host.Resolve<IAuditTrail>();
         log.Append(new CallRecord(clock.Now.AddHours(-2), new("reports"), new(new("jira"), new("read")),
             true, "Succeeded", TimeSpan.FromSeconds(1)));
-        var legacy = host.Admin.AccessReview(1);
+        var legacy = host.Audit.AccessReview(1);
         Assert.True(legacy.HasUnattributed);
         Assert.False(legacy.Complete);
         Assert.Equal(1, log.Purge(clock.Now.AddHours(-1)));
-        var purged = host.Admin.AccessReview(1);
+        var purged = host.Audit.AccessReview(1);
         Assert.False(purged.HasUnattributed);
         Assert.False(purged.Complete);
         clock.Now = clock.Now.AddDays(1);
-        Assert.True(host.Admin.AccessReview(1).Complete);
+        Assert.True(host.Audit.AccessReview(1).Complete);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class AccessReportTests
         await using var host = new GatewayHost();
         await host.StartAsync();
         var token = await host.RegisterAsync(jira);
-        using var viewer = host.Client(host.Admin.Issue(new(new("viewer"), "ReadOnly")));
+        using var viewer = host.Client(host.Accounts.Issue(new(new("viewer"), "ReadOnly")));
         using var admin = host.Client(host.OperatorToken);
         var agent = new AgentId("reports");
         var read = new ToolId(new("jira"), new("read"));
@@ -93,7 +93,7 @@ public sealed class AccessReportTests
             [new(new("project"), "CORE", TypeCode.String)], "Allow")]));
         await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(client, "jira"));
-        var report = host.Admin.AccessReview(7);
+        var report = host.Audit.AccessReview(7);
         var granted = report.Entries.Single(e => e.Target == "reporting/jira__read");
         var body = new { report.Revision, days = 7, versions = new[] { granted.Version } };
         const string endpoint = "/api/access-review/drafts";
@@ -105,12 +105,12 @@ public sealed class AccessReportTests
         var publish = "/api/drafts/" + preview.Id + "/publish";
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync(publish, null)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(publish, null)).StatusCode);
-        var saved = host.Admin.Changes()[0].Review!;
+        var saved = host.Audit.Changes()[0].Review!;
         Assert.Equal(preview.Id, saved.DraftId);
         Assert.Equal(granted.Version, Assert.Single(saved.Report.Entries).Version);
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(client, "jira"));
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(endpoint, body)).StatusCode);
-        var updated = host.Admin.AccessReview(7);
+        var updated = host.Audit.AccessReview(7);
         var remaining = updated.Entries.Single(e => e.Target == "reports/secondary/CORE");
         var remove = body with { Revision = updated.Revision, versions = [remaining.Version] };
         var blocked = await (await admin.PostAsJsonAsync(endpoint, remove)).Content.ReadFromJsonAsync<PolicyPreview>();
@@ -134,7 +134,7 @@ public sealed class AccessReportTests
         host.Admin.Review(tool, true);
         var member = host.Admin.Read().Assignments.Single() with { Expires = clock.Now.AddHours(2) };
         host.Admin.Assign(member, true);
-        var report = host.Admin.AccessReview(1);
+        var report = host.Audit.AccessReview(1);
         var editor = host.Resolve<Selur.McpGateway.Abstractions.Application.IPolicyEditor>();
         var versions = report.Entries.Select(e => e.Version).ToImmutableArray();
         Assert.Throws<ConflictException>(() => editor.StageReview(report.Revision, 1, versions, clock.Now.AddHours(3)));
@@ -147,12 +147,12 @@ public sealed class AccessReportTests
         Assert.Single(second.Approvals);
         host.Admin.Assign(member, true);
         Assert.Throws<ConflictException>(() => editor.Publish(second.Id));
-        var fresh = host.Admin.AccessReview(1);
+        var fresh = host.Audit.AccessReview(1);
         var next = editor.StageReview(fresh.Revision, 1, [.. fresh.Entries.Select(e => e.Version)], until);
         editor.Publish(next.Id);
-        Assert.All(host.Admin.AccessReview(1).Entries, r => Assert.Equal(until, r.Expires));
+        Assert.All(host.Audit.AccessReview(1).Entries, r => Assert.Equal(until, r.Expires));
         clock.Now = until;
-        Assert.Empty(host.Admin.AccessReview(1).Entries);
+        Assert.Empty(host.Audit.AccessReview(1).Entries);
         Assert.Equal(0, jira.Invocations);
     }
 }

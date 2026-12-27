@@ -36,14 +36,13 @@ public sealed class RestTests
         await rest.StartAsync();
         await using var host = new GatewayHost();
         await host.StartAsync();
-        var admin = host.Admin;
-        var token = admin.Create(new("reports"));
+        var token = host.Accounts.Create(new("reports"));
         using var op = host.Client(host.OperatorToken);
         var source = new SourceId("tracker");
         var request = new ImportRequest(Fixture, source.Value, rest.Urls.Single(), "summary", "project",
-            ["project", "openCount"], key, admin.Read().Revision);
+            ["project", "openCount"], key, host.Admin.Read().Revision);
         Assert.Equal(HttpStatusCode.NoContent, (await op.PostAsJsonAsync("/api/openapi", request)).StatusCode);
-        admin.Assign(new(new("reports"), new("reporting"), new("CORE")), true);
+        host.Admin.Assign(new(new("reports"), new("reporting"), new("CORE")), true);
         await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
         async Task<string> ReadAsync(string project)
         {
@@ -53,25 +52,25 @@ public sealed class RestTests
         Assert.Empty(await client.ListToolsAsync());
         Assert.Equal("Access denied.", await ReadAsync("CORE"));
         var tool = new ToolId(source, new("summary"));
-        admin.Allow(new("reporting"), tool, []);
+        host.Admin.Allow(new("reporting"), tool, []);
         Assert.Single(await client.ListToolsAsync());
         Assert.Equal("Access denied.", await ReadAsync("OTHER"));
         Assert.Equal(0, calls);
         Assert.Equal("""{"openCount":5,"project":"CORE"}""", await ReadAsync("CORE"));
         Assert.Equal(1, calls);
         key = Guid.NewGuid().ToString("N");
-        await admin.RefreshAsync(source, new(key), default);
+        await host.Catalog.RefreshAsync(source, new(key), default);
         missing = true;
         Assert.Equal("Service response withheld.", await ReadAsync("CORE"));
-        Assert.Equal("Response withheld", admin.History()[0].Outcome);
-        var changed = request with { Document = Fixture.Replace("/projects", "/boards"), Key = null, Revision = admin.Read().Revision };
+        Assert.Equal("Response withheld", host.Audit.History()[0].Outcome);
+        var changed = request with { Document = Fixture.Replace("/projects", "/boards"), Key = null, Revision = host.Admin.Read().Revision };
         var preview = await op.PostAsJsonAsync("/api/openapi/preview", changed);
         Assert.Contains("reporting", await preview.Content.ReadAsStringAsync());
-        Assert.Single(admin.Read().Grants);
+        Assert.Single(host.Admin.Read().Grants);
         Assert.Equal(HttpStatusCode.Conflict, (await op.PostAsJsonAsync("/api/openapi", changed with { Revision = 0 })).StatusCode);
-        Assert.Single(admin.Read().Grants);
+        Assert.Single(host.Admin.Read().Grants);
         Assert.Equal(HttpStatusCode.NoContent, (await op.PostAsJsonAsync("/api/openapi", changed)).StatusCode);
-        Assert.Empty(admin.Read().Grants);
+        Assert.Empty(host.Admin.Read().Grants);
         Assert.Equal("Access denied.", await ReadAsync("CORE"));
         Assert.Equal(2, calls);
         host.AssertNotPersisted(key);

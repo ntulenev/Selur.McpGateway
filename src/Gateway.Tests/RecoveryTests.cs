@@ -24,11 +24,11 @@ public sealed class RecoveryTests
                 await using var restored = new GatewayHost();
                 restored.Restore(backup);
                 await restored.StartAsync();
-                Assert.Single(restored.Admin.History());
+                Assert.Single(restored.Audit.History());
                 Assert.Single(restored.Admin.Read().Grants);
                 await using var client = await GatewayTests.ClientAsync(restored.Endpoint, token);
                 Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(client, "jira"));
-                restored.Admin.Remove(new("reports"));
+                restored.Accounts.Remove(new("reports"));
             }
         }
         finally

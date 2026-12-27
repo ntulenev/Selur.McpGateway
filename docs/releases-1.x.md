@@ -398,3 +398,12 @@ sweep releases expired snapshots even if the operator never returns. Published r
 retain only the revision, comparison ID and inverse edits. Saved proposals stay in SQLite.
 
 SEL007 now checks array elements and nested generic arguments in route parameters.
+
+## 1.15.4 · Use-case boundaries
+
+Account management, catalog discovery, approvals, audit queries and direct policy edits
+now use separate application interfaces. Each route requests only the relevant service.
+The SQLite adapters share a single transaction coordinator for revisions, activity and
+policy history. The HTTP endpoints, key protection purpose and database format stay unchanged.
+Projects compiling directly against the implementation assemblies must use the narrower
+interfaces. The gateway distribution contains no client SDK.

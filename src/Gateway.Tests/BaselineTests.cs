@@ -17,7 +17,7 @@ public sealed class BaselineTests
         await host.StartAsync();
         await host.RegisterAsync(jira);
         using var admin = host.Client(host.OperatorToken);
-        using var viewer = host.Client(host.Admin.Issue(new(new("viewer"), "ReadOnly")));
+        using var viewer = host.Client(host.Accounts.Issue(new(new("viewer"), "ReadOnly")));
         var role = new RoleId("reporting");
         var transition = new ToolId(new("jira"), new("transition"));
         void Permit(params string[] values)
@@ -77,7 +77,7 @@ public sealed class BaselineTests
         await using var host = new GatewayHost { Clock = clock };
         await host.StartAsync();
         await host.RegisterAsync(jira);
-        await host.Admin.ConnectAsync(new(new("wiki"), new(wiki.Endpoint)), new(wiki.Key), default);
+        await host.Catalog.ConnectAsync(new(new("wiki"), new(wiki.Endpoint)), new(wiki.Key), default);
         var role = new RoleId("reporting");
         var transition = new ToolId(new("jira"), new("transition"));
         var read = new ToolId(new("wiki"), new("read"));

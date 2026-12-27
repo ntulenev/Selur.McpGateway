@@ -134,7 +134,7 @@ public sealed class LatencyTests
         await rest.StartAsync();
         await using var host = new GatewayHost();
         await host.StartAsync();
-        var token = host.Admin.Create(new("worker"));
+        var token = host.Accounts.Create(new("worker"));
         using var op = host.Client(host.OperatorToken);
         var fixture = write ? File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "transition.json")) : RestTests.Fixture;
         var input = new ImportRequest(fixture, "tracker", rest.Urls.Single(), operation, "project",
@@ -159,8 +159,8 @@ public sealed class LatencyTests
             if (write)
             {
                 Assert.True((await client.CallToolAsync(tool, arguments)).IsError);
-                var approval = Assert.Single(host.Admin.Waiting(false));
-                host.Admin.Decide(Guid.Parse(approval.Id), true, "Verified");
+                var approval = Assert.Single(host.Reviews.Waiting(false));
+                host.Reviews.Decide(Guid.Parse(approval.Id), true, "Verified");
             }
             var start = Stopwatch.GetTimestamp();
             var response = await client.CallToolAsync(tool, arguments);
