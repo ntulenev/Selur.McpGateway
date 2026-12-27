@@ -31,13 +31,21 @@ public sealed record TemplateImport(
     /// <summary>
     /// Reads the exact file format without optional or unknown controls.
     /// </summary>
-    public RoleTemplate Read()
+    public RoleTemplate Read() => ReadFile(Template).ToTemplate();
+
+    /// <summary>
+    /// Reads the original file before a browser can discard duplicate properties.
+    /// </summary>
+    /// <param name="input">
+    /// The unmodified JSON document from the operator.
+    /// </param>
+    public static RoleTemplateResponse ReadFile(JsonElement input)
     {
         try
         {
-            if (Template.ValueKind == JsonValueKind.Object &&
-                Template.Deserialize<RoleTemplateResponse>(_format) is { } file)
-                return file.ToTemplate();
+            if (input.ValueKind == JsonValueKind.Object &&
+                input.Deserialize<RoleTemplateResponse>(_format) is { } file)
+                return file;
         }
         catch (JsonException error)
         {

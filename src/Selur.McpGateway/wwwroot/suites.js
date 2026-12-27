@@ -1,3 +1,4 @@
+import { parsePolicyJson } from "./policy-json.js";
 export function createSuites({ show, field, fields, view, dialog, request }) {
   const { node, button } = view;
   return async function suites() {
@@ -38,7 +39,7 @@ export function createSuites({ show, field, fields, view, dialog, request }) {
           current ? "Edit " + current.name : "New test suite",
           "Save suite",
           async () => {
-            const body = JSON.parse(input.value);
+            const body = parsePolicyJson(input.value);
             if (
               current &&
               (body.name !== current.name || body.version !== current.version)

@@ -1,3 +1,4 @@
+import { parsePolicyJson } from "./policy-json.js";
 import { createView } from "./view.js";
 import { createEditor } from "./editor.js";
 import { createDirectory } from "./directory.js";
@@ -57,7 +58,7 @@ export function createConsole(document, window) {
         Authorization: "Bearer " + token,
         "Content-Type": "application/json",
       },
-      body: data ? JSON.stringify(data) : undefined,
+      body: data instanceof Blob ? data : JSON.stringify(data),
     });
     const permission = response.headers.get("X-Selur-Permission");
     if (permission) {
@@ -68,12 +69,18 @@ export function createConsole(document, window) {
     if (response.status === 403)
       throw new Error("Your operator role does not allow this action.");
     if (!response.ok) {
+      if (path === "role-templates/inspect" && response.status === 400)
+        throw new Error(
+          "Check the role file for invalid JSON, duplicate properties or missing fields.",
+        );
       if (response.status === 401)
         throw new Error("The operator token was not accepted.");
       const problem = await response.json().catch(() => ({}));
       throw new Error(problem.detail || "Could not complete the request.");
     }
-    return response.status === 204 ? null : response.json();
+    if (response.status === 204) return null;
+    if (path === "suites") return parsePolicyJson(await response.text());
+    return response.json();
   }
 
   async function load() {
