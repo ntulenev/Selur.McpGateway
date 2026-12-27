@@ -75,6 +75,7 @@ public sealed class TemplateTests
             original with { Version = 2 }, original with { Grants = [grant, grant] },
             original with { Grants = [grant with { Review = true }] },
             original with { Grants = [grant with { Projection = ["result"] }] },
+            original with { Grants = [grant with { Expires = TestClock.UtcMilliseconds().AddHours(1).AddTicks(1) }] },
             original with { Grants = [grant with { Expires = DateTimeOffset.UtcNow.AddDays(-1) }] }
         })
             Assert.False((await author.PostAsJsonAsync(url, data with { template = invalid })).IsSuccessStatusCode);

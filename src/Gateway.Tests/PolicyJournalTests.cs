@@ -22,7 +22,7 @@ public sealed class PolicyJournalTests
         var viewerToken = host.Accounts.Issue(new(new("reader"), "ReadOnly"));
         var membership = Assert.Single(host.Admin.Read().Assignments);
         for (var i = 0; i < 26; i++)
-            host.Admin.Assign(membership with { Expires = DateTimeOffset.UtcNow.AddDays(i + 1) }, true);
+            host.Admin.Assign(membership with { Expires = TestClock.UtcMilliseconds().AddDays(i + 1) }, true);
         await host.RestartAsync();
         var editor = host.Resolve<IPolicyEditor>();
         var page = editor.History(new(Agent: "reports", Role: "reporting"));
