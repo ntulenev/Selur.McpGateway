@@ -7,7 +7,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Build version** — `/version`, also visible on the sign-in screen and in the console
 - **Liveness** — `/health`
 
-[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage)
+[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Roadmap to 1.0](docs/roadmap.md)
 
 ## Backoffice
 
@@ -112,7 +112,7 @@ The server stores the agent, recognized tool, decision, outcome, UTC timestamp a
 
 This MVP targets a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
 
-General response filtering, approvals, temporary grants, quotas and OpenAPI conversion are future work. The service has no built-in OAuth authorization server, distributed policy cache or audit retention job.
+The [roadmap to 1.0](docs/roadmap.md) proposes recovery and emergency access controls first, followed by operator audit, temporary grants, approvals, quotas, response filtering and operational tooling. OpenAPI conversion is a separate post-1.0 proposal. The service has no built-in OAuth authorization server, distributed policy cache or audit retention job.
 
 ## Development
 
