@@ -3,8 +3,9 @@
 **Delivered through 1.5.0** · [Release notes and verification](releases-1.x.md) describe the
 supported profiles, upgrade steps and pilot limits. The sections below preserve the original
 acceptance criteria for each branch. The [1.0.0 baseline](release-1.0.0.md) provided temporary
-grants, approvals, quotas and response filtering. Further work depends on
-[deployment evidence](#decisions-that-need-deployment-evidence).
+grants, approvals, quotas and response filtering. See the [roadmap after 1.5.0](roadmap-after-1.5.md)
+for the next proposed releases and the [open decisions](#decisions-that-need-deployment-evidence)
+for larger deployment changes.
 
 | Version | Operator outcome | Decision before release |
 | --- | --- | --- |
