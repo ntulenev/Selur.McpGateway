@@ -179,6 +179,9 @@ internal static class AdminEndpoints
             editor.Revert(revision, [.. keys]));
         var proposals = api.MapGroup("/proposals").RequireAuthorization(policy =>
             policy.RequireClaim(System.Security.Claims.ClaimTypes.NameIdentifier));
+        proposals.MapPost("/{id:guid}/{version:long}/review", (Guid id, long version, IPolicyEditor editor) =>
+            editor.ReviewRequest(id, version));
+
         proposals.MapGet("/inbox", (IPolicyEditor editor) => editor.Inbox());
         proposals.MapPost("/{id:guid}/{version:long}/submit", (Guid id, long version, IPolicyEditor editor) =>
         {

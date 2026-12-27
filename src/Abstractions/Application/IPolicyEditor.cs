@@ -190,4 +190,15 @@ public interface IPolicyEditor
     /// The requested transition.
     /// </param>
     void Respond(Guid id, long version, string action);
+
+    /// <summary>
+    /// Compares a submitted request for a second administrator.
+    /// </summary>
+    /// <param name="id">
+    /// The proposal identifier.
+    /// </param>
+    /// <param name="version">
+    /// The submitted version.
+    /// </param>
+    PolicyPreview ReviewRequest(Guid id, long version);
 }

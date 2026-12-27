@@ -11,4 +11,11 @@ namespace Selur.McpGateway.Models.Access;
 /// </param>
 public sealed record ProposalReference(
     Guid Id,
-    long Version);
+    long Version)
+{
+
+    /// <summary>
+    /// Gets the author whose submitted version requires a peer.
+    /// </summary>
+    public string? Author { get; init; }
+}

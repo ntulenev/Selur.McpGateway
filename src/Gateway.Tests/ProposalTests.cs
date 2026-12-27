@@ -110,4 +110,48 @@ public sealed class ProposalTests
         Assert.Empty((await other.GetFromJsonAsync<Proposal[]>(inbox))!);
         Assert.Equal(revision, host.Admin.Read().Revision);
     }
+
+    [Fact]
+    public async Task OnlyOneEligiblePeerCanCommitTheReviewedVersionAsync()
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        host.Admin.Create(new("reports"));
+        using var author = host.Client(host.Admin.Issue(new(new("author"), "Administrator")));
+        using var first = host.Client(host.Admin.Issue(new(new("first"), "Administrator")));
+        using var second = host.Client(host.Admin.Issue(new(new("second"), "Administrator")));
+        using var retired = host.Client(host.Admin.Issue(new(new("retired"), "Administrator")));
+        var item = await SaveAsync(author, host.Admin.Read().Revision);
+        var path = "/api/proposals/" + item.Id + "/";
+        (await author.PostAsync(path + "1/submit", null)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await author.PostAsync(path + "2/review", null)).StatusCode);
+        async Task<string> PreviewAsync(HttpClient client, int version)
+        {
+            var reply = await client.PostAsync(path + version + "/review", null);
+            var result = await reply.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreview>();
+            Assert.Equal("author", result!.Proposal!.Author);
+            return "/api/drafts/" + result.Id + "/publish";
+        }
+        var stale = await PreviewAsync(first, 2);
+        var removed = await PreviewAsync(retired, 2);
+        host.Admin.SaveSuite(new("scope", 0, true, [new(new("reports"), new(new("jira"), new("read")), [], "Deny")]));
+        Assert.Equal(HttpStatusCode.Conflict, (await first.PostAsync(stale, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await first.PostAsync(path + "2/review", null)).StatusCode);
+        host.Admin.RevokeOperator(new("retired"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await retired.PostAsync(removed, null)).StatusCode);
+        (await author.PostAsync(path + "2/actions/withdraw", null)).EnsureSuccessStatusCode();
+        (await author.PostAsync(path + "3/submit", null)).EnsureSuccessStatusCode();
+        var revision = host.Admin.Read().Revision;
+        var a = await PreviewAsync(first, 4);
+        var b = await PreviewAsync(second, 4);
+        var results = await Task.WhenAll(first.PostAsync(a, null), second.PostAsync(b, null));
+        Assert.Single(results, r => r.StatusCode == HttpStatusCode.NoContent);
+        Assert.Single(results, r => r.StatusCode == HttpStatusCode.Conflict);
+        await host.RestartAsync();
+        Assert.Equal(revision + 1, host.Admin.Read().Revision);
+        Assert.Single(host.Admin.Read().Assignments);
+        var change = host.Admin.Changes()[0];
+        Assert.Contains(change.Actor, new[] { "first", "second" });
+        Assert.Contains("submitted by author", change.Target);
+    }
 }

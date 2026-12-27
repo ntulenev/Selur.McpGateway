@@ -82,11 +82,29 @@ public sealed class ProposalStore : IProposalStore
     /// <param name="reference">
     /// The compared proposal.
     /// </param>
+    /// <param name="preview">
+    /// The comparison accepted for publication.
+    /// </param>
     /// <param name="now">
     /// The publication time.
     /// </param>
-    internal static void Consume(SqliteTransaction tx, ICurrentOperator actor, ProposalReference reference, DateTimeOffset now)
+    internal static void Consume(SqliteTransaction tx, ICurrentOperator actor, ProposalReference reference,
+        PolicyPreview preview, DateTimeOffset now)
     {
+        if (reference.Author != null)
+        {
+            var pending = tx.Query("""
+                SELECT p.* FROM proposals p JOIN operators a ON a.registration=p.owner AND a.id=p.author
+                JOIN operators b ON b.registration=$p2 AND b.id=$p3
+                WHERE p.id=$p0 AND p.version=$p1 AND p.status='Submitted' AND a.registration<>b.registration
+                AND a.permission=$p4 AND b.permission=$p4 AND p.author=$p5
+                """, Read, reference.Id.ToString("N"), reference.Version, actor.Registration, actor.Name,
+                OperatorAccount.ADMIN, reference.Author).SingleOrDefault();
+            var basis = pending?.Submission ?? throw new ConflictException("Request or reviewer no longer available.");
+            basis.Verify(tx.Revision(), preview, now);
+            tx.Execute("DELETE FROM proposals WHERE id=$p0", reference.Id.ToString("N"));
+            return;
+        }
         if (tx.Execute("""
             DELETE FROM proposals WHERE id=$p0 AND version=$p1 AND owner=$p2 AND updated>$p3 AND status<>'Submitted'
             """, reference.Id.ToString("N"), reference.Version, actor.Registration,

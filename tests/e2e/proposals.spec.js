@@ -52,4 +52,46 @@ test("named administrator saves and reopens a private change", async ({
   await click("Done");
   await click("Proposals");
   await expect(page.getByRole("dialog")).toContainText("No saved proposals");
+  await click("Close");
+  const peer = (
+    await post("operators", { name: "peer-admin", permission: "Administrator" })
+  ).token;
+  const live = await (
+    await request.get("/api/state", {
+      headers: { Authorization: "Bearer " + author },
+    })
+  ).json();
+  const proposal = await post(
+    "drafts",
+    {
+      revision: live.revision,
+      edits: [
+        {
+          kind: "assignment",
+          enabled: true,
+          assignment: {
+            agent: "proposal-agent",
+            role: "author-role",
+            project: "OTHER",
+          },
+        },
+      ],
+    },
+    author,
+  );
+  await post("proposals/save/" + proposal.id, { title: "Peer test" }, author);
+  await click("Proposals");
+  await page.getByText("Peer test · v1").click();
+  await click("Submit for review");
+  await page.locator("#submit").click();
+  await expect(page.getByRole("dialog")).toContainText("Submitted");
+  await page.reload();
+  await login(peer);
+  await click("Proposals");
+  await click("Change requests");
+  await page.getByText("Peer test · v2").click();
+  await click("Review policy");
+  await expect(page.getByRole("dialog")).toContainText("Submitted by author");
+  await click("Approve and publish");
+  await expect(page.getByRole("dialog")).toContainText("Policy published");
 });

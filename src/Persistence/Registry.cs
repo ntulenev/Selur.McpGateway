@@ -494,6 +494,8 @@ public sealed class Registry : IRegistry, ISecretStore
         }
         if (draft.Preview.Proposal is { } saved)
             target += $" | proposal {saved.Id:N} v{saved.Version}";
+        if (draft.Preview.Proposal?.Author is string author)
+            target += $" | submitted by {author}";
         return Write("Publish policy", target, tx =>
         {
             var now = _clock.GetUtcNow();
@@ -513,7 +515,7 @@ public sealed class Registry : IRegistry, ISecretStore
                 throw new ConflictException("Permissions or pending approvals changed. Review again.");
             }
             if (draft.Preview.Proposal is { } reference)
-                ProposalStore.Consume(tx, _actor, reference, now);
+                ProposalStore.Consume(tx, _actor, reference, draft.Preview, now);
             foreach (var edit in draft.Edits)
             {
                 if (edit.Assignment is { } member)
@@ -535,7 +537,7 @@ public sealed class Registry : IRegistry, ISecretStore
                     SaveGrant(tx, draft.After.Grants.Single(g => g.Role == edit.Role && g.Tool.Id == edit.Tool));
                 }
             }
-        }, draft.Preview.Review, draft.Edits);
+        }, draft.Preview.Review, draft.Edits, draft.Preview.Proposal);
     }
 
     /// <inheritdoc/>
@@ -773,7 +775,7 @@ public sealed class Registry : IRegistry, ISecretStore
     }
 
     private long Write(string action, string target, Action<SqliteTransaction> change,
-        ReviewEvidence? review = null, ImmutableArray<PolicyEdit> edits = default)
+        ReviewEvidence? review = null, ImmutableArray<PolicyEdit> edits = default, ProposalReference? proposal = null)
     {
         using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
@@ -786,6 +788,12 @@ public sealed class Registry : IRegistry, ISecretStore
                 _clock.GetUtcNow().ToString("O"), _actor.Name, action, target,
                 review == null ? null : JsonSerializer.Serialize(review));
             var revision = tx.Revision();
+            if (proposal?.Author != null)
+                tx.Execute("""
+                    INSERT INTO proposal_activity(proposal,version,author,actor,action,at,revision)
+                    VALUES ($p0,$p1,$p2,$p3,'Published',$p4,$p5)
+                    """, proposal.Id.ToString("N"), proposal.Version, proposal.Author, _actor.Name,
+                    _clock.GetUtcNow().ToUnixTimeMilliseconds(), revision);
             if (before != null)
             {
                 foreach (var edit in edits)
