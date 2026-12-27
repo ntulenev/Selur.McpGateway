@@ -13,6 +13,7 @@ export function createDirectory(
   inspector,
   send,
   notify,
+  request,
 ) {
   const { node, button, group, title, section, table } = view;
   const { explore } = explorer;
@@ -150,8 +151,12 @@ export function createDirectory(
 
   function services(state) {
     const rows = state.services.map((s) => [
-      node("strong", s.source+(s.disabled?" · Suspended":"")),
-      node("span",s.endpoint+(s.discovered?" · "+new Date(s.discovered).toLocaleString():"")),
+      node("strong", s.source + (s.disabled ? " · Suspended" : "")),
+      node(
+        "span",
+        s.endpoint +
+          (s.discovered ? " · " + new Date(s.discovered).toLocaleString() : ""),
+      ),
       String(state.tools.filter((t) => t.source === s.source).length),
       group(
         button("Rediscover", async (event) => {
@@ -168,7 +173,8 @@ export function createDirectory(
           }
         }),
         budget(state.capacity, s.source, true),
-        button("Manage",()=>editor.destination(s)),button("Rotate key", () => editor.service(s.source)),
+        button("Manage", () => editor.destination(s)),
+        button("Rotate key", () => editor.service(s.source)),
       ),
     ]);
     const header = title(
@@ -375,10 +381,98 @@ export function createDirectory(
     ];
   }
 
+  function metrics(rows) {
+    return [
+      title(
+        "Metrics",
+        "Completed dispatches across retained history. Failures include withheld and uncertain results.",
+      ),
+      table(
+        ["Service", "Calls", "Failures", "Failure rate", "Mean duration"],
+        rows.map((row) => [
+          node("strong", row.source),
+          String(row.calls),
+          String(row.failures),
+          ((100 * row.failures) / row.calls).toFixed(1) + "%",
+          row.averageMs.toFixed(2) + " ms",
+        ]),
+        "No completed calls",
+        "Service statistics appear after the first dispatch.",
+      ),
+    ];
+  }
   function audit(entries) {
+    const paging = node("section", null, "paging");
+    const query = node("input");
+    query.placeholder = "Search all history";
+    query.maxLength = 128;
+    query.setAttribute("aria-label", "Search all history");
+    const archive = node("div");
+    let page = [],
+      term = "";
+    const download = (rows) => {
+      const a = node("a");
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" }),
+      );
+      a.download = "selur-audit.json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    async function load(older) {
+      const params = new URLSearchParams({ query: term });
+      if (older) params.set("before", page.at(-1).sequence);
+      try {
+        page = await request("audit?" + params);
+        archive.replaceChildren(
+          table(
+            ["Time", "Reference", "Agent", "Tool", "Outcome"],
+            page.map((e) => [
+              new Date(e.timestamp).toLocaleString(),
+              code(e.correlation),
+              e.agent,
+              e.tool,
+              e.outcome,
+            ]),
+            "No matching calls",
+            "Try another search.",
+          ),
+          group(
+            ...(page.length
+              ? [button("Export page", () => download(page), "open")]
+              : []),
+            ...(page.length === 200
+              ? [button("Older calls", () => load(true), "open")]
+              : []),
+          ),
+        );
+      } catch (error) {
+        notify(error.message, true);
+      }
+    }
+    const search = () => {
+      term = query.value.trim();
+      load(false);
+    };
+    query.onkeydown = (e) => {
+      if (e.key === "Enter") search();
+    };
+    paging.append(
+      group(query, button("Search history", search, "open")),
+      archive,
+    );
+    const history = () => {
+      paging.hidden = !paging.hidden;
+      if (!paging.hidden) {
+        query.focus();
+        search();
+      }
+    };
+    paging.hidden = true;
     const header = title(
       "Audit log",
       "Latest 200 tool calls, shown in local time.",
+      button("Full history", history, "open"),
     );
     const columns = ["Time", "Agent", "Tool", "Decision", "Result", "Duration"];
     if (!entries.length)
@@ -401,6 +495,7 @@ export function createDirectory(
     });
     return [
       header,
+      paging,
       ...explore({
         key: "audit",
         label: "Search agents or tools",
@@ -528,5 +623,5 @@ export function createDirectory(
       ),
     ];
   }
-  return { approvals, operators, agents, services, access, audit };
+  return { metrics, approvals, operators, agents, services, access, audit };
 }

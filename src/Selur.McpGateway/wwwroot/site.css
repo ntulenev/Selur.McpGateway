@@ -954,3 +954,23 @@ td .actions {
 #work td code {
   overflow-wrap: anywhere;
 }
+
+.paging {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+}
+.paging .actions {
+  justify-content: flex-start;
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.paging input {
+  max-width: 24rem;
+}
+@media (max-width: 650px) {
+  nav {
+    justify-content: flex-start;
+    column-gap: 8px;
+  }
+}

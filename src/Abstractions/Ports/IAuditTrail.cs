@@ -47,4 +47,28 @@ public interface IAuditTrail
     /// The complete policy binding.
     /// </param>
     string? Reserve(CallRecord entry, DispatchIntent intent);
+
+    /// <summary>
+    /// Finds an older page by safe metadata.
+    /// </summary>
+    /// <param name="before">
+    /// Exclusive cursor, null for the newest page.
+    /// </param>
+    /// <param name="query">
+    /// Optional agent, tool or reference fragment.
+    /// </param>
+    ImmutableArray<CallRecord> Search(long? before, string? query);
+
+    /// <summary>
+    /// Summarizes retained service dispatches.
+    /// </summary>
+    ImmutableArray<ServiceMetric> Metrics();
+
+    /// <summary>
+    /// Removes resolved history before the cutoff.
+    /// </summary>
+    /// <param name="cutoff">
+    /// Exclusive retention boundary.
+    /// </param>
+    int Purge(DateTimeOffset cutoff);
 }

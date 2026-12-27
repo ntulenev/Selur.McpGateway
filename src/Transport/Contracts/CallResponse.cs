@@ -33,4 +33,9 @@ public sealed record CallResponse(
     /// Identifies a call across dispatch and recovery.
     /// </summary>
     public string Correlation { get; init; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>
+    /// Gets the stable pagination cursor.
+    /// </summary>
+    public long Sequence { get; init; }
 }

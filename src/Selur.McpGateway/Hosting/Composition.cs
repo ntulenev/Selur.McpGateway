@@ -31,7 +31,13 @@ public static class Composition
         services.AddOptions<OperatorOptions>().BindConfiguration(OperatorOptions.SECTION)
             .Validate(o => !o.BootstrapEnabled || o.Token.Length >= OperatorOptions.MIN_LENGTH && o.Token.All(c => c > ' ' && c <= '~'),
                 "Set Operator__Token to a random token of at least 32 printable characters.").ValidateOnStart();
+        const int retentionLimit = 36500;
+        services.AddHostedService<AuditMaintenance>();
         services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SECTION)
+            .Validate(o => o.RetentionDays is >= 0 and <= retentionLimit, "Invalid retention period.")
+            .Validate(o => o.KeyRing == null || Path.IsPathFullyQualified(o.KeyRing), "Set an absolute key ring path.")
+            .Validate(o => o.ApplicationName == null || !string.IsNullOrWhiteSpace(o.ApplicationName),
+                "Set a stable application name.")
             .Validate(o => !string.IsNullOrWhiteSpace(o.Path), "Set Storage__Path.").ValidateOnStart();
         services.AddOptions<McpOptions>().BindConfiguration(McpOptions.SECTION)
             .Validate(o => o.Timeout > TimeSpan.Zero && o.Timeout <= TimeSpan.FromMinutes(1),

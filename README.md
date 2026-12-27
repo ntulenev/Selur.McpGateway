@@ -6,6 +6,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Agent endpoint** — `/mcp`
 - **Build version** — `/version`, also visible on the sign-in screen and in the console
 - **Liveness** — `/health`
+- **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
 [Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Roadmap to 1.0](docs/roadmap.md)
 
@@ -141,6 +142,7 @@ a write ran without returning a result. Check the source before retrying.
 | --- | --- | --- |
 | `Operator__Token` | Required | High-entropy printable token of at least 32 characters. |
 | `Storage__Path` | `.selur/gateway.db` | SQLite database path, relative to the process working directory unless absolute. |
+| `Storage__RetentionDays` | `0` | Keep all history. A positive value up to 36500 purges older resolved entries daily. |
 | `Downstream__Timeout` | `00:00:15` | Timeout for downstream setup and execution, up to one minute. |
 | `AllowedHosts` | Loopback hostnames | Set explicitly for the hostname used by operators and clients. |
 | `ASPNETCORE_URLS` | Host default | Kestrel listener addresses. Configure a certificate for HTTPS. |
@@ -153,7 +155,7 @@ Run `dotnet Selur.McpGateway.dll` from the publish directory with an absolute, p
 
 Use loopback for local HTTP. Configure HTTPS for non-loopback connections. If a reverse proxy terminates TLS, secure its hop to Kestrel, preserve the public host and scheme, and restrict direct access. Following the [MCP HTTP transport requirements](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports), Selur rejects mismatched browser origins and separates operator and agent bearer roles. Downstream endpoints accept HTTPS or loopback HTTP without URL credentials, queries or fragments. Redirects and cookie reuse are disabled. Restrict outbound access to trusted services and protect the operator token like an administrative password.
 
-The server stores the agent, recognized tool, decision, outcome, UTC timestamp and duration for each authenticated call. Unrecognized names are recorded as unknown. The console shows the newest 200 entries. Plan retention for the underlying database. Keep request-body and authorization-header logging disabled on surrounding infrastructure.
+The server stores the agent, recognized tool, decision, outcome, UTC timestamp and duration for each authenticated call. Unrecognized names are recorded as unknown. **Audit log → Full history** searches by agent, tool and correlation ID, paginates 200 calls at a time and exports the current redacted page as JSON. **Metrics** reports retained service call counts, failures and mean duration. Retention keeps unresolved calls and the latest policy revision. Keep request-body and authorization-header logging disabled on surrounding infrastructure.
 
 See [backup, upgrade and recovery](docs/recovery.md) before changing versions or moving the gateway.
 

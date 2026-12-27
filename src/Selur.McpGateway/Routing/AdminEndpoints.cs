@@ -25,7 +25,21 @@ internal static class AdminEndpoints
         app.MapGet("/version", () => Results.Text($"v{version}"));
         var read = app.MapGroup("/api").RequireAuthorization(GatewayAuthentication.OPERATOR);
         read.MapGet("/state", (IAdministration admin) => AdminMapper.Directory(admin.Read()));
-        read.MapGet("/audit", (IAdministration admin) => admin.History().Select(AdminMapper.Call));
+        read.MapGet("/audit", (IAdministration admin, long? before, string? query) =>
+            admin.Search(before, query).Select(AdminMapper.Call));
+        read.MapGet("/metrics", (IAdministration admin) => admin.Metrics());
+        app.MapGet("/ready", (IAdministration admin) =>
+        {
+            try
+            {
+                _ = admin.Read();
+                return Results.Ok();
+            }
+            catch (Exception)
+            {
+                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            }
+        });
         read.MapGet("/changes", (IAdministration admin) => admin.Changes());
         read.MapGet("/operators", (IAdministration admin) => admin.Operators()
             .Select(o => new OperatorRequest(o.Id.Value, o.Permission)));
