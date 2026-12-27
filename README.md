@@ -8,17 +8,20 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Try the agent demo](#try-the-agent-demo) · [Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
+[Try the agent demo](#try-the-agent-demo) · [Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Request flow](#how-selur-handles-requests) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
 
 ## Try the agent demo
 
 **Can CORE ship?** The [release agent](src/Demo/ReleaseAgent) asks for open blockers and the next release window. Both servers publish a tool called `read`. The agent discovers two qualified names through a single Selur connection.
 
-```text
-OpenAI Responses API or offline replay
-                ↕
-        ReleaseAgent ──→ Selur /mcp ─┬─ issues__read   → Issues /mcp   → CORE-42 is open
-                                     └─ releases__read → Releases /mcp → 14 May, 16:00 UTC
+```mermaid
+flowchart LR
+    accTitle: ReleaseAgent checks whether CORE can ship
+    accDescr: The agent uses offline replies or the OpenAI Responses API and calls both MCP servers through Selur.
+    Model("Offline replay or<br/>OpenAI Responses API") <--> Agent["ReleaseAgent"]
+    Agent --> Gateway[["Selur /mcp"]]
+    Gateway -->|issues__read| Issues["Issues /mcp<br/>CORE-42 blocks release"]
+    Gateway -->|releases__read| Releases["Releases /mcp<br/>14 May, 16:00 UTC"]
 ```
 
 From the repository root, use the .NET 10 SDK and PowerShell 7.4 or newer. The first build may download packages. The default run uses scripted model replies and real local MCP traffic. It requires no API key, Codex installation or Selkie checkout.
@@ -38,6 +41,8 @@ $env:OPENAI_API_KEY = Read-Host 'OpenAI API key' -MaskInput
 The [runner](demo/Start-Demo.ps1) launches [Issues](src/Demo/Issues), [Releases](src/Demo/Releases) and a private Selur instance on random loopback ports. The [setup script](demo/Initialize-Selur.ps1) registers each service with a separate key, grants both reads to `reporting` and assigns that role to `reporter` for `CORE`. Only the agent's scoped token and Selur endpoint are needed for MCP.
 
 Add `-Inspect` to pause after the report. Use the temporary operator token printed to your private terminal to inspect **Services**, **Access** and **Audit log** in the backoffice. Press Enter to continue without changing the policy.
+
+The offline run ends with these lines.
 
 ```text
 Hold the 14 May 16:00 UTC release until CORE-42 is resolved.
@@ -84,7 +89,8 @@ dotnet run --project src/Selur.McpGateway --no-restore -- --urls http://127.0.0.
 
 Open [the console](http://127.0.0.1:5080/) and paste the operator token. Clear the clipboard after signing in. The console keeps the token in memory until sign-out or reload. The startup command creates a new operator token each time. For a durable installation, supply a stable random token from your deployment secret store.
 
-The database starts empty. For a self-contained exercise with two synthetic servers, run the [integration tests](docs/experiments.md). No external accounts or keys are required for the tests.
+The database starts empty. To try two synthetic servers without external accounts or keys,
+run the [offline demo](#try-the-agent-demo). It uses a separate temporary database.
 
 ### Review and reuse a policy
 
@@ -147,6 +153,68 @@ A tool call from a client using the Jira example would carry this JSON-RPC paylo
   }
 }
 ```
+
+## How Selur handles requests
+
+### Service registration and tool discovery
+
+Selur contacts the MCP server when an operator connects or refreshes a service. When an
+agent asks for tools, Selur filters the saved catalog locally. In this example, Jira
+publishes `read` and the agent sees `jira__read`.
+
+```mermaid
+sequenceDiagram
+    accTitle: Service registration and tool discovery
+    accDescr: Selur discovers two Jira tools during registration. The agent's role grants access to one of them.
+    participant Agent
+    participant Admin as Backoffice
+    participant Selur
+    participant Jira as Jira MCP
+    Admin->>Selur: Connect jira with service key
+    Selur->>Jira: tools/list
+    Jira-->>Selur: read, transition
+    Selur->>Selur: Save catalog and protected key
+    Admin->>Selur: Grant jira__read to reporting
+    Admin->>Selur: Assign reporting in CORE
+    Agent->>Selur: tools/list with agent token
+    Selur->>Selur: Filter by effective grants
+    Selur-->>Agent: jira__read
+```
+
+### Tool calls and denials
+
+A cached tool name can outlive a grant. Selur checks each call against the current
+policy. If the agent above asks for `OTHER`, the denial appears in the audit log
+and Jira receives no request. A read in `CORE` can proceed under the same grant.
+
+```mermaid
+sequenceDiagram
+    accTitle: A denied read and a successful read
+    accDescr: Selur records a denial locally for OTHER. For CORE it reserves the call, invokes Jira and records the outcome.
+    participant Agent
+    participant Selur
+    participant DB as SQLite
+    participant Jira as Jira MCP
+    Agent->>Selur: tools/call jira__read
+    Selur->>DB: Read current policy
+    DB-->>Selur: Catalog, assignments and grants
+    alt OTHER is outside the assignment
+        Selur->>DB: Record denial
+        Selur-->>Agent: Access denied
+    else CORE is in scope
+        Selur->>DB: Recheck policy, expiry and limits
+        DB-->>Selur: Pending call committed
+        Selur->>Jira: tools/call read for CORE
+        Jira-->>Selur: Tool result
+        Selur->>Selur: Apply output controls
+        Selur->>DB: Record outcome and duration
+        Selur-->>Agent: Permitted result
+    end
+```
+
+The successful path assumes capacity is available and the tool needs no review.
+See [human approval](#human-approval) for a call that needs a decision before dispatch
+and [gateway architecture](docs/architecture.md#how-a-call-reaches-a-service) for transaction boundaries.
 
 ## Import an OpenAPI operation
 
@@ -212,12 +280,40 @@ review. See [policy change review](docs/releases-1.x.md#130--policy-change-revie
 
 ### Human approval
 
-Enable **Services → Controls → Human approval** for a tool. An eligible call returns a reference without
-contacting the service. In **Approvals**, a reviewer or administrator verifies the intended operation with the
-requester using that reference. The inbox shows field names and project but hides the values. Record a
-decision and reason, then retry the exact call. Selur consumes approval once, before dispatch. The deadline
-is the earlier of ten minutes or permission expiry. Policy edits invalidate outstanding approvals. Rejected
-calls stay blocked until the review window ends. Check the audit record before considering a new write.
+Enable **Services → Controls → Human approval** for a tool. Suppose the agent also has a
+grant for `jira__transition` with `status` restricted to `Done`. The first eligible call
+returns a reference. Approval alone never sends the request to Jira.
+
+```mermaid
+sequenceDiagram
+    accTitle: One-time approval for a Jira transition
+    accDescr: A reviewer decides in the backoffice. The agent must repeat the exact call before Selur can dispatch it.
+    participant Agent
+    participant Selur
+    participant Reviewer
+    participant Jira as Jira MCP
+    Agent->>Selur: jira__transition for CORE
+    Selur-->>Agent: Approval required with reference
+    Reviewer->>Selur: Open Approvals
+    Selur-->>Reviewer: Reference, project and field names
+    Reviewer->>Selur: Record decision and reason
+    Agent->>Selur: Retry the exact call
+    Selur->>Selur: Recheck access and limits
+    alt Approved and still eligible
+        Selur->>Selur: Reserve call and consume approval
+        Selur->>Jira: tools/call transition
+        Jira-->>Selur: Tool result
+        Selur-->>Agent: Permitted result
+    else Rejected within the review window
+        Selur-->>Agent: Review rejected
+    end
+```
+
+In **Approvals**, a reviewer or administrator uses the reference to verify the operation
+with the requester. The inbox hides argument values. Approval covers one dispatch and
+expires after ten minutes or when the permission expires, whichever comes first.
+Policy edits invalidate outstanding approvals. Rejected calls stay blocked until the
+review window ends. Check the audit record before considering a new write.
 
 ### Operator notifications
 
