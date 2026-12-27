@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Text.Json;
 
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Models.Access;
@@ -249,6 +250,9 @@ internal static class AdminEndpoints
         api.MapGet("/baselines/{name}/{version:long}",
             (string name, long version, IPolicyEditor editor) =>
             RoleComparisonResponse.From(editor.CompareRole(name, version)));
+
+        api.MapPost("/role-templates/inspect",
+            (JsonElement input) => TemplateImport.ReadFile(input));
 
         api.MapPost("/role-templates/import",
             (TemplateImport input, IPolicyEditor editor) =>

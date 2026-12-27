@@ -1,3 +1,4 @@
+import { parsePolicyJson } from "./policy-json.js";
 import { createValueRule } from "./value-rule.js";
 import { qualified, supportedTool } from "./policy.js";
 
@@ -67,7 +68,7 @@ export function createPolicyEditor({
       const reply = await request("preview", "POST", {
         agent: data.agent,
         tool: data.tool,
-        arguments: JSON.parse(data.arguments),
+        arguments: parsePolicyJson(data.arguments),
       });
       result.textContent = reply.allowed
         ? "Granted by " + reply.role + " in " + reply.project + "."

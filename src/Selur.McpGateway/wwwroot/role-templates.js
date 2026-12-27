@@ -47,13 +47,8 @@ export function createTemplates({
           const file = input.files[0];
           if (!file || file.size > 1024 * 1024)
             throw new Error("Choose a JSON file smaller than 1 MiB.");
-          const text = await file.text();
-          let data;
-          try {
-            data = JSON.parse(text);
-          } catch {
-            throw new Error("Invalid JSON file.");
-          }
+          // Keep the original bytes until the strict reader checks every field.
+          const data = await request("role-templates/inspect", "POST", file);
           if (
             data?.version !== 1 ||
             !Array.isArray(data.grants) ||

@@ -38,16 +38,18 @@ async function connect(call, source, extraFields) {
   }
 }
 
-async function importFile(page, text, role, source) {
+async function chooseFile(page, text) {
   await click(page, "Role templates");
   await click(page, "Import role");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "role.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(text),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "role.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(text),
+  });
+}
+
+async function importFile(page, text, role, source) {
+  await chooseFile(page, text);
   await click(page, "Map sources");
   await page.locator("select[name=source0]").selectOption(source);
   await page.locator("#editor input[name=role]").fill(role);
@@ -114,45 +116,50 @@ test("import and baseline comparisons keep their original grant through publicat
 });
 
 for (const mode of ["empty", "unsupported", "mixed"]) {
-  test("staging filters available tools for catalog type " + mode, async ({ page }) => {
-    const state = structuredClone(directory);
-    state.grants = [];
-    state.tools =
-      mode === "empty"
-        ? []
-        : state.tools.map((t, i) => ({
-            ...t,
-            supported: mode === "mixed" && i === 0,
-          }));
-    await page.route("**/api/state", (route) =>
-      route.fulfill({
-        json: state,
-        headers: { "X-Selur-Permission": "Administrator" },
-      }),
-    );
-    await page.route("**/api/alerts", (route) =>
-      route.fulfill({ json: { pending: 0, expiring: 0, unresolved: 0 } }),
-    );
-    await openAccess(page);
-    if (mode === "unsupported")
+  test(
+    "staging filters available tools for catalog type " + mode,
+    async ({ page }) => {
+      const state = structuredClone(directory);
+      state.grants = [];
+      state.tools =
+        mode === "empty"
+          ? []
+          : state.tools.map((t, i) => ({
+              ...t,
+              supported: mode === "mixed" && i === 0,
+            }));
+      await page.route("**/api/state", (route) =>
+        route.fulfill({
+          json: state,
+          headers: { "X-Selur-Permission": "Administrator" },
+        }),
+      );
+      await page.route("**/api/alerts", (route) =>
+        route.fulfill({ json: { pending: 0, expiring: 0, unresolved: 0 } }),
+      );
+      await openAccess(page);
+      if (mode === "unsupported")
+        await expect(
+          page.getByText(/No supported tools are available/),
+        ).toBeVisible();
+      await click(page, "Stage changes");
+      const options = page.locator("#editor select[name=action] option");
+      await expect(options).toContainText(["Assign or update role"]);
+      const actions = await options.allTextContents();
+      if (mode !== "mixed") {
+        expect(actions).not.toContain("Grant or update tool");
+        expect(actions).not.toContain("Change approval");
+        return;
+      }
+      await page
+        .getByLabel("Policy action")
+        .selectOption("Grant or update tool");
+      await click(page, "Continue");
       await expect(
-        page.getByText(/No supported tools are available/),
-      ).toBeVisible();
-    await click(page, "Stage changes");
-    const options = page.locator("#editor select[name=action] option");
-    await expect(options).toContainText(["Assign or update role"]);
-    const actions = await options.allTextContents();
-    if (mode !== "mixed") {
-      expect(actions).not.toContain("Grant or update tool");
-      expect(actions).not.toContain("Change approval");
-      return;
-    }
-    await page.getByLabel("Policy action").selectOption("Grant or update tool");
-    await click(page, "Continue");
-    await expect(
-      page.locator("#editor select[name=qualified] option"),
-    ).toHaveText(["git__compare"]);
-  });
+        page.locator("#editor select[name=qualified] option"),
+      ).toHaveText(["git__compare"]);
+    },
+  );
 }
 
 test("a locally staged draft keeps both assignments when adding a change", async ({
@@ -187,4 +194,119 @@ test("a locally staged draft keeps both assignments when adding a change", async
       .map((a) => a.project)
       .sort(),
   ).toEqual(["ONE", "TWO"]);
+});
+
+test("raw role files reject duplicate choices before mapping and retain intentional empty lists", async ({
+  page,
+  request,
+}) => {
+  const call = api(request);
+  await connect(call, "portable");
+  await call("grant", {
+    role: "origin",
+    source: "portable",
+    tool: "transition",
+    rules: [{ name: "status", values: ["Done"] }],
+  });
+  const template = await call("role-templates/export", {
+    role: "origin",
+    tools: ["portable__transition"],
+  });
+  const text = JSON.stringify(template);
+  const marker = '"values":["Done"]';
+  expect(text).toContain(marker);
+  const malformed = text.replace(marker, marker + ',"values":[]');
+  const before = await call("state");
+  await openAccess(page);
+  await chooseFile(page, malformed);
+  const inspect = page.waitForResponse("**/api/role-templates/inspect");
+  await click(page, "Map sources");
+  const reply = await inspect;
+  expect(reply.status()).toBe(400);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("alert")).toContainText("duplicate properties");
+  await expect(dialog.getByText("Staged changes")).toHaveCount(0);
+  expect((await call("state")).revision).toBe(before.revision);
+  await click(page, "Cancel");
+  await importFile(
+    page,
+    text.replace(marker, '"values":[]'),
+    "other",
+    "portable",
+  );
+  await expect(dialog).toContainText("status = any scalar");
+  await click(page, "Cancel");
+});
+
+test("preview, draft comparison and saved tests preserve exact numeric limits", async ({
+  page,
+  request,
+}) => {
+  const call = api(request);
+  await connect(call, "measure", { units: { type: "number", maximum: 1 } });
+  await call("agents", { agent: "counter" });
+  await call("assign", { agent: "counter", role: "meter", project: "CORE" });
+  await call("grant", {
+    role: "meter",
+    source: "measure",
+    tool: "transition",
+    rules: [
+      { name: "status", values: ["Done"] },
+      { name: "units", values: [] },
+    ],
+  });
+  await openAccess(page);
+  const dialog = page.getByRole("dialog");
+  const number = "1.0000000000000001";
+  const args = '{"project":"CORE","status":"Done","units":' + number + "}";
+  async function fillSample() {
+    await dialog.locator("select[name=agent]").selectOption("counter");
+    await dialog
+      .locator("select[name=tool]")
+      .selectOption("measure__transition");
+    await page.getByLabel("Arguments (JSON)").fill(args);
+  }
+  await click(page, "Test access");
+  await fillSample();
+  const decision = page.waitForResponse("**/api/preview");
+  await click(page, "Check policy");
+  const result = await decision;
+  expect(result.request().postData()).toContain(number);
+  expect((await result.json()).result).toBe("Deny");
+  await expect(dialog).toContainText("Invalid input");
+  await click(page, "Cancel");
+  await click(page, "Stage changes");
+  await click(page, "Continue");
+  await dialog.locator("select[name=agent]").selectOption("counter");
+  await dialog.locator("input[name=role]").fill("meter");
+  await dialog.locator("input[name=project]").fill("OTHER");
+  await click(page, "Compare access");
+  await click(page, "Test sample");
+  await fillSample();
+  await click(page, "Check access");
+  await expect(dialog).toContainText(
+    "Live · Denied (Invalid input) → Draft · Denied (Invalid input)",
+  );
+  await click(page, "Cancel");
+  await click(page, "Policy tests");
+  await click(page, "New suite");
+  const suite =
+    '{"name":"decimal","version":0,"required":false,"cases":[{"agent":"counter","tool":"measure__transition","arguments":' +
+    args +
+    ',"expected":"Deny"}]}';
+  await page.getByLabel("Suite JSON").fill(suite);
+  const save = page.waitForResponse("**/api/suites");
+  await click(page, "Save suite");
+  expect(await (await save).text()).toContain(number);
+  await expect(dialog).toContainText("decimal · v1");
+  await click(page, "Done");
+  await click(page, "Policy tests");
+  await dialog
+    .locator(".section")
+    .filter({ hasText: "decimal · v1" })
+    .getByRole("button", { name: "Edit tests" })
+    .click();
+  await expect(page.getByLabel("Suite JSON")).toHaveValue(
+    /1\.0000000000000001/,
+  );
 });
