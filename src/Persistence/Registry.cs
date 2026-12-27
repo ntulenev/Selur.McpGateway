@@ -90,12 +90,18 @@ public sealed class Registry : IRegistry, ISecretStore
     /// <inheritdoc/>
     public AgentId? Find(string digest)
     {
+        using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
-        return tx.Query("""
-            SELECT id FROM agents WHERE suspended=0 AND
-                (digest=$p0 OR (previous_digest=$p0 AND retire_at>$p1))
-            """, r => new AgentId(r.GetString(0)), digest, _clock.GetUtcNow().ToUnixTimeMilliseconds()).SingleOrDefault();
+        using var tx = connection.BeginTransaction();
+        var now = _clock.GetUtcNow().ToUnixTimeMilliseconds();
+        var match = tx.Query("""
+            UPDATE agents SET last_used=CASE WHEN digest=$p0 THEN $p1 ELSE last_used END,
+                previous_used=CASE WHEN previous_digest=$p0 THEN $p1 ELSE previous_used END
+            WHERE suspended=0 AND (digest=$p0 OR (previous_digest=$p0 AND retire_at>$p1))
+            RETURNING id
+            """, r => new AgentId(r.GetString(0)), digest, now).SingleOrDefault();
+        tx.Commit();
+        return match;
     }
 
     /// <inheritdoc/>
@@ -655,6 +661,41 @@ public sealed class Registry : IRegistry, ISecretStore
                 """, agent.Value, window.Until.ToUnixTimeMilliseconds(), id, digest, now.ToUnixTimeMilliseconds()) != 1)
             {
                 throw new ConflictException("Unknown agent or handover already active.");
+            }
+        });
+    }
+
+    /// <inheritdoc/>
+    public CredentialActivity Credentials(AgentId agent)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        var now = _clock.GetUtcNow().ToUnixTimeMilliseconds();
+        return tx.Query("""
+            SELECT credential, last_used, previous_id, previous_used, retire_at FROM agents WHERE id=$p0
+            """, r => r["retire_at"] is long until && until > now
+                ? new CredentialActivity((string)r["credential"], r["last_used"] as long?,
+                    (string)r["previous_id"], r["previous_used"] as long?, until)
+                : new CredentialActivity((string)r["credential"], r["last_used"] as long?, null, null, null),
+            agent.Value).SingleOrDefault() ?? throw new ConflictException("Unknown agent.");
+    }
+
+    /// <inheritdoc/>
+    public void CloseHandover(AgentId agent, Guid current, bool cancel)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        Write(cancel ? "Cancel token handover" : "Finish token handover", $"{agent.Value}/{current:N}", tx =>
+        {
+            if (tx.Execute("""
+                UPDATE agents SET credential=CASE WHEN $p3 THEN previous_id ELSE credential END,
+                    digest=CASE WHEN $p3 THEN previous_digest ELSE digest END,
+                    last_used=CASE WHEN $p3 THEN previous_used ELSE last_used END,
+                    previous_id=NULL,previous_digest=NULL,previous_used=NULL,retire_at=NULL
+                WHERE id=$p0 AND credential=$p1 AND retire_at>$p2
+                """, agent.Value, current.ToString("N"), _clock.GetUtcNow().ToUnixTimeMilliseconds(), cancel) != 1)
+            {
+                throw new ConflictException("This handover is no longer active.");
             }
         });
     }

@@ -341,6 +341,13 @@ public sealed class Administration : IAdministration, IAgentIdentity
         return token;
     }
 
+    /// <inheritdoc/>
+    public CredentialActivity Credentials(AgentId agent) => _registry.Credentials(agent);
+
+    /// <inheritdoc/>
+    public void CloseHandover(AgentId agent, Guid current, bool cancel) =>
+        _registry.CloseHandover(agent, current, cancel);
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

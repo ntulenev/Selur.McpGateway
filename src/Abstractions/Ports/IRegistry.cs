@@ -313,4 +313,26 @@ public interface IRegistry
     /// The verifier for the new credential.
     /// </param>
     void StartHandover(AgentId agent, HandoverWindow window, string digest);
+
+    /// <summary>
+    /// Returns the active credentials and their last use.
+    /// </summary>
+    /// <param name="agent">
+    /// The account to inspect.
+    /// </param>
+    CredentialActivity Credentials(AgentId agent);
+
+    /// <summary>
+    /// Retires one of the credentials during a live handover.
+    /// </summary>
+    /// <param name="agent">
+    /// The account being updated.
+    /// </param>
+    /// <param name="current">
+    /// The expected replacement credential ID.
+    /// </param>
+    /// <param name="cancel">
+    /// Whether to discard the replacement and retain the original.
+    /// </param>
+    void CloseHandover(AgentId agent, Guid current, bool cancel);
 }

@@ -78,6 +78,18 @@ internal static class AdminEndpoints
             admin.Remove(new(agent));
             return Results.NoContent();
         });
+        api.MapGet("/agents/{agent}/credentials", (string agent, IAdministration admin) =>
+            admin.Credentials(new(agent)));
+        api.MapPost("/agents/{agent}/handover/{current:guid}/{action}",
+            (string agent, Guid current, string action, IAdministration admin) =>
+            {
+                if (action is not ("finish" or "cancel"))
+                {
+                    throw new ArgumentException("Choose finish or cancel.");
+                }
+                admin.CloseHandover(new(agent), current, action == "cancel");
+                return Results.NoContent();
+            });
         api.MapPost("/agents/{agent}/handover", (string agent, HandoverRequest input, IAdministration admin) =>
             new TokenResponse(admin.StartHandover(new(agent), new(input.Until))));
         api.MapPost("/agents/{agent}/rotate", (string agent, IAdministration admin) =>

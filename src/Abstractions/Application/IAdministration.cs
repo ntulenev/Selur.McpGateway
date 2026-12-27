@@ -384,4 +384,26 @@ public interface IAdministration
     /// The bounded overlap.
     /// </param>
     string StartHandover(AgentId agent, HandoverWindow window);
+
+    /// <summary>
+    /// Returns the active credentials and their last use.
+    /// </summary>
+    /// <param name="agent">
+    /// The account to inspect.
+    /// </param>
+    CredentialActivity Credentials(AgentId agent);
+
+    /// <summary>
+    /// Retires one of the credentials during a live handover.
+    /// </summary>
+    /// <param name="agent">
+    /// The account being updated.
+    /// </param>
+    /// <param name="current">
+    /// The expected replacement credential ID.
+    /// </param>
+    /// <param name="cancel">
+    /// Whether to discard the replacement and retain the original.
+    /// </param>
+    void CloseHandover(AgentId agent, Guid current, bool cancel);
 }
