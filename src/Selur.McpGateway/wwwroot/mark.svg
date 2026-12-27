@@ -1,4 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
-<path d="M5 29V17a15 15 0 0 1 30 0v12L28 36V17a8 8 0 1 0-16 0v5Z" fill="#ebb456"/>
-<path d="m5 36 11-11v-8a4 4 0 1 1 8 0v11l-8 8Z" fill="#8caec0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Selur, the northern seal guarding a gateway</title>
+  <path fill="#ebb456" d="M3 57V31a29 29 0 1 1 58 0v26h-8V31a21 21 0 1 0-42 0v26Z"/>
+  <path fill="#272c34" d="M10 58V31a22 22 0 1 1 44 0v27Z"/>
+  <path fill="#f2f6fb" d="M13 58c3-6 4-11 2.5-18C13 28 18 16 32 16s19 12 16.5 24C47 47 48 52 51 58Z"/>
+  <path fill="#8caec0" d="M15.5 40Q20 49 32 49t16.5-9Q47 50 51 58H13q4-8 2.5-18Z"/>
+  <g transform="translate(0 -3)" fill="#272c34">
+    <circle cx="23" cy="34" r="2.8"/><circle cx="41" cy="34" r="2.8"/>
+    <path d="M27.5 39Q27 37 32 37t4.5 2q-1 3-4.5 4-3.5-1-4.5-4Z"/>
+  </g>
+  <g transform="translate(0 -3)" stroke="#272c34" stroke-width="1.9" stroke-linecap="round">
+    <path d="M27 44q2.5 3 5-1 2.5 4 5 1M22 41l-10-2m10 5-10 2m30-5 10-2m-10 5 10 2"/>
+  </g>
+  <path stroke="#272c34" stroke-width="3" stroke-linecap="round" d="M4 59h56"/>
 </svg>
