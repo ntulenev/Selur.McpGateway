@@ -1,5 +1,5 @@
 import { createValueRule } from "./value-rule.js";
-import { qualified } from "./policy.js";
+import { qualified, supportedTool } from "./policy.js";
 
 export function createPolicyEditor({
   view,
@@ -132,7 +132,19 @@ export function createPolicyEditor({
 
   function policy(state, tool, existing, stage) {
     let rules;
-    const selected = (name) => state.tools.find((t) => qualified(t) === name);
+    const available = state.tools.filter(supportedTool);
+    const selected = (name) => available.find((t) => qualified(t) === name);
+    if (!available.length || (tool && !selected(qualified(tool)))) {
+      show("Grant tool access", "Close", async () => {});
+      fields.append(
+        node(
+          "p",
+          "No supported tool is available for this grant. Check the service schemas.",
+        ),
+      );
+      if (!dialog.open) dialog.showModal();
+      return;
+    }
     show(
       existing ? "Edit tool grant" : "Grant tool access",
       stage ? "Compare access" : "Save grant",
@@ -157,7 +169,7 @@ export function createPolicyEditor({
     );
     const roleInput = role(state, existing?.role);
     const tools = field("Tool", "qualified", {
-      items: state.tools.filter((t) => t.supported !== false).map(qualified),
+      items: available.map(qualified),
       value: tool && qualified(tool),
     });
     if (existing) {

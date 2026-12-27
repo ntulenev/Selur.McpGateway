@@ -1,4 +1,4 @@
-import { qualified, remaining, restrictions } from "./policy.js";
+import { qualified, remaining, restrictions, supportedTool } from "./policy.js";
 
 export function createPermissions({
   view,
@@ -14,6 +14,7 @@ export function createPermissions({
   const { node, button, group, title, section, table } = view;
   function access(state) {
     const actions = [];
+    const canGrant = state.tools.some(supportedTool);
     const workspace = [
       button("Role comparison", () => editor.baselines(state)),
       button("Policy tests", editor.suites),
@@ -24,13 +25,13 @@ export function createPermissions({
         button("Proposals", () => editor.proposals(state)),
         button("Change requests", () => editor.proposals(state, true)),
       );
-    if (state.agents.length || state.tools.length)
+    if (state.agents.length || canGrant)
       actions.push(button("Stage changes", () => editor.drafts(state)));
     if (state.agents.length && state.tools.length)
       actions.push(button("Test access", () => editor.preview(state), "open"));
     if (state.agents.length)
       actions.push(button("Assign role", () => editor.assign(state), ""));
-    if (state.tools.some((t) => t.supported !== false))
+    if (canGrant)
       actions.push(
         button("+ Grant tool", () => editor.policy(state), "primary"),
       );
@@ -131,9 +132,11 @@ export function createPermissions({
             ? nothing
             : [
                 "No tools granted",
-                state.tools.length
+                canGrant
                   ? "Grant access to a tool for a specific role."
-                  : "Connect a service to discover tools.",
+                  : state.tools.length
+                    ? "No supported tools are available. Check the service schemas."
+                    : "Connect a service to discover tools.",
               ]),
         ),
       ];
