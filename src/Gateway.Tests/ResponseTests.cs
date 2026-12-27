@@ -47,6 +47,6 @@ public sealed class ResponseTests
         await host.RestartAsync();
         await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
         Assert.Equal("Service response withheld.", await GatewayTests.ReadAsync(client, "jira"));
-        Assert.Equal("Response withheld", Assert.Single(host.Admin.History()).Outcome);
+        Assert.Equal("Response withheld", Assert.Single(host.Audit.History()).Outcome);
     }
 }

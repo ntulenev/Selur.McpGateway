@@ -18,11 +18,11 @@ public sealed class LimitTests
         var token = await host.RegisterAsync(jira);
         if (byAgent)
         {
-            host.Admin.Budget(new("reports"), 1);
+            host.Accounts.Budget(new("reports"), 1);
         }
         else
         {
-            host.Admin.Capacity(new("jira"), 1);
+            host.Catalog.Capacity(new("jira"), 1);
         }
 
         var log = host.Resolve<IAuditTrail>();
@@ -34,16 +34,16 @@ public sealed class LimitTests
         var replies = await Task.WhenAll(calls.Select(call => Task.Run(() =>
             log.Reserve(call, new(revision, null, "CORE", null, "")))));
         Assert.Single(replies, reply => reply == null);
-        Assert.Equal(4, host.Admin.History().Count(c => c.Outcome == "Limited"));
+        Assert.Equal(4, host.Audit.History().Count(c => c.Outcome == "Limited"));
         var before = jira.Requests;
         await using var connected = await GatewayTests.ClientAsync(host.Endpoint, token);
         Assert.Contains("Retry in", await GatewayTests.ReadAsync(connected, "jira"));
         Assert.Equal(before, jira.Requests);
-        var pending = host.Admin.History().Single(c => c.Outcome == "Pending");
+        var pending = host.Audit.History().Single(c => c.Outcome == "Pending");
         log.Finish(pending.Correlation, "Succeeded", TimeSpan.Zero);
         if (byAgent)
         {
-            host.Admin.Budget(agent, 0);
+            host.Accounts.Budget(agent, 0);
         }
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(connected, "jira"));
     }

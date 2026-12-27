@@ -17,6 +17,15 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     /// <param name="registry">
     /// The active policy store.
     /// </param>
+    /// <param name="reviews">
+    /// Current approval references.
+    /// </param>
+    /// <param name="reports">
+    /// Evidence of permission use.
+    /// </param>
+    /// <param name="baselines">
+    /// Pinned role versions and exceptions.
+    /// </param>
     /// <param name="actor">
     /// The authenticated editor.
     /// </param>
@@ -26,8 +35,13 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     /// <param name="proposals">
     /// Private proposal storage.
     /// </param>
-    public PolicyEditor(IRegistry registry, ICurrentOperator actor, TimeProvider clock, IProposalStore proposals)
+    public PolicyEditor(IPolicyStore registry, IApprovalStore reviews,
+        IAccessReportReader reports, IBaselineStore baselines,
+        ICurrentOperator actor, TimeProvider clock, IProposalStore proposals)
     {
+        _reviews = reviews ?? throw new ArgumentNullException(nameof(reviews));
+        _reports = reports ?? throw new ArgumentNullException(nameof(reports));
+        _baselines = baselines ?? throw new ArgumentNullException(nameof(baselines));
         _proposals = proposals ?? throw new ArgumentNullException(nameof(proposals));
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _actor = actor ?? throw new ArgumentNullException(nameof(actor));
@@ -55,7 +69,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     /// <inheritdoc/>
     public PolicyPreview StageReview(long revision, int days, ImmutableArray<string> versions, DateTimeOffset? until)
     {
-        var selection = _registry.AccessReview(days).Select(versions);
+        var selection = _reports.AccessReview(days).Select(versions);
         var state = _registry.Read();
         return StageCore(state, revision, selection.Edits(state, until), selection, until);
     }
@@ -67,7 +81,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
         {
             throw new ConflictException("Refresh and compare the latest policy.");
         }
-        var draft = PolicyDraft.Create(state, edits, _registry.ActiveReviews());
+        var draft = PolicyDraft.Create(state, edits, _reviews.ActiveReviews());
         var checks = _registry.Suites().Select(s => s.Check(draft.Before, draft.After));
         var review = selection == null ? null : ReviewEvidence.Compare(draft, selection, until);
         draft = draft with { Preview = draft.Preview with { Checks = [.. checks], Review = review, Proposal = proposal, Source = selection == null ? source : "Access review" } };
@@ -152,7 +166,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
             var keys = edits.Select(e => e.Key).ToHashSet();
             var versions = comparison.Current.Where(p => keys.Contains(p.Edit.Key)).Select(p => p.Version
                 ?? throw new ConflictException("Selected access no longer exists."));
-            selection = _registry.AccessReview(days).Select([.. versions]);
+            selection = _reports.AccessReview(days).Select([.. versions]);
             edits = selection.Edits(state, item.Plan.Until);
         }
         return StageCore(state, comparison.Revision, edits, selection, item.Plan.Until,
@@ -198,17 +212,17 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     }
 
     /// <inheritdoc/>
-    public ImmutableArray<BaselineVersion> Baselines() => _registry.Baselines();
+    public ImmutableArray<BaselineVersion> Baselines() => _baselines.Baselines();
 
     /// <inheritdoc/>
-    public RoleBaseline Pin(string name, RoleId role, long revision, long replace) => _registry.Pin(name, role, revision, replace);
+    public RoleBaseline Pin(string name, RoleId role, long revision, long replace) => _baselines.Pin(name, role, revision, replace);
 
     /// <inheritdoc/>
-    public RoleComparison CompareRole(string name, long version) => _registry.CompareRole(name, version);
+    public RoleComparison CompareRole(string name, long version) => _baselines.CompareRole(name, version);
 
     /// <inheritdoc/>
     public void Except(string name, long version, long revision, string key, string reason, DateTimeOffset until) =>
-        _registry.Except(name, version, revision, key, reason, until);
+        _baselines.Except(name, version, revision, key, reason, until);
 
     /// <inheritdoc/>
     public PolicyPreview Correct(string name, long version, long revision, ImmutableArray<string> keys)
@@ -240,7 +254,10 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     private readonly EditorCache<PublishedEdits> _published;
 
     private readonly IProposalStore _proposals;
-    private readonly IRegistry _registry;
+    private readonly IPolicyStore _registry;
+    private readonly IApprovalStore _reviews;
+    private readonly IAccessReportReader _reports;
+    private readonly IBaselineStore _baselines;
     private readonly ICurrentOperator _actor;
     private readonly TimeProvider _clock;
 }

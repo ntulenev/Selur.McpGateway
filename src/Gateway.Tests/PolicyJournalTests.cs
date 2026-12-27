@@ -16,7 +16,7 @@ public sealed class PolicyJournalTests
         await using var host = new GatewayHost();
         await host.StartAsync();
         var token = await host.RegisterAsync(jira);
-        var viewerToken = host.Admin.Issue(new(new("reader"), "ReadOnly"));
+        var viewerToken = host.Accounts.Issue(new(new("reader"), "ReadOnly"));
         var membership = Assert.Single(host.Admin.Read().Assignments);
         for (var i = 0; i < 26; i++)
             host.Admin.Assign(membership with { Expires = DateTimeOffset.UtcNow.AddDays(i + 1) }, true);
@@ -69,8 +69,8 @@ public sealed class PolicyJournalTests
         host.Admin.Assign(other, false);
         Assert.Throws<ConflictException>(() => editor.Revert(removed, [extra.Key]));
         var beforeRecreation = host.Admin.Read().Revision;
-        host.Admin.Remove(other.Agent);
-        host.Admin.Create(other.Agent);
+        host.Accounts.Remove(other.Agent);
+        host.Accounts.Create(other.Agent);
         Assert.Throws<ConflictException>(() => editor.Revert(beforeRecreation, [extra.Key]));
     }
 }

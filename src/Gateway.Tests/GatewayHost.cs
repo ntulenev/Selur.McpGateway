@@ -56,8 +56,8 @@ internal sealed class GatewayHost : IAsyncDisposable
     internal async Task<string> RegisterAsync(SyntheticService jira)
     {
         var assignment = new Assignment(new("reports"), new("reporting"), new("CORE"));
-        var credential = Admin.Create(assignment.Agent);
-        await Admin.ConnectAsync(new(new(jira.Name), new(jira.Endpoint)), new(jira.Key), default);
+        var credential = Accounts.Create(assignment.Agent);
+        await Catalog.ConnectAsync(new(new(jira.Name), new(jira.Endpoint)), new(jira.Key), default);
         Admin.Allow(assignment.Role, new(new(jira.Name), new("read")), []);
         Admin.Assign(assignment, true);
         return credential;
@@ -105,7 +105,11 @@ internal sealed class GatewayHost : IAsyncDisposable
     internal Uri? Webhook { get; set; }
     internal TimeSpan Deadline { get; init; } = TimeSpan.FromSeconds(15);
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
-    internal IAdministration Admin => _app.Services.GetRequiredService<IAdministration>();
+    internal IAdministration Admin => Resolve<IAdministration>();
+    internal IAccountAdministration Accounts => Resolve<IAccountAdministration>();
+    internal ICatalogAdministration Catalog => Resolve<ICatalogAdministration>();
+    internal IApprovalAdministration Reviews => Resolve<IApprovalAdministration>();
+    internal IAuditAdministration Audit => Resolve<IAuditAdministration>();
     internal Uri Endpoint => new(_app.Urls.Single() + "/mcp");
     internal string OperatorToken { get; } = Guid.NewGuid().ToString("N");
     internal LogCapture Logs { get; } = new();

@@ -39,7 +39,7 @@ internal sealed class GatewayAuthentication : AuthenticationHandler<Authenticati
     /// The named operator directory.
     /// </param>
     public GatewayAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger,
-        UrlEncoder encoder, IAgentIdentity identity, IOptions<OperatorOptions> credentials, IAdministration operators)
+        UrlEncoder encoder, IAgentIdentity identity, IOptions<OperatorOptions> credentials, IAccountAdministration operators)
         : base(options, logger, encoder)
     {
         ArgumentNullException.ThrowIfNull(identity);
@@ -108,6 +108,6 @@ internal sealed class GatewayAuthentication : AuthenticationHandler<Authenticati
     internal const string OPERATOR = "Operator";
 
     private readonly IAgentIdentity _identity;
-    private readonly IAdministration _operators;
+    private readonly IAccountAdministration _operators;
     private readonly byte[] _operatorToken;
 }

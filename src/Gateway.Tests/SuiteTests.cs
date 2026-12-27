@@ -15,7 +15,7 @@ public sealed class SuiteTests
         await using var host = new GatewayHost();
         await host.StartAsync();
         using var admin = host.Client(host.OperatorToken);
-        using var reader = host.Client(host.Admin.Issue(new(new("viewer"), "ReadOnly")));
+        using var reader = host.Client(host.Accounts.Issue(new(new("viewer"), "ReadOnly")));
         var samples = new[] { new { agent = "reports", tool = "jira__read",
             arguments = new { project = "CORE", priority = 1, urgent = true }, expected = "Deny" } };
         var body = new { name = "test", version = 0, required = false, cases = samples };
@@ -70,7 +70,7 @@ public sealed class SuiteTests
         var good = editor.Stage(revision, [Assign("APP")]);
         Assert.True(Assert.Single(good.Checks).Passed);
         editor.Publish(good.Id);
-        Assert.Contains("scope v2 pass", host.Admin.Changes()[0].Target);
+        Assert.Contains("scope v2 pass", host.Audit.Changes()[0].Target);
         var reverse = editor.Reverse(good.Id);
         Assert.False(Assert.Single(reverse.Checks).Passed);
         Assert.Throws<ConflictException>(() => editor.Publish(reverse.Id));
@@ -80,6 +80,6 @@ public sealed class SuiteTests
         host.Admin.SaveSuite(updated with { Required = false });
         var advisory = editor.Reverse(good.Id);
         editor.Publish(advisory.Id);
-        Assert.Contains("scope v3 fail", host.Admin.Changes()[0].Target);
+        Assert.Contains("scope v3 fail", host.Audit.Changes()[0].Target);
     }
 }

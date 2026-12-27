@@ -19,22 +19,26 @@ public sealed class RegistryTests : ICurrentOperator
         try
         {
             var database = new Database(options, Options.Create(new NotificationOptions()));
-            var store = new Registry(database, protection, this, TimeProvider.System);
+            var store = new Registry(database, this, TimeProvider.System);
+            var accounts = new AccountStore(store, database, TimeProvider.System, this);
+            var catalog = new CatalogStore(store, database, TimeProvider.System, this, protection);
             var service = new Service(new("jira"), new(new Uri("http://localhost/mcp")));
             var tool = new ToolDefinition(new(service.Id, new("read")), "Read", "{}", [], []);
             var role = new RoleId("reader");
             var assignment = new Assignment(new("reporter"), role, new("global"));
-            store.Register(assignment.Agent, "verifier");
+            accounts.Register(assignment.Agent, "verifier");
             store.Assign(assignment, true);
-            store.Save(service, new("initial"), [tool], false);
+            catalog.Save(service, new("initial"), [tool], false);
             Assert.Empty(store.Read().Effective(assignment.Agent));
             var grant = new Grant(role, tool, []);
             store.Permit(grant);
-            store.Save(service, new("rotated"), [tool], true);
+            catalog.Save(service, new("rotated"), [tool], true);
             var clock = new TestClock();
             var expires = clock.Now.AddHours(1);
             store.Assign(assignment with { Expires = expires }, true);
-            var reopened = new Registry(new Database(options, Options.Create(new NotificationOptions())), protection, this, clock);
+            var restored = new Database(options, Options.Create(new NotificationOptions()));
+            var reopened = new Registry(restored, this, clock);
+            var refreshed = new CatalogStore(reopened, restored, clock, this, protection);
             Assert.Single(reopened.Read().Effective(assignment.Agent));
             clock.Now = expires;
             Assert.Empty(reopened.Read().Effective(assignment.Agent));
@@ -47,19 +51,19 @@ public sealed class RegistryTests : ICurrentOperator
             Assert.Empty(reopened.Read().Effective(assignment.Agent));
             store.Permit(grant);
             Assert.Single(reopened.Read().Effective(assignment.Agent));
-            Assert.Equal("rotated", reopened.Get(service).Value);
+            Assert.Equal("rotated", refreshed.Get(service).Value);
             var prior = Assert.Single(reopened.Read().Services);
             var moved = prior with { Endpoint = new(new Uri("http://localhost/changed")) };
-            Assert.Throws<ServiceException>(() => reopened.Get(moved));
+            Assert.Throws<ServiceException>(() => refreshed.Get(moved));
             store.Assign(assignment, true);
-            Assert.Throws<ConflictException>(() => reopened.Save(prior, new("stale"), [tool], true));
-            Assert.Equal("rotated", reopened.Get(service).Value);
-            reopened.Save(service, new("rotated"), [tool with { Schema = "changed" }], true);
+            Assert.Throws<ConflictException>(() => refreshed.Save(prior, new("stale"), [tool], true));
+            Assert.Equal("rotated", refreshed.Get(service).Value);
+            refreshed.Save(service, new("rotated"), [tool with { Schema = "changed" }], true);
             Assert.Empty(store.Read().Grants);
             Assert.Throws<ConflictException>(() => store.Permit(grant));
-            Assert.Equal(assignment.Agent, store.Find("verifier"));
-            store.Remove(assignment.Agent);
-            Assert.Null(store.Find("verifier"));
+            Assert.Equal(assignment.Agent, accounts.Find("verifier"));
+            accounts.Remove(assignment.Agent);
+            Assert.Null(accounts.Find("verifier"));
             Assert.Empty(store.Read().Assignments);
         }
         finally

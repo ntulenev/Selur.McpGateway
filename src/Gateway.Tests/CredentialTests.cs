@@ -15,7 +15,7 @@ public sealed class CredentialTests
         await using var host = new GatewayHost();
         await host.StartAsync();
         const string marker = "persisted-test-agent";
-        host.Admin.Create(new(marker));
+        host.Accounts.Create(new(marker));
         Assert.Throws<Xunit.Sdk.EqualException>(() => host.AssertNotPersisted(marker));
 
         using var connection = host.Resolve<Persistence.IDatabase>().Open();
@@ -58,7 +58,7 @@ public sealed class CredentialTests
         Assert.True(denied.IsError);
         var state = await admin.GetStringAsync("/api/state");
         var audit = await admin.GetStringAsync("/api/audit");
-        Assert.Equal(6, host.Admin.History().Length);
+        Assert.Equal(6, host.Audit.History().Length);
         Assert.NotEmpty(host.Logs.Entries);
         foreach (var value in new[] { original, invalid, jira.Key, token, host.OperatorToken, marker })
         {
@@ -68,7 +68,7 @@ public sealed class CredentialTests
 
         jira.EchoSecret = jira.Fail = false;
         await host.RestartAsync();
-        Assert.Equal(6, host.Admin.History().Length);
+        Assert.Equal(6, host.Audit.History().Length);
         await using var reconnected = await GatewayTests.ClientAsync(host.Endpoint, token);
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(reconnected, "jira"));
     }
@@ -78,7 +78,7 @@ public sealed class CredentialTests
     {
         await using var host = new GatewayHost();
         await host.StartAsync();
-        var token = host.Admin.Create(new("agent"));
+        var token = host.Accounts.Create(new("agent"));
         using var agent = host.Client(token);
         using var admin = host.Client(host.OperatorToken);
         Assert.Contains("Operator sign in", await admin.GetStringAsync("/"));
@@ -91,7 +91,7 @@ public sealed class CredentialTests
         Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
         using var invalid = await admin.PostAsJsonAsync("/api/agents", new { agent = "name with spaces" });
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
-        host.Admin.Remove(new("agent"));
+        host.Accounts.Remove(new("agent"));
         using var removed = await agent.PostAsync("/mcp", null);
         Assert.Equal(HttpStatusCode.Unauthorized, removed.StatusCode);
         admin.DefaultRequestHeaders.Add("Origin", "https://other.invalid");
@@ -116,8 +116,8 @@ public sealed class CredentialTests
 
         await using var offline = await GatewayTests.ClientAsync(host.Endpoint, token);
         Assert.Equal("Service unavailable.", await GatewayTests.ReadAsync(offline, "jira"));
-        Assert.Equal(2, host.Admin.History().Length);
-        Assert.All(host.Admin.History(), entry =>
+        Assert.Equal(2, host.Audit.History().Length);
+        Assert.All(host.Audit.History(), entry =>
         {
             Assert.Equal("Failed", entry.Outcome);
             Assert.True(entry.Allowed);
@@ -153,13 +153,13 @@ public sealed class CredentialTests
     {
         await using var host = new GatewayHost();
         await host.StartAsync();
-        var token = host.Admin.Issue(new(new("auditor"), role));
+        var token = host.Accounts.Issue(new(new("auditor"), role));
         using var user = host.Client(token);
-        using var manager = host.Client(host.Admin.Issue(new(new("lead"), "Administrator")));
+        using var manager = host.Client(host.Accounts.Issue(new(new("lead"), "Administrator")));
         Assert.True((await user.GetAsync("/api/state")).IsSuccessStatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await user.PostAsJsonAsync("/api/agents", new { agent = "a" })).StatusCode);
         Assert.True((await manager.DeleteAsync("/api/operators/auditor")).IsSuccessStatusCode);
-        Assert.Equal("lead", host.Admin.Changes()[0].Actor);
+        Assert.Equal("lead", host.Audit.Changes()[0].Actor);
         Assert.Equal(HttpStatusCode.Unauthorized, (await user.GetAsync("/api/state")).StatusCode);
         host.AssertNotPersisted(token);
     }
