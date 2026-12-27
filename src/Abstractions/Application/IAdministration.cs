@@ -155,4 +155,34 @@ public interface IAdministration
     /// The submitted bearer token.
     /// </param>
     OperatorAccount? AuthenticateOperator(string token);
+
+    /// <summary>
+    /// Lists the most recent review requests.
+    /// </summary>
+    ImmutableArray<Approval> Approvals();
+
+    /// <summary>
+    /// Updates a tool review requirement.
+    /// </summary>
+    /// <param name="tool">
+    /// The affected tool.
+    /// </param>
+    /// <param name="required">
+    /// Whether review is required.
+    /// </param>
+    void Review(ToolId tool, bool required);
+
+    /// <summary>
+    /// Decides an active review request.
+    /// </summary>
+    /// <param name="id">
+    /// The review reference.
+    /// </param>
+    /// <param name="approve">
+    /// Whether to approve.
+    /// </param>
+    /// <param name="reason">
+    /// The reason code.
+    /// </param>
+    void Decide(Guid id, bool approve, string reason);
 }

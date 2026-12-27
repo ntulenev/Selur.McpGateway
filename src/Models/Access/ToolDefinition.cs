@@ -41,4 +41,9 @@ public sealed record ToolDefinition(
     /// Identifies the argument reserved for project checks.
     /// </summary>
     public static ParameterName ProjectParameter { get; } = new("project");
+
+    /// <summary>
+    /// Gets whether each dispatch needs individual approval.
+    /// </summary>
+    public bool Review { get; init; }
 }

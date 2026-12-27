@@ -89,6 +89,13 @@ public sealed class Database : IDatabase
         """
         ALTER TABLE assignments ADD COLUMN expires INTEGER;
         ALTER TABLE grants ADD COLUMN expires INTEGER;
+        """,
+        """
+        ALTER TABLE tools ADD COLUMN review INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE approvals(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, agent TEXT NOT NULL,
+            tool TEXT NOT NULL, project TEXT NOT NULL, fields TEXT NOT NULL, revision INTEGER NOT NULL,
+            expires INTEGER NOT NULL, status TEXT NOT NULL, reviewer TEXT, reason TEXT, decided INTEGER, dispatch TEXT);
+        CREATE INDEX matching_approval ON approvals(fingerprint,status,expires);
         """
     ];
 }

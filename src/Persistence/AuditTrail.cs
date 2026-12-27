@@ -18,10 +18,14 @@ public sealed class AuditTrail : IAuditTrail
     /// <param name="database">
     /// The shared connection factory.
     /// </param>
-    public AuditTrail(IDatabase database)
+    /// <param name="clock">
+    /// The UTC time source.
+    /// </param>
+    public AuditTrail(IDatabase database, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(database);
         _database = database;
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
     }
 
     /// <inheritdoc/>
@@ -30,12 +34,73 @@ public sealed class AuditTrail : IAuditTrail
         ArgumentNullException.ThrowIfNull(entry);
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
+        Insert(tx, entry);
+        tx.Commit();
+    }
+
+    /// <inheritdoc/>
+    public string? Reserve(CallRecord entry, DispatchIntent intent)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        ArgumentNullException.ThrowIfNull(intent);
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        var now = _clock.GetUtcNow();
+        var outcome = "Denied";
+        string? blocked = null;
+        if (intent.Revision != tx.Revision() || intent.Deadline <= now)
+        {
+            blocked = "Access changed. Check permissions again.";
+        }
+        else if (intent.Fingerprint != null)
+        {
+            var match = tx.Query("""
+                SELECT id,status FROM approvals
+                WHERE fingerprint=$p0 AND status IN ('Approved','Waiting','Rejected') AND expires>$p1
+                AND revision=$p2 ORDER BY rowid DESC LIMIT 1
+                """, r => (Id: r.GetString(0), Status: r.GetString(1)), intent.Fingerprint,
+                now.ToUnixTimeMilliseconds(), intent.Revision).SingleOrDefault();
+            switch (match.Status)
+            {
+                case "Approved":
+                    tx.Execute("UPDATE approvals SET status='Consumed',dispatch=$p0 WHERE id=$p1",
+                        entry.Correlation, match.Id);
+                    break;
+                case "Rejected":
+                    blocked = "Review rejected.";
+                    break;
+                default:
+                    var id = match.Id ?? entry.Correlation;
+                    if (match.Id == null)
+                    {
+                        var expiry = now.Add(_reviewPeriod);
+                        if (intent.Deadline is { } deadline && deadline < expiry)
+                        {
+                            expiry = deadline;
+                        }
+                        tx.Execute("""
+                            INSERT INTO approvals(id,fingerprint,agent,tool,project,fields,revision,expires,status)
+                            VALUES ($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,'Waiting')
+                            """, id, intent.Fingerprint, entry.Agent.Value, entry.Tool!.Qualified, intent.Project,
+                            intent.Fields, intent.Revision, expiry.ToUnixTimeMilliseconds());
+                    }
+                    blocked = $"Approval required. Reference {id}. Retry the exact call after approval.";
+                    outcome = "Awaiting review";
+                    break;
+            }
+        }
+        Insert(tx, blocked == null ? entry : entry with { Allowed = false, Outcome = outcome });
+        tx.Commit();
+        return blocked;
+    }
+
+    private static void Insert(Microsoft.Data.Sqlite.SqliteTransaction tx, CallRecord entry)
+    {
         tx.Execute("""
             INSERT INTO calls(started,agent,source,tool,allowed,outcome,duration,correlation)
             VALUES ($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7)
             """, entry.Timestamp.ToString("O", CultureInfo.InvariantCulture), entry.Agent.Value,
             entry.Tool?.Source.Value, entry.Tool?.Name.Value, entry.Allowed, entry.Outcome, entry.Duration.Ticks, entry.Correlation);
-        tx.Commit();
     }
 
     /// <inheritdoc/>
@@ -65,6 +130,8 @@ public sealed class AuditTrail : IAuditTrail
             { Correlation = r["correlation"] as string ?? $"legacy-{r["id"]}" }, LIMIT);
     }
 
+    private readonly TimeProvider _clock;
+    private static readonly TimeSpan _reviewPeriod = TimeSpan.FromMinutes(10);
     private const int LIMIT = 200;
     private readonly IDatabase _database;
 }

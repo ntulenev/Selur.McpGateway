@@ -107,6 +107,15 @@ rules without dispatch. The result names one complete matching role. Additional 
 apply at execution. The catalog flags unsupported schemas. Supported scalar constraints include exact type,
 enumerated values, numeric bounds and string length. Unsupported constraints keep a tool closed.
 
+### Human approval
+
+Enable **Services → Controls → Human approval** for a tool. An eligible call returns a reference without
+contacting the service. In **Approvals**, a reviewer or administrator verifies the intended operation with the
+requester using that reference. The inbox shows field names and project but hides the values. Record a
+decision and reason, then retry the exact call. Selur consumes approval once, before dispatch. The deadline
+is the earlier of ten minutes or permission expiry. Policy edits invalidate outstanding approvals. Rejected
+calls stay blocked until the review window ends. Check the audit record before considering a new write.
+
 ## Deployment and storage
 
 | Setting | Default | Purpose |

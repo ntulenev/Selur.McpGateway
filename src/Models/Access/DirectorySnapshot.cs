@@ -75,4 +75,9 @@ public sealed record DirectorySnapshot(
         }
         return null;
     }
+
+    /// <summary>
+    /// Gets the sequence of the latest policy edit.
+    /// </summary>
+    public long Revision { get; init; }
 }

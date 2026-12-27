@@ -68,4 +68,13 @@ internal static class Sql
 
         return command;
     }
+
+    /// <summary>
+    /// Reads the latest committed administrative revision.
+    /// </summary>
+    /// <param name="transaction">
+    /// The current transaction.
+    /// </param>
+    internal static long Revision(this SqliteTransaction transaction) =>
+        transaction.Query("SELECT COALESCE(MAX(id),0) FROM changes", r => r.GetInt64(0)).Single();
 }

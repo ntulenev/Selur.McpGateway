@@ -63,6 +63,17 @@ internal static class AdminEndpoints
             admin.Suspend(new(agent), suspended);
             return Results.NoContent();
         });
+        read.MapGet("/approvals", (IAdministration admin) => admin.Approvals());
+        read.MapPost("/approvals/{id:guid}", (Guid id, DecisionRequest input, IAdministration admin) =>
+        {
+            admin.Decide(id, input.Approve, input.Reason);
+            return Results.NoContent();
+        }).RequireAuthorization(OperatorAccount.REVIEW);
+        api.MapPost("/review", (ReviewRequest input, IAdministration admin) =>
+        {
+            admin.Review(new(new(input.Source), new(input.Tool)), input.Review);
+            return Results.NoContent();
+        });
         api.MapPost("/services", ConnectAsync);
         api.MapPost("/refresh", RefreshAsync);
         api.MapPost("/assign", (AssignmentRequest input, IAdministration admin) =>
