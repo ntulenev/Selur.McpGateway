@@ -243,7 +243,10 @@ test("preview, draft comparison and saved tests preserve exact numeric limits", 
   request,
 }) => {
   const call = api(request);
-  await connect(call, "measure", { units: { type: "number", maximum: 1 } });
+  await connect(call, "measure", {
+    units: { type: "number", maximum: 1 },
+    counter: { type: "integer", maximum: 2 ** 53 },
+  });
   await call("agents", { agent: "counter" });
   await call("assign", { agent: "counter", role: "meter", project: "CORE" });
   await call("grant", {
@@ -253,28 +256,50 @@ test("preview, draft comparison and saved tests preserve exact numeric limits", 
     rules: [
       { name: "status", values: ["Done"] },
       { name: "units", values: [] },
+      { name: "counter", values: [] },
     ],
   });
   await openAccess(page);
   const dialog = page.getByRole("dialog");
   const number = "1.0000000000000001";
   const args = '{"project":"CORE","status":"Done","units":' + number + "}";
-  async function fillSample() {
+  async function fillSample(argumentsJson = args) {
     await dialog.locator("select[name=agent]").selectOption("counter");
     await dialog
       .locator("select[name=tool]")
       .selectOption("measure__transition");
-    await page.getByLabel("Arguments (JSON)").fill(args);
+    await page.getByLabel("Arguments (JSON)").fill(argumentsJson);
   }
-  await click(page, "Test access");
-  await fillSample();
-  const decision = page.waitForResponse("**/api/preview");
-  await click(page, "Check policy");
-  const result = await decision;
-  expect(result.request().postData()).toContain(number);
-  expect((await result.json()).result).toBe("Deny");
-  await expect(dialog).toContainText("Invalid input");
-  await click(page, "Cancel");
+  for (const [argumentsJson, expected] of [
+    [args, "Deny"],
+    ['{"project":"CORE","status":"Done","counter":9007199254740993}', "Deny"],
+    ['{"project":"CORE","status":"Done","counter":9007199254740992}', "Allow"],
+  ]) {
+    const direct = await request.post("/api/preview", {
+      headers: {
+        Authorization: "Bearer " + process.env.SELUR_TEST_TOKEN,
+        "Content-Type": "application/json",
+      },
+      data:
+        '{"agent":"counter","tool":"measure__transition","arguments":' +
+        argumentsJson +
+        "}",
+    });
+    expect(direct.ok()).toBeTruthy();
+    const policy = await direct.json();
+    expect(policy.result).toBe(expected);
+    await click(page, "Test access");
+    await fillSample(argumentsJson);
+    const decision = page.waitForResponse("**/api/preview");
+    await click(page, "Check policy");
+    const result = await decision;
+    expect(result.request().postData()).toContain(argumentsJson);
+    expect((await result.json()).result).toBe(policy.result);
+    await expect(dialog).toContainText(
+      expected === "Deny" ? "Invalid input" : "Granted by",
+    );
+    await click(page, "Cancel");
+  }
   await click(page, "Stage changes");
   await click(page, "Continue");
   await dialog.locator("select[name=agent]").selectOption("counter");
