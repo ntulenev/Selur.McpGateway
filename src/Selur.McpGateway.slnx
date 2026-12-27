@@ -11,5 +11,6 @@
     <Project Path="Demo/DemoServer/DemoServer.csproj" />
     <Project Path="Demo/Issues/Issues.csproj" />
     <Project Path="Demo/Releases/Releases.csproj" />
+    <Project Path="Demo/ReleaseAgent/ReleaseAgent.csproj" />
   </Folder>
 </Solution>
