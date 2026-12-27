@@ -877,6 +877,12 @@ public sealed class Registry : IRegistry, ISecretStore
         {
             var before = edits.IsDefaultOrEmpty ? null : Workspace(tx);
             change(tx);
+            if (!edits.IsDefaultOrEmpty)
+            {
+                var now = _clock.GetUtcNow();
+                foreach (var edit in edits)
+                    edit.ValidateDeadline(now);
+            }
             tx.Execute("INSERT INTO changes(at,actor,action,target,review_evidence) VALUES ($p0,$p1,$p2,$p3,$p4)",
                 _clock.GetUtcNow().ToString("O"), _actor.Name, action, target,
                 review == null ? null : JsonSerializer.Serialize(review));

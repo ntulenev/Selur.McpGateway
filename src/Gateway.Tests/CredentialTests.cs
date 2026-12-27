@@ -129,7 +129,8 @@ public sealed class CredentialTests
     {
         await using var jira = new SyntheticService("jira");
         await jira.StartAsync();
-        await using var host = new GatewayHost();
+        var clock = new TestClock();
+        await using var host = new GatewayHost { Clock = clock };
         await host.StartAsync();
         var token = await host.RegisterAsync(jira);
         using var op = host.Client(host.OperatorToken);
@@ -137,7 +138,8 @@ public sealed class CredentialTests
         var body = new { agent = "reports", tool = "jira__read", arguments = new { project = "CORE" } };
         Assert.Contains("\"allowed\":true", await (await op.PostAsJsonAsync("/api/preview", body)).Content.ReadAsStringAsync());
         var assignment = Assert.Single(host.Admin.Read().Assignments);
-        host.Admin.Assign(assignment with { Expires = DateTimeOffset.UtcNow.AddSeconds(-1) }, true);
+        host.Admin.Assign(assignment with { Expires = clock.Now.AddMinutes(1) }, true);
+        clock.Now = clock.Now.AddMinutes(1);
         Assert.Contains("\"allowed\":false", await (await op.PostAsJsonAsync("/api/preview", body)).Content.ReadAsStringAsync());
         await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
         Assert.Equal("Access denied.", await GatewayTests.ReadAsync(client, "jira"));

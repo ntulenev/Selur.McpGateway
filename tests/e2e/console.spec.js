@@ -114,7 +114,7 @@ test("operator registers a client, connects a service, grants access and revokes
     await expect(page.getByText("Closed", { exact: true })).toBeVisible();
     await click("Grant access");
     await fill("Role", "development");
-    await fill("Allowed values for status", "Done");
+    await page.getByLabel("Allowed values for status").fill('["Done"]');
     await click("Save grant");
     await expect(
       page.getByRole("cell", { name: "development", exact: true }),

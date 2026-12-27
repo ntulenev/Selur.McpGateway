@@ -86,7 +86,13 @@ public sealed class Gateway : IGateway
             var key = _secrets.Get(service);
             var reply = await _servers.InvokeAsync(service, key, tool, arguments, entry.Correlation, cancellationToken)
                 .ConfigureAwait(false);
-            outcome = reply.Withheld ? "Response withheld" : reply.Failed ? "Failed" : "Succeeded";
+            outcome = reply switch
+            {
+                { Uncertain: true } => "Outcome unknown",
+                { Withheld: true } => "Response withheld",
+                { Failed: true } => "Failed",
+                _ => "Succeeded"
+            };
             return reply;
         }
         catch (Exception exception) when (exception is ServiceException or CryptographicException)

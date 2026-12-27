@@ -17,4 +17,9 @@ public sealed record ToolReply(
     /// Indicates that dispatch occurred but the response failed release checks.
     /// </summary>
     public bool Withheld { get; init; }
+
+    /// <summary>
+    /// Signals a write without the reviewed final response.
+    /// </summary>
+    public bool Uncertain { get; init; }
 }

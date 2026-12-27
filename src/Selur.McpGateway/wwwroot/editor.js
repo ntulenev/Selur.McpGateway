@@ -7,6 +7,7 @@ import { createSuites } from "./suites.js";
 import { createDrafts } from "./drafts.js";
 import { createTimeline } from "./timeline.js";
 import { createImport } from "./import.js";
+import { createValueRule } from "./value-rule.js";
 import { qualified, parseValues } from "./policy.js";
 
 export function createEditor(document, view, send, copy, request) {
@@ -405,7 +406,7 @@ export function createEditor(document, view, send, copy, request) {
           .filter((row) => row.checked.checked)
           .map((row) => ({
             name: row.name,
-            values: parseValues(row.input.value),
+            values: row.values(),
           }));
         const value = {
           role: data.role,
@@ -446,7 +447,7 @@ export function createEditor(document, view, send, copy, request) {
         area.append(
           node(
             "p",
-            "Enable each permitted field. Leave its value list blank to allow any scalar.",
+            "Enable each permitted field. Enter exact values as a JSON list of strings.",
           ),
         );
       rules = names.map((name) => {
@@ -458,21 +459,15 @@ export function createEditor(document, view, send, copy, request) {
         checked.checked = required || !!current;
         checked.disabled = required;
         label.append(checked, name + (required ? " (required)" : ""));
-        const input = node("input");
-        input.type = "text";
-        input.setAttribute("aria-label", "Allowed values for " + name);
-        input.placeholder = "Exact strings, separated by commas";
-        if (item.mandatoryReview) {
-          input.required = true;
-          input.placeholder = "Required target statuses, separated by commas";
-        }
-        input.value = current?.values.join(", ") || "";
-        checked.onchange = () => {
-          input.hidden = !checked.checked;
-        };
-        checked.onchange();
-        area.append(label, input);
-        return { name, checked, input };
+        area.append(label);
+        return createValueRule(
+          view,
+          area,
+          name,
+          checked,
+          current,
+          item.mandatoryReview,
+        );
       });
     };
     tools.onchange();
