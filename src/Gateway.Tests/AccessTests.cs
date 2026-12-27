@@ -76,6 +76,25 @@ public sealed class AccessTests
         Assert.False((tool with { Schema = """{"properties":{"arg":{"type":"array"}}}""" }).Supported);
     }
 
+    [Fact]
+    public void ExplainsSplitGrantsAndExpiryWithoutCombiningThem()
+    {
+        var grant = CreateGrant();
+        var other = new Grant(new("support"), grant.Tool, [new(_status, ["Closed"])]);
+        var member = _assignment with { Role = other.Role, Project = new("OTHER") };
+        var state = new DirectorySnapshot([member.Agent], [], [grant.Tool], [_assignment, member], [other, grant]);
+        string Explain(DirectorySnapshot snapshot, string project, string status) =>
+            snapshot.Evaluate(member.Agent, grant.Tool.Id.Qualified,
+                [new(_project, project, TypeCode.String), new(_status, status, TypeCode.String)]).Reason;
+        Assert.Equal("No complete grant", Explain(state, "CORE", "Closed"));
+        Assert.Equal("Complete grant", Explain(state, "CORE", "Done"));
+        Assert.Equal("Project mismatch", Explain(state, "NEW", "Done"));
+        Assert.Equal("Value outside grant", Explain(state, "CORE", "Later"));
+        Assert.Equal("Agent suspended", Explain(state with { Suspended = [member.Agent] }, "CORE", "Done"));
+        Assert.Equal("Access expired", Explain(state with { Assignments = [member with { Expires = state.AsOf }] }, "OTHER", "Closed"));
+        Assert.Equal("Invalid input", state.Evaluate(member.Agent, grant.Tool.Id.Qualified, []).Reason);
+    }
+
     private static Grant CreateGrant() => new(_assignment.Role,
         new(new(new("jira"), new("update")), "",
             """{"properties":{"project":{"type":"string"},"status":{"type":"string"}}}""", [_project, _status], [_project, _status]),

@@ -35,7 +35,7 @@ public interface IPolicyEditor
     /// <param name="arguments">
     /// The typed sample inputs.
     /// </param>
-    (bool Before, bool After) Compare(Guid id, AgentId agent, string tool, ImmutableArray<Argument> arguments);
+    (AccessDecision Before, AccessDecision After) Compare(Guid id, AgentId agent, string tool, ImmutableArray<Argument> arguments);
 
     /// <summary>
     /// Publishes the previously staged changes.

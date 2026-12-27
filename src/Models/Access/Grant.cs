@@ -79,25 +79,42 @@ public sealed class Grant
     /// <param name="arguments">
     /// The exact arguments that will be forwarded.
     /// </param>
-    public bool Allows(Assignment assignment, ImmutableArray<Argument> arguments)
-    {
-        ArgumentNullException.ThrowIfNull(assignment);
-        if (!VisibleTo(assignment) || arguments.IsDefault || !Tool.Supported ||
-            arguments.Any(a => !ScalarSchema.Allows(Tool.Schema, a)) ||
-            arguments.Select(a => a.Name).Distinct().Count() != arguments.Length ||
-            Tool.Required.Any(p => !arguments.Any(a => a.Name == p)))
-        {
-            return false;
-        }
+    public bool Allows(Assignment assignment, ImmutableArray<Argument> arguments) =>
+        VisibleTo(assignment) && Valid(arguments) && MatchesProject(assignment, arguments) && MatchesValues(arguments);
 
-        var project = arguments.SingleOrDefault(a => a.Name == ToolDefinition.ProjectParameter);
-        if (Tool.Scoped && (project?.Kind != TypeCode.String || project.Value != assignment.Project.Value))
-        {
-            return false;
-        }
+    /// <summary>
+    /// Checks the flat input against the tool schema.
+    /// </summary>
+    /// <param name="arguments">
+    /// The proposed call.
+    /// </param>
+    internal bool Valid(ImmutableArray<Argument> arguments) =>
+        !arguments.IsDefault && Tool.Supported &&
+        arguments.All(a => ScalarSchema.Allows(Tool.Schema, a)) &&
+        arguments.Select(a => a.Name).Distinct().Count() == arguments.Length &&
+        Tool.Required.All(p => arguments.Any(a => a.Name == p)) &&
+        (!Tool.Scoped || arguments.Any(a => a.Name == ToolDefinition.ProjectParameter && a.Kind == TypeCode.String));
 
-        return arguments.All(a => a == project || Rules.Any(r => r.Allows(a)));
-    }
+    /// <summary>
+    /// Checks the project of a validated input.
+    /// </summary>
+    /// <param name="assignment">
+    /// The candidate role binding.
+    /// </param>
+    /// <param name="arguments">
+    /// The validated call.
+    /// </param>
+    internal bool MatchesProject(Assignment assignment, ImmutableArray<Argument> arguments) =>
+        !Tool.Scoped || arguments.Any(a => a.Name == ToolDefinition.ProjectParameter && a.Value == assignment.Project.Value);
+
+    /// <summary>
+    /// Tests the non-project fields together against this grant.
+    /// </summary>
+    /// <param name="arguments">
+    /// The validated call.
+    /// </param>
+    internal bool MatchesValues(ImmutableArray<Argument> arguments) =>
+        arguments.All(a => a.Name == ToolDefinition.ProjectParameter || Rules.Any(r => r.Allows(a)));
 
     private static readonly ProjectId _global = new("global");
 

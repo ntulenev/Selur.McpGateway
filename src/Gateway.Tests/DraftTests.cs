@@ -38,7 +38,10 @@ public sealed class DraftTests
         var example = new { agent = "reports", tool = "jira__read", arguments = new { project = "CORE" } };
         Assert.Equal(HttpStatusCode.Conflict, (await other.PostAsJsonAsync(path + "/test", example)).StatusCode);
         var comparison = await admin.PostAsJsonAsync(path + "/test", example);
-        Assert.Equal("""{"before":true,"after":false}""", await comparison.Content.ReadAsStringAsync());
+        var sample = await comparison.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.True(sample.GetProperty("before").GetBoolean());
+        Assert.False(sample.GetProperty("after").GetBoolean());
+        Assert.Equal("No applicable grant", sample.GetProperty("afterReason").GetString());
         Assert.Equal(before, jira.Requests);
         await using var agent = await GatewayTests.ClientAsync(host.Endpoint, token);
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(agent, "jira"));

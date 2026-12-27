@@ -47,10 +47,16 @@ internal static class AdminEndpoints
             .Select(o => new OperatorRequest(o.Id.Value, o.Permission)));
         read.MapPost("/preview", (PreviewRequest input, IAdministration admin) =>
         {
-            var match = admin.Read().Match(new(input.Agent), input.Tool, AdminMapper.Arguments(input.Arguments));
+            var state = admin.Read();
+            var decision = state.Evaluate(new(input.Agent), input.Tool, AdminMapper.Arguments(input.Arguments));
+            var match = decision.Binding;
             return Results.Ok(new
             {
                 allowed = match.HasValue,
+                decision.Reason,
+                decision.Result,
+                state.Revision,
+                state.AsOf,
                 role = match?.Grant.Role.Value,
                 project = match?.Assignment.Project.Value,
                 assignmentExpires = match?.Assignment.Expires,
@@ -143,7 +149,15 @@ internal static class AdminEndpoints
         api.MapPost("/drafts/{id:guid}/test", (Guid id, PreviewRequest input, IPolicyEditor editor) =>
         {
             var (before, after) = editor.Compare(id, new(input.Agent), input.Tool, AdminMapper.Arguments(input.Arguments));
-            return Results.Ok(new { before, after });
+            return Results.Ok(new
+            {
+                before = before.Binding.HasValue,
+                after = after.Binding.HasValue,
+                beforeReason = before.Reason,
+                afterReason = after.Reason,
+                beforeResult = before.Result,
+                afterResult = after.Result
+            });
         });
         api.MapPost("/drafts/{id:guid}/publish", (Guid id, IPolicyEditor editor) =>
         {
