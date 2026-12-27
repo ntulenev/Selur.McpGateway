@@ -86,7 +86,7 @@ public sealed class CredentialTests
     [Fact]
     public async Task TimeoutAndOfflineServerReturnSafeAuditedFailuresAsync()
     {
-        await using var host = new GatewayHost();
+        await using var host = new GatewayHost { Deadline = TimeSpan.FromSeconds(2) };
         await host.StartAsync();
         string token;
         await using (var jira = new SyntheticService("jira"))

@@ -27,6 +27,10 @@ failures, exactly 100 downstream calls, paired overhead p95 below 50 ms, mixed c
 each local recovery below 10 seconds. These thresholds allow for process startup and local scheduler variation.
 Compare latency on the reference host. CI workers verify correctness independently.
 
+The [Ubuntu CI pilot](https://github.com/ntulenev/Selur.McpGateway/actions/runs/52087145916/job/161057120770)
+completed 100 mixed calls in 660 ms with zero errors and p95 of 20.93 ms. Upgrade took 986 ms and
+rollback took 863 ms including the authenticated read. It used the hosted Linux runner and the same workload.
+
 ## Client matrix
 
 | Client tested on Windows | Verified behavior |
