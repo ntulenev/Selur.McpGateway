@@ -681,6 +681,17 @@ export function createEditor(document, view, send, copy, request) {
     });
     dialog.showModal();
   }
+  const drafts = createDrafts({
+    field,
+    fields,
+    dialog,
+    show,
+    view,
+    assign,
+    policy,
+    send,
+    request,
+  });
   return {
     accessReport: createAccessReport({
       show,
@@ -691,19 +702,10 @@ export function createEditor(document, view, send, copy, request) {
       request,
       submit,
       document,
+      drafts,
     }),
     suites: createSuites({ show, field, fields, view, dialog, request }),
-    drafts: createDrafts({
-      field,
-      fields,
-      dialog,
-      show,
-      view,
-      assign,
-      policy,
-      send,
-      request,
-    }),
+    drafts,
     timeline: createTimeline({
       preview,
       field,

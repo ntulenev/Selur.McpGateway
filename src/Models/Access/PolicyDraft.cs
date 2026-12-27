@@ -76,6 +76,9 @@ public sealed record PolicyDraft(
                 .OrderBy(x => x.Grant.Role.Value, StringComparer.Ordinal)
                 .Select(x => new { x.Grant.Role, x.Grant.Rules, x.Grant.Tool.Review, x.Grant.Expires, End = x.Assignment.Expires })));
 
-    private const int MAX_EDITS = 32;
+    /// <summary>
+    /// Limits the number of distinct targets per comparison.
+    /// </summary>
+    internal const int MAX_EDITS = 32;
     private const int REVIEW_MINUTES = 10;
 }

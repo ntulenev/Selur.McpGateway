@@ -1,3 +1,4 @@
+import { reviewDetails } from "./access-review.js";
 import { qualified } from "./policy.js";
 
 export function createDrafts({
@@ -12,7 +13,7 @@ export function createDrafts({
   request,
 }) {
   const { node, button, group } = view;
-  return function start(state) {
+  return function start(state, existing) {
     const edits = [];
     const open = () => {
       if (!dialog.open) dialog.showModal();
@@ -112,6 +113,8 @@ export function createDrafts({
           fields.append(node("p", text));
       };
       list("Staged changes", draft.changes);
+      if (draft.review)
+        fields.append(reviewDetails(view.node, draft.review, true));
       list("Effective access", draft.impact, "No change to current access.");
       list("Approvals that will expire", draft.approvals, "None");
       for (const check of draft.checks) {
@@ -164,7 +167,10 @@ export function createDrafts({
           "Review by " + new Date(draft.until).toLocaleTimeString(),
         ),
       );
-      const actions = reversing ? group() : group(button("Add change", choose));
+      const actions =
+        reversing || draft.review
+          ? group()
+          : group(button("Add change", choose));
       fields.append(actions);
       if (state.agents.length && state.tools.length) {
         const sample = () => {
@@ -203,6 +209,7 @@ export function createDrafts({
         actions.append(button("Test sample", sample));
       }
     }
-    choose();
+    if (existing) review(existing);
+    else choose();
   };
 }

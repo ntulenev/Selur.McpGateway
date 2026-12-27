@@ -32,4 +32,9 @@ public sealed record PolicyPreview(
     /// Gets the saved policy checks and their results.
     /// </summary>
     public ImmutableArray<SuiteResult> Checks { get; init; } = [];
+
+    /// <summary>
+    /// Gets the saved standing access comparison, when applicable.
+    /// </summary>
+    public ReviewEvidence? Review { get; init; }
 }
