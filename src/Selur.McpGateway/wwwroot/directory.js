@@ -410,7 +410,7 @@ export function createDirectory(
       ),
     ];
   }
-  function audit(entries) {
+  function audit(entries, counts) {
     const paging = node("section", null, "paging");
     const scope = node("select");
     scope.setAttribute("aria-label", "History scope");
@@ -491,7 +491,9 @@ export function createDirectory(
     paging.hidden = true;
     const header = title(
       "Audit log",
-      "Latest 200 tool calls, shown in local time.",
+      "Latest 200 tool calls, shown in local time. " +
+        counts.unresolved +
+        " unresolved.",
       button(
         "Unresolved",
         () => {
@@ -650,12 +652,28 @@ export function createDirectory(
     details.append(label, code(id));
     return details;
   }
-  function approvals(items) {
-    return [
-      title(
-        "Approvals",
-        "Review an operation before the agent retries it. References expire after ten minutes.",
-      ),
+  function approvals(items, counts) {
+    const panel = node("div");
+    let sequence = 0;
+    async function select(mode) {
+      const current = ++sequence;
+      try {
+        const data = await request(
+          "approvals" + (mode === null ? "" : "?expiring=" + mode),
+        );
+        if (current === sequence) panel.replaceChildren(render(data));
+      } catch (error) {
+        notify(error.message, true);
+      }
+    }
+    const header = title(
+      "Approvals",
+      "Review the operation before retry. Expiring requests have two minutes or less.",
+      button("Waiting · " + counts.pending, () => select(false), "open"),
+      button("Expiring · " + counts.expiring, () => select(true), "open"),
+      button("Recent", () => select(null), "open"),
+    );
+    const render = (items) =>
       table(
         ["Agent", "Tool / project", "Reference", "Expires", "Decision", ""],
         items.map((a) => [
@@ -677,13 +695,21 @@ export function createDirectory(
                 a.status === "Waiting" ? "status" : "muted",
               ),
           a.status === "Waiting"
-            ? button("Review", () => editor.decision(a), "link open decision")
+            ? button(
+                "Review",
+                () =>
+                  editor
+                    .review(a.id)
+                    .catch((error) => notify(error.message, true)),
+                "link open decision",
+              )
             : "",
         ]),
         "No requests",
-        "Enable human approval in Services → Controls.",
-      ),
-    ];
+        "No matching approvals. Select Recent to see prior decisions.",
+      );
+    panel.append(render(items));
+    return [header, panel];
   }
   return { metrics, approvals, operators, agents, services, access, audit };
 }

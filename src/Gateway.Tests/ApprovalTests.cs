@@ -29,10 +29,16 @@ public sealed class ApprovalTests
 
         await AttemptAsync("private-write-marker");
         var first = host.Admin.Approvals().Single();
+        Assert.Equal(1, host.Admin.Alerts().Pending);
+        Assert.Equal(0, host.Admin.Alerts().Expiring);
+        clock.Now = first.Expires.AddMinutes(-1);
+        Assert.Equal(first.Id, Assert.Single(host.Admin.Waiting(true)).Id);
+        Assert.Equal(1, host.Admin.Alerts().Expiring);
         host.Admin.Decide(Guid.Parse(first.Id), true, "Verified");
         await AttemptAsync("Different");
         Assert.Equal(2, host.Admin.Approvals().Length);
         clock.Now = first.Expires;
+        Assert.DoesNotContain(host.Admin.Waiting(false), a => a.Id == first.Id);
         await AttemptAsync("private-write-marker");
         Assert.Equal(before, jira.Requests);
         host.AssertNotPersisted("private-write-marker");
@@ -62,10 +68,13 @@ public sealed class ApprovalTests
         var item = Assert.Single(host.Admin.Approvals());
         Assert.Equal(before, jira.Requests);
         var url = "/api/approvals/" + item.Id;
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync(url)).StatusCode);
+        Assert.True((await reviewer.GetAsync(url)).IsSuccessStatusCode);
         var decision = new { approve = true, reason = "Verified" };
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync(url, decision)).StatusCode);
         Assert.True((await reviewer.PostAsJsonAsync(url, decision)).IsSuccessStatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await reviewer.PostAsJsonAsync(url, decision)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await reviewer.GetAsync(url)).StatusCode);
         var replies = await Task.WhenAll(GatewayTests.ReadAsync(first, "jira"), GatewayTests.ReadAsync(second, "jira"));
         Assert.Single(replies, r => r == "jira CORE Open");
         Assert.Single(replies, r => r.Contains("Approval required"));

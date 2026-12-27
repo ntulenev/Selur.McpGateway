@@ -62,3 +62,15 @@ destination**. Administrator `POST /api/audit/{correlation}/lookup` performs a r
 a matching effect label. Missing or invalid responses mean **Still unknown**. Expired, suspended,
 replaced or deleted mappings require manual investigation. Record a case finding separately.
 A fresh approval creates a new operation reference. Never use a fresh request to check a prior outcome.
+
+## 1.5.0 · Operator notifications
+
+Navigation badges refresh every 30 seconds in the visible console. **Approvals → Waiting** lists
+all active requests in deadline order. **Expiring** narrows the list to the final two minutes.
+**Audit log → Unresolved** opens the investigation queue. Operators can read `GET /api/alerts` and
+`GET /api/approvals?expiring=false` or `true`. Only reviewers and administrators can open an
+individual waiting request with `GET /api/approvals/{reference}` or record a decision.
+
+Link to `/#approvals?reference=<id>` or `/#audit?reference=<id>` using a 32-character lowercase
+hexadecimal reference. The console requires sign-in. Opening a link makes no changes. The server
+checks permission and the current review again on submission.

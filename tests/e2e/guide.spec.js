@@ -15,6 +15,9 @@ test("backoffice guide shows effective access and the difference between denials
   for (const [name, json] of Object.entries(operations)) {
     await page.route("**/api/" + name, (route) => route.fulfill({ json }));
   }
+  await page.route("**/api/alerts", (route) =>
+    route.fulfill({ json: { pending: 1, expiring: 0, unresolved: 1 } }),
+  );
   await page.route("**/api/state", (route) =>
     route.fulfill({ json: directory }),
   );

@@ -28,10 +28,8 @@ export function createConsole(document, window) {
     notify,
     request,
   );
-  const page = () =>
-    Object.hasOwn(pages, window.location.hash.slice(1))
-      ? window.location.hash.slice(1)
-      : "agents";
+  const route = () => window.location.hash.slice(1).split("?")[0];
+  const page = () => (Object.hasOwn(pages, route()) ? route() : "agents");
   const messages = {
     assign: "Role assigned.",
     revoke: "Role revoked.",
@@ -77,6 +75,7 @@ export function createConsole(document, window) {
   async function load() {
     const current = ++generation;
     const name = page();
+    const counts = await request("alerts");
     const data =
       name === "operators"
         ? await Promise.all([request("operators"), request("changes")])
@@ -88,10 +87,53 @@ export function createConsole(document, window) {
       if (link.hash === "#" + name) link.setAttribute("aria-current", "page");
       else link.removeAttribute("aria-current");
     }
+    showCounts(counts);
     inspector.close();
-    work.replaceChildren(...pages[name](data));
+    work.replaceChildren(...pages[name](data, counts));
+    const ref = new URLSearchParams(window.location.hash.split("?")[1]).get(
+      "reference",
+    );
+    if (ref && /^[a-f0-9]{32}$/.test(ref)) {
+      window.history.replaceState(null, "", "#" + name);
+      if (name === "audit") await editor.timeline(ref);
+      if (name === "approvals") await editor.review(ref).catch(failure);
+    }
   }
 
+  function showCounts(counts) {
+    for (const [name, count] of [
+      ["approvals", counts.pending],
+      ["audit", counts.unresolved],
+    ]) {
+      const link = get('nav a[href="#' + name + '"]');
+      let badge = link.querySelector(".counter");
+      if (!badge) {
+        badge = view.node("span", null, "counter");
+        badge.setAttribute("aria-hidden", "true");
+        link.append(badge);
+      }
+      badge.hidden = !count;
+      badge.textContent = String(count);
+      badge.classList.toggle(
+        "urgent",
+        name === "approvals" && counts.expiring > 0,
+      );
+      link.title =
+        name === "approvals"
+          ? count + " waiting · " + counts.expiring + " expiring"
+          : count + " unresolved";
+    }
+  }
+  window.setInterval(async () => {
+    if (!token || document.hidden || workspace.hidden) return;
+    const current = generation;
+    try {
+      const counts = await request("alerts");
+      if (current === generation && token) showCounts(counts);
+    } catch (problem) {
+      if (current === generation) failure(problem);
+    }
+  }, 30000);
   const failure = (error) => notify(error.message, true);
 
   async function send(path, data, method = "POST") {

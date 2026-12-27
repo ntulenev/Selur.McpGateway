@@ -79,7 +79,13 @@ internal static class AdminEndpoints
             admin.Suspend(new(agent), suspended);
             return Results.NoContent();
         });
-        read.MapGet("/approvals", (IAdministration admin) => admin.Approvals());
+        read.MapGet("/alerts", (IAdministration admin) => admin.Alerts());
+        read.MapGet("/approvals", (IAdministration admin, bool? expiring) =>
+            expiring.HasValue ? admin.Waiting(expiring.Value) : admin.Approvals());
+        read.MapGet("/approvals/{id:guid}", (Guid id, IAdministration admin) =>
+            admin.Waiting(false).SingleOrDefault(a => a.Id == id.ToString("N"))
+                ?? throw new ConflictException("This operation no longer awaits a decision."))
+            .RequireAuthorization(OperatorAccount.REVIEW);
         read.MapPost("/approvals/{id:guid}", (Guid id, DecisionRequest input, IAdministration admin) =>
         {
             admin.Decide(id, input.Approve, input.Reason);

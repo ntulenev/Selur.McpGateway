@@ -544,6 +544,10 @@ export function createEditor(document, view, send, copy, request) {
     limit,
     diff,
     destination,
+    review: async (id) => {
+      const item = await request("approvals/" + encodeURIComponent(id));
+      decision(item);
+    },
     decision,
     controls,
     preview,

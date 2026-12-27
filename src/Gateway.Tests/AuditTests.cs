@@ -36,6 +36,7 @@ public sealed class AuditTests
         var count = jira.Requests;
         await host.RestartAsync();
         Assert.Equal("Outcome unknown", Assert.Single(host.Admin.History()).Outcome);
+        Assert.Equal(1, host.Admin.Alerts().Unresolved);
         var id = Assert.Single(host.Admin.Search(null, null, true)).Correlation;
         var path = "/api/audit/" + id + "/findings";
         using var reader = host.Client(host.Admin.Issue(new(new("reader"), "ReadOnly")));
@@ -49,6 +50,7 @@ public sealed class AuditTests
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync(path, report)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(path, report)).StatusCode);
         await host.RestartAsync();
+        Assert.Equal(0, host.Admin.Alerts().Unresolved);
         Assert.Empty(host.Admin.Search(null, null, true));
         var trace = host.Admin.Timeline(id);
         Assert.Equal("Outcome unknown", trace.Outcome);

@@ -93,13 +93,31 @@ test("a reviewer approves one transition and the administrator reconciles a lost
       ).text();
     expect(await call()).toContain("Approval required");
     await nav("Approvals");
+    await click("Waiting · 1");
     await page
       .locator("tr")
       .filter({ hasText: agent })
       .getByRole("button", { name: "Review" })
       .click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    const [review] = await (
+      await request.get("/api/approvals?expiring=false", {
+        headers: { Authorization: "Bearer " + operator },
+      })
+    ).json();
+    const link = "/#approvals?reference=" + review.id;
+    await page.goto(link);
+    await page.reload();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await fill("Operator token", operator);
+    await page.getByRole("button", { name: /Open console/ }).click();
     await page.getByLabel("Decision").selectOption("Approve");
     await click("Record decision");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await page.goto(link);
+    await expect(
+      page.getByText("This operation no longer awaits a decision."),
+    ).toBeVisible();
     await expect(page.getByRole("dialog")).toBeHidden();
     expect(await call()).toContain("Service unavailable");
     await nav("Audit log");
