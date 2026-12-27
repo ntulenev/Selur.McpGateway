@@ -390,7 +390,35 @@ export function createDirectory(
     ];
   }
 
-  function metrics(rows) {
+  function metrics([rows, delivery]) {
+    const status = delivery.enabled
+      ? table(
+          [
+            "Receiver",
+            "Scheduled",
+            "Awaiting confirmation",
+            "Attempts exhausted",
+          ],
+          [
+            [
+              node("strong", "Operator webhook"),
+              String(delivery.scheduled),
+              String(delivery.retrying),
+              node(
+                "span",
+                String(delivery.exhausted),
+                delivery.exhausted ? "status bad" : "",
+              ),
+            ],
+          ],
+        )
+      : node(
+          "p",
+          "Webhook delivery is off. Review requests and unresolved calls remain available in the console.",
+        );
+    const help = delivery.exhausted
+      ? "Check the receiver and review outstanding items in Approvals and Audit log. Selur stops after five attempts."
+      : "Counts cover active requests and unresolved calls. Scheduled events include reminders that are not due yet.";
     return [
       title(
         "Metrics",
@@ -408,6 +436,9 @@ export function createDirectory(
         "No completed calls",
         "Service statistics appear after the first dispatch.",
       ),
+      section("Notification delivery"),
+      status,
+      ...(delivery.enabled ? [node("p", help, "delivery-hint")] : []),
     ];
   }
   function audit(entries, counts) {

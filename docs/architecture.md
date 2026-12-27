@@ -18,7 +18,7 @@ Selur runs as a single ASP.NET Core process. Kestrel serves the operator console
 1. The host checks transport and browser origin. Authentication compares an operator credential or resolves an agent token digest. Policies admit only agent identities to MCP and only the operator to the administration API.
 2. The SDK request handler reads the caller from the authenticated identity. The codec creates immutable scalar arguments. Invalid fields and unsupported shapes yield a denied invocation.
 3. The application reads a consistent snapshot of service definitions, grants and assignments. Discovery uses only this local catalog. Dispatch resolves a qualified tool name and asks the domain to validate the entire argument set against one matching assignment.
-4. A single SQLite transaction rechecks the policy revision and deadline, enforces capacity, consumes any matching approval and records dispatch intent. Only a permitted invocation retrieves the protected key. The adapter opens an isolated SDK session with pooled HTTP connections, sends the unqualified tool name and approved fields, and projects the result into text. It never forwards the inbound authorization header or arbitrary client metadata.
+4. A single SQLite transaction rechecks the policy revision and deadline, enforces capacity, consumes any matching approval and records dispatch intent. Only a permitted invocation retrieves the protected key. For MCP services, the adapter opens an isolated SDK session with pooled HTTP connections, sends the unqualified tool name and approved fields, and projects the result into text. It never forwards the inbound authorization header or arbitrary client metadata.
 5. The gateway records denied calls locally and finalizes each dispatched call on completion, timeout or cancellation. The timer covers policy evaluation and service execution. The benchmark separately measures full client round trips, including the audit write.
 
 A revocation takes effect for later policy reads. An update does not cancel an in-flight call. Selur commits a correlated pending record before dispatch. If this fails it stops locally. It updates that record after dispatch and marks any remaining pending records as **Outcome unknown** on restart. Operators must reconcile uncertain writes with the source. The gateway does not automatically retry writes.
@@ -37,6 +37,25 @@ updates verify the observed policy revision before committing. A second administ
 requires a fresh discovery. The administrator chooses trusted downstream destinations. Restrict network egress and protect console access accordingly.
 
 Only the source, local name, description, schema and input field names are cached from discovery. No scheduled rediscovery runs. Refresh a service after upstream changes. Granting a tool assumes that its implementation respects the declared scope. Operators should avoid unrestricted query parameters for scoped roles.
+
+## Imported services, reviews and delivery
+
+The transport layer reads inline OpenAPI JSON and constructs a validated `RestBinding`. Persistence
+stores only the selected definition, destination and protected key. The same gateway and reservation
+rules apply to MCP and REST. A write uses the dispatch correlation as its idempotency key. A separate
+lookup checks the original registration identity and the destination's declared retention window.
+Findings append evidence to the timeline and leave the underlying call outcome intact.
+
+A policy draft compares two domain snapshots. Publication checks revision, affected approvals and
+deadlines in the write transaction. The database commits the new policy and its change record together.
+A reverse draft reuses the same validation path. Drafts are local to the administrator and host process.
+
+When a receiver is enabled, SQLite triggers write notifications inside the approval or outcome
+transaction, including interrupted calls recovered at startup. A background worker reserves one attempt,
+commits and releases the writer before sending HTTP. The queue checks the destination fingerprint and
+current review or investigation state before each attempt. Acknowledgement removes the event. An
+interruption can cause duplicate delivery with the same event ID. See the
+[receiver contract](releases-1.x.md#150--operator-notifications).
 
 ## Build and verification
 

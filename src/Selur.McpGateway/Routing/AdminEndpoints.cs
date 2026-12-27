@@ -79,6 +79,7 @@ internal static class AdminEndpoints
             admin.Suspend(new(agent), suspended);
             return Results.NoContent();
         });
+        read.MapGet("/deliveries", (IDeliveryMonitor monitor) => monitor.Status());
         read.MapGet("/alerts", (IAdministration admin) => admin.Alerts());
         read.MapGet("/approvals", (IAdministration admin, bool? expiring) =>
             expiring.HasValue ? admin.Waiting(expiring.Value) : admin.Approvals());

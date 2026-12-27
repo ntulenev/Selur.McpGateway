@@ -75,13 +75,16 @@ export function createConsole(document, window) {
   async function load() {
     const current = ++generation;
     const name = page();
-    const counts = await request("alerts");
-    const data =
-      name === "operators"
-        ? await Promise.all([request("operators"), request("changes")])
-        : await request(
-            ["audit", "approvals", "metrics"].includes(name) ? name : "state",
-          );
+    const routes = {
+      operators: ["operators", "changes"],
+      metrics: ["metrics", "deliveries"],
+    };
+    const [counts, data] = await Promise.all([
+      request("alerts"),
+      routes[name]
+        ? Promise.all(routes[name].map((path) => request(path)))
+        : request(["audit", "approvals"].includes(name) ? name : "state"),
+    ]);
     if (current !== generation) return;
     for (const link of document.querySelectorAll("nav a")) {
       if (link.hash === "#" + name) link.setAttribute("aria-current", "page");

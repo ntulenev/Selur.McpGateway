@@ -1049,6 +1049,10 @@ td details[open] code {
   user-select: all;
 }
 
+.delivery-hint {
+  margin-top: 12px;
+  font-size: 14px;
+}
 nav .counter {
   border-radius: 5px;
   padding: 1px 6px;
