@@ -177,6 +177,12 @@ internal static class AdminEndpoints
             editor.History(new(before, revision, actor, agent, role, tool, version)));
         api.MapPost("/policy-history/{revision:long}/reverse", (long revision, string[] keys, IPolicyEditor editor) =>
             editor.Revert(revision, [.. keys]));
+        api.MapGet("/baselines", (IPolicyEditor editor) => editor.Baselines());
+        api.MapPost("/baselines", (PinRequest input, IPolicyEditor editor) =>
+            editor.Pin(input.Name, new(input.Role), input.Revision, input.Replace));
+        api.MapGet("/baselines/{name}/{version:long}", (string name, long version, IPolicyEditor editor) =>
+            editor.CompareRole(name, version));
+
         api.MapPost("/role-templates/import", (TemplateImport input, IPolicyEditor editor) =>
             editor.Import(input.Read(), new(input.Role), [.. input.Sources ?? []], [.. input.Selected ?? []]));
 

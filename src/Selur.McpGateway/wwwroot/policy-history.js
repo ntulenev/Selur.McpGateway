@@ -3,7 +3,7 @@ export function createHistory(workspace) {
   const { show, dialog, fields, submit, cancel, request, field, view } =
     workspace;
   const { node, button } = view;
-  return function history(version) {
+  return function history(version, revision) {
     show("Policy history", "Search", async () => {
       await load();
       return true;
@@ -19,6 +19,7 @@ export function createHistory(workspace) {
       controls[name] = input;
       filters.append(input.parentElement);
     }
+    if(revision) controls.revision.value=String(revision);
     if (version)
       fields.append(
         node("p", "Original permission version · " + version),

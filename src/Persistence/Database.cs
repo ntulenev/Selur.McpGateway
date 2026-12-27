@@ -258,6 +258,10 @@ public sealed class Database : IDatabase
         """,
         """
         ALTER TABLE grants ADD COLUMN origin TEXT;
+        """,
+        """
+        CREATE TABLE role_baselines(name TEXT NOT NULL,version INTEGER NOT NULL,role TEXT NOT NULL,author TEXT NOT NULL,
+            revision INTEGER NOT NULL,detail TEXT NOT NULL,PRIMARY KEY(name,version));
         """
     ];
 }

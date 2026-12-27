@@ -320,3 +320,11 @@ dispatch is performed. Inspect the destination memberships and checks before pub
 save the comparison for peer review. Identical grants keep their versions. The import API takes
 `template`, `role`, `sources` (pairs of `from` and `to`) and `selected` qualified names at
 POST `/api/role-templates/import`. The request limit is 1 MiB. A null comparison means no edits.
+
+## 1.15.0 · Role comparison and reconciliation
+
+Open **Access → Role comparison → Pin role**. Give a published role a baseline name and
+confirm the displayed revision. Compare at any time without polling upstream catalogs.
+The comparison lists pinned source mappings, current and expected grants, review settings,
+output controls and surviving authors. Replace explicitly to pin another version of the same
+role. Earlier versions remain available for inspection.

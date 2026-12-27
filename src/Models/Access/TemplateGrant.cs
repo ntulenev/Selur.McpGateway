@@ -47,7 +47,13 @@ public sealed record TemplateGrant(
             grant.Expires?.ToUniversalTime());
     }
 
-    private static string Fingerprint(ToolDefinition tool) =>
+    /// <summary>
+    /// Identifies the exact serialized input contract.
+    /// </summary>
+    /// <param name="tool">
+    /// A registered tool.
+    /// </param>
+    internal static string Fingerprint(ToolDefinition tool) =>
         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(tool.Schema)));
 
     /// <summary>
