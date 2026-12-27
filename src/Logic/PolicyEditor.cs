@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Collections.Immutable;
 
 using Selur.McpGateway.Abstractions.Application;
@@ -10,7 +9,7 @@ namespace Selur.McpGateway.Logic;
 /// <summary>
 /// Keeps one short-lived comparison per administrator on the active host.
 /// </summary>
-public sealed class PolicyEditor : IPolicyEditor
+public sealed class PolicyEditor : IPolicyEditor, IDisposable
 {
     /// <summary>
     /// Creates an isolated policy workspace.
@@ -33,6 +32,8 @@ public sealed class PolicyEditor : IPolicyEditor
         _registry = registry ?? throw new ArgumentNullException(nameof(registry));
         _actor = actor ?? throw new ArgumentNullException(nameof(actor));
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+        _drafts = new(clock);
+        _published = new(clock);
     }
 
     /// <inheritdoc/>
@@ -76,7 +77,7 @@ public sealed class PolicyEditor : IPolicyEditor
             if (draft.Preview.Until > submission.Until)
                 draft = draft with { Preview = draft.Preview with { Until = submission.Until } };
         }
-        _drafts[OperatorKey] = draft;
+        _drafts.Put(OperatorKey, draft.Preview.Until, draft);
         return draft.Preview;
     }
 
@@ -92,18 +93,18 @@ public sealed class PolicyEditor : IPolicyEditor
     {
         var draft = Get(id);
         var revision = _registry.Publish(draft);
-        _published[OperatorKey] = (revision, draft);
+        _published.Put(OperatorKey, draft.Preview.Until, new(id, revision, draft.Inverse));
+        _drafts.Remove(OperatorKey, draft);
     }
 
     /// <inheritdoc/>
     public PolicyPreview Reverse(Guid id)
     {
-        if (!_published.TryGetValue(OperatorKey, out var saved) || saved.Draft.Preview.Id != id ||
-            saved.Draft.Preview.Until <= _clock.GetUtcNow())
+        if (_published.Get(OperatorKey) is not { } saved || saved.Id != id)
         {
             throw new ConflictException("No recent publication is available to reverse.");
         }
-        return StageCore(_registry.Read(), saved.Revision, saved.Draft.Inverse, null, null, $"Reversal of revision {saved.Revision}");
+        return StageCore(_registry.Read(), saved.Revision, saved.Inverse, null, null, $"Reversal of revision {saved.Revision}");
     }
 
     /// <inheritdoc/>
@@ -220,16 +221,23 @@ public sealed class PolicyEditor : IPolicyEditor
 
     private PolicyDraft Get(Guid id)
     {
-        if (!_drafts.TryGetValue(OperatorKey, out var draft) || draft.Preview.Id != id ||
-            draft.Preview.Until <= _clock.GetUtcNow() || draft.Before.Revision != _registry.Read().Revision)
+        if (_drafts.Get(OperatorKey) is not { } draft || draft.Preview.Id != id ||
+            draft.Before.Revision != _registry.Read().Revision)
         {
             throw new ConflictException("This comparison is stale. Refresh and review the change again.");
         }
         return draft;
     }
 
-    private readonly ConcurrentDictionary<string, PolicyDraft> _drafts = new();
-    private readonly ConcurrentDictionary<string, (long Revision, PolicyDraft Draft)> _published = new();
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+        _drafts.Dispose();
+        _published.Dispose();
+    }
+
+    private readonly EditorCache<PolicyDraft> _drafts;
+    private readonly EditorCache<PublishedEdits> _published;
 
     private readonly IProposalStore _proposals;
     private readonly IRegistry _registry;

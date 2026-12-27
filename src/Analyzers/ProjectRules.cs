@@ -162,16 +162,27 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                 continue;
             foreach (var parameter in handler.Parameters)
             {
-                var type = parameter.Type;
-                var ns = type.ContainingNamespace?.ToDisplayString() ?? "";
-                if (!ns.StartsWith("Selur.McpGateway", StringComparison.Ordinal) ||
-                    ns == "Selur.McpGateway.Transport.Contracts" ||
-                    ns == "Selur.McpGateway.Abstractions.Application" && type.TypeKind == TypeKind.Interface)
+                if (PermittedParameter(parameter.Type))
                     continue;
                 context.ReportDiagnostic(Diagnostic.Create(_routes, argument.Syntax.GetLocation(),
                     "Only application interfaces and transport contracts belong in a route handler."));
             }
         }
+    }
+
+    private static bool PermittedParameter(ITypeSymbol type)
+    {
+        if (type is IArrayTypeSymbol array)
+            return PermittedParameter(array.ElementType);
+        if (type is not INamedTypeSymbol named)
+            return true;
+        var ns = type.ContainingNamespace?.ToDisplayString() ?? "";
+        if (ns.StartsWith("Selur.McpGateway", StringComparison.Ordinal) &&
+            ns != "Selur.McpGateway.Transport.Contracts" &&
+            !(ns == "Selur.McpGateway.Abstractions.Application" &&
+                type.TypeKind == TypeKind.Interface))
+            return false;
+        return named.TypeArguments.All(PermittedParameter);
     }
 
     private static void LoggerParameter(SyntaxNodeAnalysisContext context)

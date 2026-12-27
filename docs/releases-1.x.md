@@ -389,3 +389,12 @@ values. Immediate and staged changes reject already expired permissions. Revocat
 Only HTTP 200 confirms an imported transition. Check **Audit log → Unresolved** after another
 successful HTTP status, including 202 and 204. Reconcile the original dispatch before considering
 a retry. The full history view and its export ignore late search results.
+
+## 1.15.3 · Draft lifetime and dependency checks
+
+Editor comparisons and reversal records expire at the review deadline. Each cache holds
+up to 128 operator registrations. When full, it evicts the earliest deadline. A background
+sweep releases expired snapshots even if the operator never returns. Published reversals
+retain only the revision, comparison ID and inverse edits. Saved proposals stay in SQLite.
+
+SEL007 now checks array elements and nested generic arguments in route parameters.
