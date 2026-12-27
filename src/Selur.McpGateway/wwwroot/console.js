@@ -62,7 +62,8 @@ export function createConsole(document, window) {
     const permission = response.headers.get("X-Selur-Permission");
     if (permission) {
       workspace.dataset.permission = permission;
-      workspace.dataset.named = response.headers.get("X-Selur-Named") || "false";
+      workspace.dataset.named =
+        response.headers.get("X-Selur-Named") || "false";
     }
     if (response.status === 403)
       throw new Error("Your operator role does not allow this action.");

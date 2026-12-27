@@ -129,4 +129,35 @@ public interface IPolicyEditor
     /// The private label.
     /// </param>
     Proposal Save(Guid id, string title);
+
+    /// <summary>
+    /// Compares saved, live and requested permissions.
+    /// </summary>
+    /// <param name="id">
+    /// The proposal identifier.
+    /// </param>
+    /// <param name="version">
+    /// The saved version.
+    /// </param>
+    ProposalComparison Inspect(Guid id, long version);
+
+    /// <summary>
+    /// Stages an explicitly resolved proposal with fresh checks.
+    /// </summary>
+    /// <param name="id">
+    /// The proposal identifier.
+    /// </param>
+    /// <param name="version">
+    /// The saved version.
+    /// </param>
+    /// <param name="revision">
+    /// The inspected live revision.
+    /// </param>
+    /// <param name="apply">
+    /// Accepted conflicts.
+    /// </param>
+    /// <param name="omit">
+    /// Targets to skip.
+    /// </param>
+    PolicyPreview Resume(Guid id, long version, long revision, ImmutableArray<string> apply, ImmutableArray<string> omit);
 }

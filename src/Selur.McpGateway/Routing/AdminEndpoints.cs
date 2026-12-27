@@ -183,6 +183,9 @@ internal static class AdminEndpoints
         proposals.MapPost("/save/{id:guid}", (Guid id, ProposalName input, IPolicyEditor editor) => editor.Save(id, input.Title));
         proposals.MapPost("/{id:guid}/{version:long}/rename", (Guid id, long version, ProposalName input, IPolicyEditor editor) =>
             editor.Rename(id, version, input.Title));
+        proposals.MapGet("/{id:guid}/{version:long}", (Guid id, long version, IPolicyEditor editor) => editor.Inspect(id, version));
+        proposals.MapPost("/{id:guid}/{version:long}/resume", (Guid id, long version, ProposalResolution input, IPolicyEditor editor) =>
+            editor.Resume(id, version, input.Revision, [.. input.Apply ?? []], [.. input.Omit ?? []]));
         proposals.MapDelete("/{id:guid}/{version:long}", (Guid id, long version, IPolicyEditor editor) =>
         {
             editor.Discard(id, version);

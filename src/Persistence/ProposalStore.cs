@@ -70,6 +70,30 @@ public sealed class ProposalStore : IProposalStore
         return tx.Execute("DELETE FROM proposals WHERE id=$p0", id.ToString("N"));
     });
 
+    /// <summary>
+    /// Consumes the exact saved version atomically with the policy publication.
+    /// </summary>
+    /// <param name="tx">
+    /// The publishing transaction.
+    /// </param>
+    /// <param name="actor">
+    /// The current operator.
+    /// </param>
+    /// <param name="reference">
+    /// The compared proposal.
+    /// </param>
+    /// <param name="now">
+    /// The publication time.
+    /// </param>
+    internal static void Consume(SqliteTransaction tx, ICurrentOperator actor, ProposalReference reference, DateTimeOffset now)
+    {
+        if (tx.Execute("""
+            DELETE FROM proposals WHERE id=$p0 AND version=$p1 AND owner=$p2 AND updated>$p3
+            """, reference.Id.ToString("N"), reference.Version, actor.Registration,
+            now.AddDays(-RETENTION_DAYS).ToUnixTimeMilliseconds()) != 1)
+            throw new ConflictException("The saved proposal changed or expired.");
+    }
+
     private static Proposal Find(SqliteTransaction tx, string owner, Guid id, long version) =>
         tx.Query("SELECT * FROM proposals WHERE owner=$p0 AND id=$p1 AND version=$p2", Read,
             owner, id.ToString("N"), version).SingleOrDefault()

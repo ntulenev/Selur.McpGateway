@@ -168,21 +168,42 @@ export function createDrafts({
         ),
       );
       const actions =
-        reversing || draft.review
+        reversing || draft.review || draft.proposal
           ? group()
           : group(button("Add change", choose));
-      if(dialog.ownerDocument.querySelector("#console").dataset.named==="true"){
-       actions.append(button("Save proposal",()=>{
-        show("Save proposal","Save",async data=>{
-         const saved=await request("proposals/save/"+draft.id,"POST",data);
-         show("Proposal saved","Done",async()=>{});
-         dialog.querySelector("#cancel").hidden=true;
-         fields.append(node("p",saved.title+" · v"+saved.version+" · Open in Access → Proposals."));
-         return true;
-        });
-        field("Proposal name","title").maxLength=80;
-        fields.append(node("small","Private for 30 days after the last edit. Saving does not change live access."));
-       }));
+      if (
+        dialog.ownerDocument.querySelector("#console").dataset.named === "true"
+      ) {
+        actions.append(
+          button("Save proposal", () => {
+            show("Save proposal", "Save", async (data) => {
+              const saved = await request(
+                "proposals/save/" + draft.id,
+                "POST",
+                data,
+              );
+              show("Proposal saved", "Done", async () => {});
+              dialog.querySelector("#cancel").hidden = true;
+              fields.append(
+                node(
+                  "p",
+                  saved.title +
+                    " · v" +
+                    saved.version +
+                    " · Open in Access → Proposals.",
+                ),
+              );
+              return true;
+            });
+            field("Proposal name", "title").maxLength = 80;
+            fields.append(
+              node(
+                "small",
+                "Private for 30 days after the last edit. Saving does not change live access.",
+              ),
+            );
+          }),
+        );
       }
       fields.append(actions);
       if (state.agents.length && state.tools.length) {

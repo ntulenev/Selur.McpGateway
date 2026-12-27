@@ -42,4 +42,9 @@ public sealed record PolicyPreview(
     /// Gets the comparison source reference.
     /// </summary>
     public string Source { get; init; } = "Draft";
+
+    /// <summary>
+    /// Gets the saved version required for publication.
+    /// </summary>
+    public ProposalReference? Proposal { get; init; }
 }

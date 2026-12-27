@@ -53,4 +53,32 @@ public sealed class ProposalTests
         using var replacement = host.Client(host.Admin.Issue(new(new("author"), "Administrator")));
         Assert.Empty((await replacement.GetFromJsonAsync<Proposal[]>(path))!);
     }
+
+    [Fact]
+    public async Task ResumptionRequiresResolutionAndRechecksTheSavedVersionAsync()
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        host.Admin.Create(new("reports"));
+        var token = host.Admin.Issue(new(new("author"), "Administrator"));
+        using var first = host.Client(token);
+        var saved = await SaveAsync(first, host.Admin.Read().Revision);
+        var path = "/api/proposals/" + saved.Id + "/1";
+        var deadline = DateTimeOffset.UtcNow.AddHours(1);
+        host.Admin.Assign(new(new("reports"), new("reporting"), new("APP")) { Expires = deadline }, true);
+        await host.RestartAsync();
+        using var client = host.Client(token);
+        var check = (await client.GetFromJsonAsync<ProposalComparison>(path))!;
+        var key = Assert.Single(check.Conflicts);
+        Assert.NotNull(Assert.Single(check.Current).Edit.Assignment!.Expires);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await client.PostAsJsonAsync(path + "/resume", new { check.Revision })).StatusCode);
+        var response = await client.PostAsJsonAsync(path + "/resume", new { check.Revision, apply = new[] { key } });
+        var preview = await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreview>();
+        Assert.Single(preview!.Changes);
+        Assert.Equal(saved.Id, preview.Proposal!.Id);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(path + "/rename", new { title = "Revised" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync("/api/drafts/" + preview.Id + "/publish", null)).StatusCode);
+        Assert.NotNull(Assert.Single(host.Admin.Read().Assignments).Expires);
+    }
 }

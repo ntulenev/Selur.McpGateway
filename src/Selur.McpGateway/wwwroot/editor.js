@@ -1,4 +1,4 @@
-import {createProposals} from "./proposals.js";
+import { createProposals } from "./proposals.js";
 import { createHistory } from "./policy-history.js";
 import { createAccessReport } from "./access-review.js";
 import { createSuites } from "./suites.js";
@@ -709,8 +709,8 @@ export function createEditor(document, view, send, copy, request) {
   };
   const history = createHistory(workspace);
   return {
-    proposals:createProposals(workspace),
-    named:()=>document.querySelector("#console").dataset.named==="true",
+    proposals: createProposals(workspace),
+    named: () => document.querySelector("#console").dataset.named === "true",
     history,
     accessReport: createAccessReport({
       show,
