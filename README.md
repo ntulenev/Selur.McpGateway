@@ -90,11 +90,14 @@ The database starts empty. For a self-contained exercise with two synthetic serv
 
 1. **Operators → Policy history** links retained edits to their authors. Select individual edits
    to compare a reversal against today's policy. An unrelated later grant stays in place.
+   History shows the recorded output fields. Reversing an approval change preserves the current
+   fields. Edit output settings separately to change them.
 2. **Access → Proposals** lets a named administrator reopen saved work after restart, compare
    versions and resolve conflicts. Choose **Submit for review** to share a version. A different
    named administrator can request changes, decline or publish it in **Change requests**.
 3. **Access → Role templates** exports selected MCP grants. Inspect the JSON before sharing
-   it. Map sources on import and review affected members and tests. See the
+   it. Selur checks the original file for duplicate properties before you map sources.
+   Review the affected members and tests before publishing. See the
    [synthetic file](docs/examples/reporting-role.json).
 4. **Access → Role comparison** pins a role and compares it with a named baseline.
    Record a temporary exception or stage selected compatible corrections. Removed grants
@@ -187,13 +190,22 @@ Review exact grant values as JSON arrays. `["Open or Done"]` allows one literal.
 `["Open", "Done"]` allows two choices. **Any scalar** means that the rule accepts
 every value permitted by the tool schema. Duplicate choices count once.
 
-Roles and tool grants accept independent UTC deadlines. At the deadline the permission expires, even in a
+Roles and tool grants accept independent UTC deadlines with millisecond precision.
+Selur rejects deadlines with finer precision. At the deadline the permission expires, even in a
 connected session. Use **Access → Test access** to check an agent, tool and JSON arguments against the current
 rules without dispatch. The result names one complete matching role. Additional review and capacity limits
 apply at execution. The catalog flags unsupported schemas. Supported scalar constraints include exact type,
 enumerated values, numeric bounds and string length. Unsupported constraints keep a tool closed.
 
-For a coordinated change, use **Stage changes** to compare affected agents, tools, projects and
+For numeric test arguments, use a browser that supports JSON source text in the
+`JSON.parse` reviver and `JSON.rawJSON`. Selur preserves the original number when conversion
+could change it. Browsers without these capabilities show an error for numeric input.
+
+Use **Stage changes → Add change** to combine edits started in the editor. Only supported
+tools appear in the grant selector. Review and publish imported grants and baseline
+corrections separately to retain their original checks.
+
+Use **Stage changes** to compare affected agents, tools, projects and
 outstanding reviews. Test examples against both policies before publishing. Comparisons are private
 to the administrator and expire within ten minutes or on restart. A reverse draft requires a new
 review. See [policy change review](docs/releases-1.x.md#130--policy-change-review).
@@ -262,7 +274,7 @@ This release supports a single self-hosted instance, manually provisioned bearer
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
 including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot)
-and the [1.15.2 through 1.15.7 fixes](docs/releases-1.x.md#1152--grant-editing-and-write-reconciliation).
+and the [1.15.2 through 1.15.8 fixes](docs/releases-1.x.md#1152--grant-editing-and-write-reconciliation).
 When upgrading, replace the entire published folder so the backoffice loads all browser modules.
 Check the version in the sidebar or request `/version`.
 
@@ -294,7 +306,7 @@ dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
 ./build/Test-Clean.ps1
 npm ci
-./build/Test-Pilot.ps1 -FromVersion v1.15.6
+./build/Test-Pilot.ps1 -FromVersion v1.15.7
 ./demo/Start-Demo.ps1
 npm test
 npx playwright install chromium
