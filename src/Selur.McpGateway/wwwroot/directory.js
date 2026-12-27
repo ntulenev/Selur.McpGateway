@@ -159,28 +159,30 @@ export function createDirectory(
       ),
       String(state.tools.filter((t) => t.source === s.source).length),
       group(
-        button("Rediscover", async (event) => {
-          const target = event.currentTarget;
-          target.disabled = true;
-          target.textContent = "Discovering…";
-          try {
-            await editor.diff(s);
-          } catch (error) {
-            notify(error.message, true);
-          } finally {
-            target.disabled = false;
-            target.textContent = "Rediscover";
-          }
-        }),
+        s.importedFields
+          ? button("Reimport", () => editor.importApi(state.revision, s))
+          : button("Rediscover", async (event) => {
+              const target = event.currentTarget;
+              target.disabled = true;
+              target.textContent = "Discovering…";
+              try {
+                await editor.diff(s);
+              } catch (error) {
+                notify(error.message, true);
+              } finally {
+                target.disabled = false;
+                target.textContent = "Rediscover";
+              }
+            }),
         budget(state.capacity, s.source, true),
         button("Manage", () => editor.destination(s)),
-        button("Rotate key", () => editor.service(s.source)),
+        button("Rotate key", () => editor.service(s.source, s.importedFields)),
       ),
     ]);
     const header = title(
       "Services",
       "Manage MCP servers and imported REST operations.",
-      button("Import OpenAPI", () => editor.importApi()),
+      button("Import OpenAPI", () => editor.importApi(state.revision)),
       button("+ Connect service", () => editor.service(), "primary"),
     );
     const directory = table(
@@ -233,7 +235,11 @@ export function createDirectory(
                     : group(
                         button("Grant access", () => editor.policy(state, t)),
                         button(t.review ? "Approval on" : "Controls", () =>
-                          editor.controls(t),
+                          editor.controls(
+                            t,
+                            state.services.find((s) => s.source === t.source)
+                              ?.importedFields,
+                          ),
                         ),
                       ),
                 ],

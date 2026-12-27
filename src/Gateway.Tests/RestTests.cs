@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
-using Selur.McpGateway.Transport.Contracts;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -11,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Protocol;
 
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Transport.Contracts;
 
 namespace Selur.McpGateway.Gateway.Tests;
 
@@ -64,7 +64,14 @@ public sealed class RestTests
         missing = true;
         Assert.Equal("Service response withheld.", await ReadAsync("CORE"));
         Assert.Equal("Response withheld", admin.History()[0].Outcome);
-        admin.Deny(new("reporting"), tool);
+        var changed = request with { Document = Fixture.Replace("/projects", "/boards"), Key = null, Revision = admin.Read().Revision };
+        var preview = await op.PostAsJsonAsync("/api/openapi/preview", changed);
+        Assert.Contains("reporting", await preview.Content.ReadAsStringAsync());
+        Assert.Single(admin.Read().Grants);
+        Assert.Equal(HttpStatusCode.Conflict, (await op.PostAsJsonAsync("/api/openapi", changed with { Revision = 0 })).StatusCode);
+        Assert.Single(admin.Read().Grants);
+        Assert.Equal(HttpStatusCode.NoContent, (await op.PostAsJsonAsync("/api/openapi", changed)).StatusCode);
+        Assert.Empty(admin.Read().Grants);
         Assert.Equal("Access denied.", await ReadAsync("CORE"));
         Assert.Equal(2, calls);
         host.AssertNotPersisted(key);

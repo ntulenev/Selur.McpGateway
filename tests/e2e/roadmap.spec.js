@@ -23,6 +23,8 @@ test("operator inspects and imports one scoped OpenAPI operation", async ({
   await fill("Destination origin", "https://tracker.example.test");
   await fill("Service bearer key", "local-fixture-token");
   await page.getByRole("checkbox", { name: "openCount" }).check();
+  await click("Preview changes");
+  await expect(page.getByText("The tool starts closed.")).toBeVisible();
   await click("Import tool");
   await expect(
     page.getByText("tracker__summary", { exact: true }),

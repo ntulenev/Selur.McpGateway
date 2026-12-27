@@ -196,6 +196,34 @@ public sealed class Administration : IAdministration, IAgentIdentity
     /// <inheritdoc/>
     public ImmutableArray<ServiceMetric> Metrics() => _audit.Metrics();
 
+    /// <inheritdoc/>
+    public CatalogChange Import(Service service, ServiceKey? replacement, bool apply)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        var binding = service.Binding ?? throw new ArgumentException("Select an operation.");
+        var state = Read();
+        if (service.Revision != state.Revision)
+        {
+            throw new ConflictException("The catalog changed. Refresh and review it again.");
+        }
+        var previous = state.Services.SingleOrDefault(s => s.Id == service.Id);
+        if (previous != null && (previous.Binding == null || previous.Endpoint != service.Endpoint || replacement != null))
+        {
+            throw new ConflictException("Use the existing REST origin and rotate its credential separately.");
+        }
+        var tool = binding.Definition(service.Id);
+        var changed = previous != null && !previous.Binding!.Matches(binding);
+        var difference = new CatalogChange(tool.Id.Qualified, previous == null ? "New tool" :
+            changed ? "Replaces " + previous.Binding!.Operation : "Unchanged",
+            changed ? [.. state.Grants.Where(g => g.Tool.Id.Source == service.Id).Select(g => g.Role.Value)] : []);
+        if (apply)
+        {
+            var key = previous != null ? _secrets.Get(previous) : replacement ?? throw new ArgumentException("Supply a key.");
+            _registry.Save(service, key, [tool], previous != null);
+        }
+        return difference;
+    }
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
