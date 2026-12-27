@@ -68,4 +68,9 @@ public sealed record Timeline(
     /// Gets the exclusive destination lookup deadline in Unix milliseconds.
     /// </summary>
     public long? LookupUntil { get; init; }
+
+    /// <summary>
+    /// Gets the original policy evidence when it was recorded.
+    /// </summary>
+    public DecisionEvidence? Policy { get; init; }
 }

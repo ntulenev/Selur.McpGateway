@@ -79,6 +79,10 @@ public sealed class ApprovalTests
         Assert.Single(replies, r => r == "jira CORE Open");
         Assert.Single(replies, r => r.Contains("Approval required"));
         var history = host.Admin.Timeline(item.Id);
+        Assert.Equal("Awaiting review", history.Policy!.Reservation);
+        var dispatch = host.Admin.Timeline(history.Dispatch!).Policy!;
+        Assert.Equal(host.Admin.Read().Assignments.Single().Version, dispatch.AssignmentVersion);
+        Assert.Equal(host.Admin.Read().Grants.Single().Version, dispatch.GrantVersion);
         Assert.Equal("reviewer", history.Reviewer);
         Assert.Equal("Consumed", history.Decision);
         Assert.Equal("Succeeded", history.DispatchOutcome);

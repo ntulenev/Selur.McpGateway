@@ -54,13 +54,16 @@ public sealed class AuditTrail : IAuditTrail
         var now = _clock.GetUtcNow();
         var outcome = "Denied";
         string? blocked = null;
+        string? refusal = null;
         string? review = null;
         if (intent.Revision != tx.Revision() || intent.Deadline <= now)
         {
+            refusal = "Policy changed or expired";
             blocked = "Access changed. Check permissions again.";
         }
         else if (CheckLimits(tx, entry, now) is { } retry)
         {
+            refusal = retry.StartsWith("Service", StringComparison.Ordinal) ? "Service capacity" : "Agent quota";
             blocked = retry;
             outcome = "Limited";
         }
@@ -80,6 +83,7 @@ public sealed class AuditTrail : IAuditTrail
                         entry.Correlation, match.Id);
                     break;
                 case "Rejected":
+                    refusal = "Review rejected";
                     blocked = "Review rejected.";
                     break;
                 default:
@@ -99,10 +103,16 @@ public sealed class AuditTrail : IAuditTrail
                     }
                     blocked = $"Approval required. Reference {id}. Retry the exact call after approval.";
                     outcome = "Awaiting review";
+                    refusal = outcome;
                     break;
             }
         }
-        Insert(tx, blocked == null ? entry : entry with { Allowed = false, Outcome = outcome }, review);
+        Insert(tx, blocked == null ? entry : entry with
+        {
+            Allowed = false,
+            Outcome = outcome,
+            Policy = entry.Policy == null ? null : entry.Policy with { Reservation = refusal }
+        }, review);
         if (blocked == null && intent.RetentionHours > 0)
         {
             tx.Execute("""
@@ -139,10 +149,13 @@ public sealed class AuditTrail : IAuditTrail
     private static void Insert(Microsoft.Data.Sqlite.SqliteTransaction tx, CallRecord entry, string? review = null)
     {
         tx.Execute("""
-            INSERT INTO calls(started,agent,source,tool,allowed,outcome,duration,correlation,review_id)
-            VALUES ($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8)
+            INSERT INTO calls(started,agent,source,tool,allowed,outcome,duration,correlation,review_id,
+                policy_revision,policy_reason,policy_role,assignment_version,grant_version,reservation)
+            VALUES ($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14)
             """, entry.Timestamp.ToString("O", CultureInfo.InvariantCulture), entry.Agent.Value,
-            entry.Tool?.Source.Value, entry.Tool?.Name.Value, entry.Allowed, entry.Outcome, entry.Duration.Ticks, entry.Correlation, review);
+            entry.Tool?.Source.Value, entry.Tool?.Name.Value, entry.Allowed, entry.Outcome, entry.Duration.Ticks, entry.Correlation, review,
+            entry.Policy?.Revision, entry.Policy?.Reason, entry.Policy?.Role, entry.Policy?.AssignmentVersion,
+            entry.Policy?.GrantVersion, entry.Policy?.Reservation);
     }
 
     /// <inheritdoc/>
@@ -206,6 +219,10 @@ public sealed class AuditTrail : IAuditTrail
         var rows = tx.Execute("""
             DELETE FROM calls WHERE started<$p0 AND outcome<>'Pending' AND id NOT IN (SELECT id FROM unresolved)
             """, cutoff.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
+        if (rows > 0)
+        {
+            tx.Execute("UPDATE attribution_coverage SET since=max(since,$p0)", cutoff.ToUnixTimeMilliseconds());
+        }
         tx.Execute("""
             DELETE FROM approvals WHERE expires<$p0 AND NOT EXISTS
             (SELECT 1 FROM calls WHERE calls.correlation=approvals.dispatch OR calls.review_id=approvals.id)
@@ -237,7 +254,15 @@ public sealed class AuditTrail : IAuditTrail
                 (string)r["outcome"], r["reference"] as string, r["reviewer"] as string,
                 r["decision"] as string, r["reason"] as string, r["decided"] as long?,
                 r["dispatch"] as string, r["result"] as string)
-        { Findings = [.. findings], Unresolved = (long)r["investigate"] != 0, LookupUntil = r["lookup_until"] as long? },
+        {
+            Findings = [.. findings],
+            Unresolved = (long)r["investigate"] != 0,
+            LookupUntil = r["lookup_until"] as long?,
+            Policy = r["policy_revision"] is long revision
+                ? new DecisionEvidence(revision, (string)r["policy_reason"], r["policy_role"] as string,
+                    r["assignment_version"] as string, r["grant_version"] as string, r["reservation"] as string)
+                : null
+        },
             correlation, _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision()).SingleOrDefault()
             ?? throw new ConflictException("No retained record for this call.");
     }

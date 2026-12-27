@@ -176,6 +176,20 @@ public sealed class Database : IDatabase
         BEGIN DELETE FROM notifications WHERE reference=OLD.id; END;
         CREATE TRIGGER forget_dispatch AFTER DELETE ON calls
         BEGIN DELETE FROM notifications WHERE reference=OLD.correlation AND kind='call.unresolved'; END;
+        """,
+        """
+        ALTER TABLE assignments ADD COLUMN version TEXT;
+        ALTER TABLE grants ADD COLUMN version TEXT;
+        UPDATE assignments SET version=lower(hex(randomblob(16)));
+        UPDATE grants SET version=lower(hex(randomblob(16)));
+        ALTER TABLE calls ADD COLUMN policy_revision INTEGER;
+        ALTER TABLE calls ADD COLUMN policy_reason TEXT;
+        ALTER TABLE calls ADD COLUMN policy_role TEXT;
+        ALTER TABLE calls ADD COLUMN assignment_version TEXT;
+        ALTER TABLE calls ADD COLUMN grant_version TEXT;
+        ALTER TABLE calls ADD COLUMN reservation TEXT;
+        CREATE TABLE attribution_coverage(since INTEGER NOT NULL);
+        INSERT INTO attribution_coverage VALUES(CAST(unixepoch('now','subsec')*1000 AS INTEGER));
         """
     ];
 }

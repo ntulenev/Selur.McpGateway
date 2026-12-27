@@ -143,3 +143,13 @@ continued an independent read, restarted the gateway and checked the same ID on 
 They also checked stale review rejection, destination isolation, payload fields and the retry ceiling.
 The [transition test](../src/Gateway.Tests/TransitionTests.cs) raced two retries against one approval
 and checked a lost response after restart. Verify real destination behavior before enabling these pilots.
+
+## 1.6.0 · Access decisions
+
+Open **Audit log → Call timeline** to see the policy revision, evaluation time, explanation and
+matching permission versions. A later reservation refusal records review, quota, capacity or
+policy changes separately. Older calls show **Reason unavailable**. Use **Test current access**
+to enter synthetic arguments and compare against today's policy. No real request body is retained.
+Agent denials remain generic. Operator previews and draft tests now include reasons.
+A complete grant wins. Otherwise Selur checks visibility, input shape, expiry, project and values.
+Two incomplete roles cannot jointly authorize a call.

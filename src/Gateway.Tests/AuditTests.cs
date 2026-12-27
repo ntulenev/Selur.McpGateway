@@ -84,4 +84,35 @@ public sealed class AuditTests
         Assert.True(result.IsError);
         Assert.Equal(before, jira.Requests);
     }
+
+    [Fact]
+    public async Task OriginalDecisionSurvivesNewGrantsAndRestartAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        var before = jira.Requests;
+        var tool = new Models.Access.ToolId(new("jira"), new("transition"));
+        host.Admin.Allow(new("reporting"), tool, [new(new("status"), ["Done"])]);
+        var old = host.Admin.Read();
+        await using (var client = await GatewayTests.ClientAsync(host.Endpoint, token))
+        {
+            var result = await client.CallToolAsync(tool.Qualified,
+                new Dictionary<string, object?> { ["project"] = "CORE", ["status"] = "private-rejected-marker" });
+            Assert.True(result.IsError);
+        }
+        var id = Assert.Single(host.Admin.History()).Correlation;
+        Assert.Equal(before, jira.Requests);
+        host.AssertNotPersisted("private-rejected-marker");
+        host.Admin.Allow(new("reporting"), tool, [new(new("status"), [])]);
+        await host.RestartAsync();
+        var evidence = host.Admin.Timeline(id).Policy!;
+        Assert.Equal("Value outside grant", evidence.Reason);
+        Assert.Equal(old.Revision, evidence.Revision);
+        Assert.Null(evidence.GrantVersion);
+        Assert.NotEqual(old.Grants.Single(g => g.Tool.Id == tool).Version, host.Admin.Read().Grants.Single(g => g.Tool.Id == tool).Version);
+        Assert.Equal(old.Assignments.Single().Version, host.Admin.Read().Assignments.Single().Version);
+    }
 }
