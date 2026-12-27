@@ -99,6 +99,17 @@ public sealed class Administration : IAdministration, IAgentIdentity
         _registry.Save(service, key, tools, true);
     }
 
+    /// <inheritdoc/>
+    public void Suspend(AgentId agent, bool suspended) => _registry.Suspend(agent, suspended);
+
+    /// <inheritdoc/>
+    public string Rotate(AgentId agent)
+    {
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(TOKEN_BYTES));
+        _registry.Rotate(agent, Digest(token));
+        return token;
+    }
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

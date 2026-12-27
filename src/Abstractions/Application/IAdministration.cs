@@ -99,4 +99,23 @@ public interface IAdministration
     /// Reads recent calls in reverse chronological order.
     /// </summary>
     ImmutableArray<CallRecord> History();
+
+    /// <summary>
+    /// Suspends or resumes an agent without changing its assignments.
+    /// </summary>
+    /// <param name="agent">
+    /// The account.
+    /// </param>
+    /// <param name="suspended">
+    /// Whether to block access.
+    /// </param>
+    void Suspend(AgentId agent, bool suspended);
+
+    /// <summary>
+    /// Invalidates the old token and replaces its verifier.
+    /// </summary>
+    /// <param name="agent">
+    /// The account.
+    /// </param>
+    string Rotate(AgentId agent);
 }

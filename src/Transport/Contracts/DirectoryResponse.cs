@@ -23,4 +23,10 @@ public sealed record DirectoryResponse(
     ServiceResponse[] Services,
     ToolResponse[] Tools,
     AssignmentRequest[] Assignments,
-    PolicyContract[] Grants);
+    PolicyContract[] Grants)
+{
+    /// <summary>
+    /// Lists unavailable accounts.
+    /// </summary>
+    public string[] Suspended { get; init; } = [];
+}

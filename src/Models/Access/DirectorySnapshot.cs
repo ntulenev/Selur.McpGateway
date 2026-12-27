@@ -35,8 +35,13 @@ public sealed record DirectorySnapshot(
     /// </param>
     public IEnumerable<(Assignment Assignment, Grant Grant)> Effective(AgentId agent) =>
         from assignment in Assignments
-        where assignment.Agent == agent
+        where assignment.Agent == agent && !Suspended.Contains(agent)
         from grant in Grants
         where grant.VisibleTo(assignment)
         select (assignment, grant);
+
+    /// <summary>
+    /// Identifies suspended accounts that retain their assignments.
+    /// </summary>
+    public ImmutableArray<AgentId> Suspended { get; init; } = [];
 }

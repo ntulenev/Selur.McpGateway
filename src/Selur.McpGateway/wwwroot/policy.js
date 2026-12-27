@@ -22,6 +22,8 @@ export function agentAccess(state, agent) {
         matches(assignment, grant, state.tools),
       ),
     }));
+  if (state.suspended?.includes(agent))
+    for (const item of bindings) item.grants = [];
   const tools = new Set(
     bindings.flatMap((binding) => binding.grants.map(qualified)),
   );

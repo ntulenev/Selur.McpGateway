@@ -89,6 +89,32 @@ public sealed class GatewayTests
         Assert.Equal("Denied", admin.History()[0].Outcome);
     }
 
+    [Fact]
+    public async Task SuspendRotateRestartAndResume()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        var id = new AgentId("reports");
+        await using var client = await ClientAsync(host.Endpoint, token);
+        var before = jira.Requests;
+        host.Admin.Suspend(id, true);
+        await Assert.ThrowsAnyAsync<Exception>(() => ReadAsync(client, "jira"));
+        Assert.Equal(before, jira.Requests);
+        var next = host.Admin.Rotate(id);
+        await host.RestartAsync();
+        Assert.Contains(id, host.Admin.Read().Suspended);
+        using var suspended = host.Client(next);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await suspended.PostAsync("/mcp", null)).StatusCode);
+        host.Admin.Suspend(id, false);
+        using var old = host.Client(token);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await old.PostAsync("/mcp", null)).StatusCode);
+        await using var connected = await ClientAsync(host.Endpoint, next);
+        Assert.Equal("jira CORE Open", await ReadAsync(connected, "jira"));
+    }
+
     internal static Task<McpClient> ClientAsync(Uri url, string token) =>
         McpClient.CreateAsync(new HttpClientTransport(new()
         {

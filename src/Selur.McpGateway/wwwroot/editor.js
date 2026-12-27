@@ -85,17 +85,7 @@ export function createEditor(document, view, send, copy) {
   function newAgent() {
     show("Register agent", "Register", async (data) => {
       const result = await send("agents", data);
-      show("Save the agent token", "Copy token", async () => {
-        await copy(result.token);
-        submit.textContent = "Copied";
-        return true;
-      });
-      cancel.textContent = "Done";
-      fields.append(
-        node("p", "Save this token now. It cannot be shown again."),
-        node("output", result.token),
-      );
-      return true;
+      return reveal(result.token, "agent");
     });
     field("Agent name", "agent", {
       pattern: idPattern,
@@ -105,6 +95,61 @@ export function createEditor(document, view, send, copy) {
     dialog.showModal();
   }
 
+  function reveal(token, kind) {
+    show("Save the " + kind + " token", "Copy token", async () => {
+      await copy(token);
+      submit.textContent = "Copied";
+      return true;
+    });
+    cancel.textContent = "Done";
+    fields.append(
+      node("p", "Save this token now. It cannot be shown again."),
+      node("output", token),
+    );
+    return true;
+  }
+  function manage(state, name) {
+    const suspended = state.suspended?.includes(name);
+    const path = "agents/" + encodeURIComponent(name);
+    const actions = [
+      suspended ? "Resume" : "Suspend",
+      "Rotate token",
+      "Remove",
+    ];
+    show(
+      "Manage " + name,
+      "Confirm",
+      async (data) => {
+        if (data.action === "Rotate token")
+          return reveal((await send(path + "/rotate", {})).token, "agent");
+        if (data.action === "Remove") await send(path, null, "DELETE");
+        else await send(path + "/suspension/" + !suspended, {});
+      },
+      true,
+    );
+    const choice = field("Account action", "action", { items: actions });
+    const message = node("p");
+    choice.onchange = () => {
+      submit.textContent = choice.value;
+      message.textContent = {
+        Suspend: "Block this agent immediately and keep its assignments.",
+        Resume: "Restore access to the agent’s active assignments.",
+        "Rotate token":
+          "Invalidate the current token. Assignments and suspension stay unchanged.",
+        Remove: "Permanently remove this agent and all assignments.",
+      }[choice.value];
+    };
+    choice.onchange();
+    const assigned = state.assignments
+      .filter((a) => a.agent === name)
+      .map((a) => a.role + " / " + a.project);
+    fields.append(
+      message,
+      node("strong", "Affected assignments"),
+      node("p", assigned.join(", ") || "None"),
+    );
+    dialog.showModal();
+  }
   function service(source) {
     show(
       source ? "Rotate key for " + source : "Connect service",
@@ -240,5 +285,5 @@ export function createEditor(document, view, send, copy) {
     fields.append(node("p", description));
     dialog.showModal();
   }
-  return { newAgent, service, assign, policy, confirm };
+  return { manage, newAgent, service, assign, policy, confirm };
 }
