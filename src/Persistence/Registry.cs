@@ -492,6 +492,8 @@ public sealed class Registry : IRegistry, ISecretStore
         {
             target += $" | {check.Name} v{check.Version} {(check.Passed ? "pass" : "fail")}";
         }
+        if (draft.Preview.Proposal is { } saved)
+            target += $" | proposal {saved.Id:N} v{saved.Version}";
         return Write("Publish policy", target, tx =>
         {
             var now = _clock.GetUtcNow();
@@ -510,6 +512,8 @@ public sealed class Registry : IRegistry, ISecretStore
             {
                 throw new ConflictException("Permissions or pending approvals changed. Review again.");
             }
+            if (draft.Preview.Proposal is { } reference)
+                ProposalStore.Consume(tx, _actor, reference, now);
             foreach (var edit in draft.Edits)
             {
                 if (edit.Assignment is { } member)

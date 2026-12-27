@@ -268,3 +268,19 @@ runs policy tests and shows affected approvals before publication. Expired acces
 Account removal, catalog replacement, credentials and output projection edits are outside reversal.
 The administrator API provides GET `/api/policy-history` with an exclusive `before` cursor and pages
 of 25 revisions. POST the selected edit keys as a JSON array to `/api/policy-history/{revision}/reverse`.
+
+## 1.12.0 · Private proposals
+
+Sign in with a named administrator account. Use **Save proposal** from a draft, reversal or
+access review. Open **Access → Proposals** to compare original, current and proposed permissions.
+Resolve conflicts or omit targets before **Run checks**. Replaced identities and changed controls
+require a new edit. The proposal keeps the original change intent. It never grants authority to
+publish. Saving a revised selection creates a separate copy. Successful publication consumes the
+compared copy. Reopening an access review refreshes its usage window and checks every deadline.
+
+Each named administrator may keep 40 proposals for 30 days after the last edit. Expired work is
+removed on access. Revoking the operator removes their private proposals. A shared bootstrap login
+can still use ordinary drafts. Under `/api/proposals`, POST `/save/{draftId}` with a title,
+GET the list or `/{id}/{version}`, POST `/rename` or `/resume` under that version or DELETE it.
+Resume sends the inspected live revision, accepted conflict keys in `apply` and skipped keys in
+`omit`. Policy checks, approval impact and the publication deadline are calculated again.

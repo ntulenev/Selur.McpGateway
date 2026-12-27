@@ -60,7 +60,7 @@ public sealed class PolicyEditor : IPolicyEditor
     }
 
     private PolicyPreview StageCore(DirectorySnapshot state, long revision, ImmutableArray<PolicyEdit> edits,
-        AccessReport? selection, DateTimeOffset? until, string source = "Draft")
+        AccessReport? selection, DateTimeOffset? until, string source = "Draft", ProposalReference? proposal = null)
     {
         if (state.Revision != revision)
         {
@@ -69,7 +69,7 @@ public sealed class PolicyEditor : IPolicyEditor
         var draft = PolicyDraft.Create(state, edits, _registry.ActiveReviews());
         var checks = _registry.Suites().Select(s => s.Check(draft.Before, draft.After));
         var review = selection == null ? null : ReviewEvidence.Compare(draft, selection, until);
-        draft = draft with { Preview = draft.Preview with { Checks = [.. checks], Review = review, Source = selection == null ? source : "Access review" } };
+        draft = draft with { Preview = draft.Preview with { Checks = [.. checks], Review = review, Proposal = proposal, Source = selection == null ? source : "Access review" } };
         _drafts[OperatorKey] = draft;
         return draft.Preview;
     }
@@ -116,6 +116,39 @@ public sealed class PolicyEditor : IPolicyEditor
 
     /// <inheritdoc/>
     public void Discard(Guid id, long version) => _proposals.Discard(id, version);
+
+    /// <inheritdoc/>
+    public ProposalComparison Inspect(Guid id, long version)
+    {
+        var item = Proposals().SingleOrDefault(p => p.Id == id && p.Version == version)
+            ?? throw new ConflictException("Refresh your saved proposals.");
+        return ProposalComparison.Inspect(item, _registry.Workspace());
+    }
+
+    /// <inheritdoc/>
+    public PolicyPreview Resume(Guid id, long version, long revision, ImmutableArray<string> apply, ImmutableArray<string> omit)
+    {
+        var comparison = Inspect(id, version);
+        var edits = comparison.Resolve(revision, apply, omit);
+        return ResumeCore(comparison, edits);
+    }
+
+    private PolicyPreview ResumeCore(ProposalComparison comparison, ImmutableArray<PolicyEdit> edits)
+    {
+        var item = comparison.Proposal;
+        var state = _registry.Read();
+        AccessReport? selection = null;
+        if (item.Plan.Days is int days)
+        {
+            var keys = edits.Select(e => e.Key).ToHashSet();
+            var versions = comparison.Current.Where(p => keys.Contains(p.Edit.Key)).Select(p => p.Version
+                ?? throw new ConflictException("Selected access no longer exists."));
+            selection = _registry.AccessReview(days).Select([.. versions]);
+            edits = selection.Edits(state, item.Plan.Until);
+        }
+        return StageCore(state, comparison.Revision, edits, selection, item.Plan.Until,
+            item.Plan.Source, new(item.Id, item.Version));
+    }
 
     private string OperatorKey => _actor.Registration is string id ? "named/" + id : _actor.Name;
 
