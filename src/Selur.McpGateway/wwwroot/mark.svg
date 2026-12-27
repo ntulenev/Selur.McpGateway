@@ -1,15 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <title>Selur, the northern seal guarding a gateway</title>
-  <path fill="#ebb456" d="M3 57V31a29 29 0 1 1 58 0v26h-8V31a21 21 0 1 0-42 0v26Z"/>
-  <path fill="#272c34" d="M10 58V31a22 22 0 1 1 44 0v27Z"/>
-  <path fill="#f2f6fb" d="M13 58c3-6 4-11 2.5-18C13 28 18 16 32 16s19 12 16.5 24C47 47 48 52 51 58Z"/>
-  <path fill="#8caec0" d="M15.5 40Q20 49 32 49t16.5-9Q47 50 51 58H13q4-8 2.5-18Z"/>
-  <g transform="translate(0 -3)" fill="#272c34">
-    <circle cx="23" cy="34" r="2.8"/><circle cx="41" cy="34" r="2.8"/>
-    <path d="M27.5 39Q27 37 32 37t4.5 2q-1 3-4.5 4-3.5-1-4.5-4Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" fill="none" role="img">
+  <title>Selur · Open gates</title>
+
+  <path fill="#F0B757" d="M6 140V81a74 74 0 1 1 148 0v59h-18V81a56 56 0 1 0-112 0v59Z"/>
+  <path fill="#222D3B" d="M23 140V81a57 57 0 1 1 114 0v59Z"/>
+  <path d="M30 154V80Q30 49 58 38v96Z" fill="#F0B757"/>
+  <path d="M38 138V80q0-15 12-24v74Z" fill="#BE8039"/>
+  <circle cx="46" cy="116" r="3.5" fill="#222D3B"/>
+  <g transform="translate(160 0) scale(-1 1)"><path d="M30 154V80Q30 49 58 38v96Z" fill="#F0B757"/>
+  <path d="M38 138V80q0-15 12-24v74Z" fill="#BE8039"/>
+  <circle cx="46" cy="116" r="3.5" fill="#222D3B"/></g>
+  <path fill="#88AFC4" stroke="#222D3B" stroke-width="5" d="M80 27q20 12 41 13v34q0 27-41 47-41-20-41-47V40q21-1 41-13Z"/>
+  <path fill="#222D3B" d="M80 38q18 9 31 10v26q0 16-14 21H63Q49 90 49 74V48q13-1 31-10Z"/>
+  <clipPath id="buckler"><path d="M80 38q18 9 31 10v26q0 21-31 36-31-15-31-36V48q13-1 31-10Z"/></clipPath>
+  <g clip-path="url(#buckler)">
+  <g transform="translate(80 46) scale(0.93)">
+    <path d="M-32 60c4-7 5-13 3-22C-33 14-20 0 0 0S33 14 29 38c-2 9-1 15 3 22Z" fill="#F3F7FC"/>
+    <path d="M-29 37Q-22 52 0 52T29 37q-3 13 3 23h-64q6-10 3-23" fill="#88AFC4"/>
+    <g fill="#222D3B">
+      <circle cx="-15" cy="24" r="4.3"/><circle cx="15" cy="24" r="4.3"/>
+      <path d="M-7 31q0-3 7-3t7 3q0 4-7 7-7-3-7-7"/>
+    </g>
+    <path stroke="#222D3B" stroke-width="3.1" stroke-linecap="round" d="M-8 39q4 5 8-2 4 7 8 2m-25-5-16-3m16 8-16 4m50-9 16-3m-16 8 16 4"/>
   </g>
-  <g transform="translate(0 -3)" stroke="#272c34" stroke-width="1.9" stroke-linecap="round">
-    <path d="M27 44q2.5 3 5-1 2.5 4 5 1M22 41l-10-2m10 5-10 2m30-5 10-2m-10 5 10 2"/>
+  <path fill="#88AFC4" d="M52 93q28 17 56 0v36H52Z"/>
   </g>
-  <path stroke="#272c34" stroke-width="3" stroke-linecap="round" d="M4 59h56"/>
 </svg>
