@@ -69,6 +69,12 @@ public sealed class ApprovalTests
         var replies = await Task.WhenAll(GatewayTests.ReadAsync(first, "jira"), GatewayTests.ReadAsync(second, "jira"));
         Assert.Single(replies, r => r == "jira CORE Open");
         Assert.Single(replies, r => r.Contains("Approval required"));
+        var history = host.Admin.Timeline(item.Id);
+        Assert.Equal("reviewer", history.Reviewer);
+        Assert.Equal("Consumed", history.Decision);
+        Assert.Equal("Succeeded", history.DispatchOutcome);
+        Assert.Equal(history.Reference, host.Admin.Timeline(history.Dispatch!).Reference);
+        Assert.Contains("Verified", await reader.GetStringAsync("/api/audit/" + history.Dispatch));
         var next = host.Admin.Approvals().Single(a => a.Status == "Waiting");
         host.Admin.Decide(Guid.Parse(next.Id), false, "Outside scope");
         before = jira.Requests;

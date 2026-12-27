@@ -50,6 +50,7 @@ public sealed class AuditTrail : IAuditTrail
         var now = _clock.GetUtcNow();
         var outcome = "Denied";
         string? blocked = null;
+        string? review = null;
         if (intent.Revision != tx.Revision() || intent.Deadline <= now)
         {
             blocked = "Access changed. Check permissions again.";
@@ -67,6 +68,7 @@ public sealed class AuditTrail : IAuditTrail
                 AND revision=$p2 ORDER BY rowid DESC LIMIT 1
                 """, r => (Id: r.GetString(0), Status: r.GetString(1)), intent.Fingerprint,
                 now.ToUnixTimeMilliseconds(), intent.Revision).SingleOrDefault();
+            review = match.Id ?? entry.Correlation;
             switch (match.Status)
             {
                 case "Approved":
@@ -96,7 +98,7 @@ public sealed class AuditTrail : IAuditTrail
                     break;
             }
         }
-        Insert(tx, blocked == null ? entry : entry with { Allowed = false, Outcome = outcome });
+        Insert(tx, blocked == null ? entry : entry with { Allowed = false, Outcome = outcome }, review);
         tx.Commit();
         return blocked;
     }
@@ -123,13 +125,13 @@ public sealed class AuditTrail : IAuditTrail
         return $"Agent budget reached. Retry in {Math.Max(1, Math.Ceiling(retry.TotalSeconds))} seconds.";
     }
 
-    private static void Insert(Microsoft.Data.Sqlite.SqliteTransaction tx, CallRecord entry)
+    private static void Insert(Microsoft.Data.Sqlite.SqliteTransaction tx, CallRecord entry, string? review = null)
     {
         tx.Execute("""
-            INSERT INTO calls(started,agent,source,tool,allowed,outcome,duration,correlation)
-            VALUES ($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7)
+            INSERT INTO calls(started,agent,source,tool,allowed,outcome,duration,correlation,review_id)
+            VALUES ($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8)
             """, entry.Timestamp.ToString("O", CultureInfo.InvariantCulture), entry.Agent.Value,
-            entry.Tool?.Source.Value, entry.Tool?.Name.Value, entry.Allowed, entry.Outcome, entry.Duration.Ticks, entry.Correlation);
+            entry.Tool?.Source.Value, entry.Tool?.Name.Value, entry.Allowed, entry.Outcome, entry.Duration.Ticks, entry.Correlation, review);
     }
 
     /// <inheritdoc/>
@@ -201,6 +203,29 @@ public sealed class AuditTrail : IAuditTrail
             cutoff.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture));
         tx.Commit();
         return rows;
+    }
+
+    /// <inheritdoc/>
+    public Timeline Timeline(string correlation)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(correlation);
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("""
+            SELECT c.*,a.id AS reference,a.reviewer,a.reason,a.decided,a.dispatch,d.outcome AS result,
+              CASE WHEN a.status IN ('Waiting','Approved') AND (a.revision<>$p2 OR a.expires<=$p1)
+                   THEN 'Expired' ELSE a.status END AS decision
+            FROM calls c
+            LEFT JOIN approvals a ON a.id=COALESCE(c.review_id,c.correlation) OR a.dispatch=c.correlation
+            LEFT JOIN calls d ON d.correlation=a.dispatch
+            WHERE COALESCE(c.correlation,'legacy-'||c.id)=$p0
+            """, r => new Timeline(correlation, (string)r["started"], (string)r["agent"],
+                r["source"] is string source ? source + "__" + r["tool"] : "Unknown tool",
+                (string)r["outcome"], r["reference"] as string, r["reviewer"] as string,
+                r["decision"] as string, r["reason"] as string, r["decided"] as long?,
+                r["dispatch"] as string, r["result"] as string),
+            correlation, _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision()).SingleOrDefault()
+            ?? throw new ConflictException("No retained record for this call.");
     }
 
     private readonly TimeProvider _clock;

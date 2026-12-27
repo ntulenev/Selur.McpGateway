@@ -270,4 +270,12 @@ public interface IAdministration
     /// Whether to commit the comparison.
     /// </param>
     CatalogChange Import(Service service, ServiceKey? replacement, bool apply);
+
+    /// <summary>
+    /// Reads the evidence associated with an attempt.
+    /// </summary>
+    /// <param name="correlation">
+    /// The exact audit reference.
+    /// </param>
+    Timeline Timeline(string correlation);
 }

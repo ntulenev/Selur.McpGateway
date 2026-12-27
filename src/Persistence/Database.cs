@@ -113,6 +113,11 @@ public sealed class Database : IDatabase
         """,
         """
         ALTER TABLE services ADD COLUMN binding TEXT;
+        """,
+        """
+        ALTER TABLE calls ADD COLUMN review_id TEXT;
+        CREATE INDEX review_dispatch ON approvals(dispatch);
+        CREATE INDEX calls_by_review ON calls(review_id);
         """
     ];
 }

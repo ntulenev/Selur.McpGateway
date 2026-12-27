@@ -225,6 +225,16 @@ test("operator registers a client, connects a service, grants access and revokes
     await expect(page.getByText(/Approved · @bootstrap/)).toBeVisible();
     expect(await call()).toContain("Done");
     expect(calls).toHaveLength(2);
+    await nav("Audit log");
+    await page
+      .locator("tbody tr")
+      .first()
+      .getByRole("button", { name: "jira__transition" })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "Consumed · @bootstrap · Verified",
+    );
+    await click("Done");
     await nav("Metrics");
     await expect(page.locator("tbody")).toContainText("jira");
     await nav("Operators");

@@ -436,7 +436,11 @@ export function createDirectory(
             ["Time", "Reference", "Agent", "Tool", "Outcome"],
             page.map((e) => [
               new Date(e.timestamp).toLocaleString(),
-              code(e.correlation),
+              button(
+                e.correlation,
+                () => editor.timeline(e.correlation),
+                "link open reference",
+              ),
               e.agent,
               e.tool,
               e.outcome,
@@ -537,7 +541,13 @@ export function createDirectory(
             return [
               time,
               node("strong", e.agent),
-              code(e.tool),
+              e.correlation
+                ? button(
+                    e.tool,
+                    () => editor.timeline(e.correlation),
+                    "link open reference",
+                  )
+                : code(e.tool),
               node(
                 "span",
                 e.allowed ? "Allowed" : "Denied",
