@@ -40,7 +40,7 @@ internal static class PolicyJournal
             var delta = new PolicyDelta(before.Capture(edit), after.Capture(edit));
             tx.Execute("INSERT INTO policy_history VALUES ($p0,$p1,$p2,$p3,$p4,$p5,$p6)", revision, edit.Key,
                 edit.Assignment?.Agent.Value, edit.Assignment?.Role.Value ?? edit.Role?.Value,
-                edit.Tool?.Qualified, delta.After.Version, JsonSerializer.Serialize(delta));
+                edit.Tool?.Qualified, delta.After.Version?.Value, PolicyJson.Serialize(delta));
         }
     }
 
@@ -72,7 +72,7 @@ internal static class PolicyJournal
         return [.. page.Select(item => item with
         {
             Changes = tx.Query("SELECT delta FROM policy_history WHERE revision=$p0 ORDER BY target",
-                r => JsonSerializer.Deserialize<PolicyDelta>(r.GetString(0))!, item.Revision)
+                r => PolicyJson.Deserialize<PolicyDelta>(r.GetString(0)), item.Revision)
         })];
     }
 }

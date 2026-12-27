@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Transport.Contracts;
 
 namespace Selur.McpGateway.Gateway.Tests;
 
@@ -81,7 +82,7 @@ public sealed class TemplateTests
         var check = (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<TemplatePreview>())!;
         Assert.Contains("local / APP", check.Members);
         var save = await author.PostAsJsonAsync("/api/proposals/save/" + check.Comparison!.Id, new { title = "Import" });
-        var item = (await save.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<Proposal>())!;
+        var item = (await save.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ProposalResponse>())!;
         var path = "/api/proposals/" + item.Id;
         (await author.PostAsync(path + "/1/submit", null)).EnsureSuccessStatusCode();
         var result = await peer.PostAsync(path + "/2/review", null);

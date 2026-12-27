@@ -1,8 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Persistence;
+using Selur.McpGateway.Transport.Contracts;
 
 namespace Selur.McpGateway.Gateway.Tests;
 
@@ -32,9 +35,25 @@ public sealed class PolicyJournalTests
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync("/api/policy-history")).StatusCode);
         using var admin = host.Client(host.OperatorToken);
         var grant = Assert.Single(host.Admin.Read().Grants);
-        var rows = await admin.GetFromJsonAsync<PolicyRevision[]>("/api/policy-history?tool=jira__read&version=" + grant.Version);
-        Assert.Equal(grant.Version, Assert.Single(Assert.Single(rows!).Changes).After.Version);
+        var rows = await admin.GetFromJsonAsync<PolicyRevisionResponse[]>(
+            "/api/policy-history?tool=jira__read&version=" + grant.Version);
+        var point = Assert.Single(Assert.Single(rows!).Changes).After;
+        Assert.Equal(grant.Version, point.Version);
+        AssertStoredIdentifiers(host, point);
         host.AssertNotPersisted(token);
+    }
+
+    private static void AssertStoredIdentifiers(GatewayHost host, PolicyPointResponse point)
+    {
+        using var connection = host.Resolve<IDatabase>().Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT delta FROM policy_history WHERE version=$version";
+        command.Parameters.AddWithValue("$version", point.Version);
+        var delta = JsonElement.Parse(Assert.IsType<string>(command.ExecuteScalar()));
+        var stored = delta.GetProperty("After");
+        Assert.Equal(point.Version, stored.GetProperty("Version").GetString());
+        Assert.Equal(point.Registration, stored.GetProperty("Registration").GetString());
+        Assert.Equal(point.Controls, stored.GetProperty("Controls").GetString());
     }
 
     [Fact]

@@ -20,10 +20,10 @@ namespace Selur.McpGateway.Models.Access;
 /// </param>
 public sealed record PolicyPoint(
     PolicyEdit Edit,
-    string? Registration,
-    string? Version,
+    RegistrationId? Registration,
+    PermissionVersion? Version,
     long Generation,
-    string? Controls)
+    ControlVersion? Controls)
 {
 
     /// <summary>

@@ -60,7 +60,8 @@ public static class OpenApiReader
                     {
                         result.Add(Read(root, path, method, name));
                     }
-                    catch (Exception error) when (error is NotSupportedException or InvalidOperationException or ArgumentException or KeyNotFoundException)
+                    catch (Exception error) when (error is NotSupportedException or
+                        InvalidOperationException or ArgumentException or KeyNotFoundException)
                     {
                         result.Add(new(name, path.Name, "", [], "", error is NotSupportedException
                             ? error.Message : "Check the identifier, route and inline JSON schema."));

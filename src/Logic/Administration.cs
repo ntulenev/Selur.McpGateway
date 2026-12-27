@@ -46,7 +46,9 @@ public sealed class Administration : IAdministration
     public void Deny(RoleId role, ToolId tool) => _registry.Deny(role, tool);
 
     /// <inheritdoc/>
-    public void Review(ToolId tool, bool required, ImmutableArray<ParameterName> projection = default) => _registry.Review(tool, required, projection);
+    public void Review(ToolId tool, bool required,
+        ImmutableArray<ParameterName> projection = default) =>
+        _registry.Review(tool, required, projection);
 
     /// <inheritdoc/>
     public ImmutableArray<PolicySuite> Suites() => _registry.Suites();

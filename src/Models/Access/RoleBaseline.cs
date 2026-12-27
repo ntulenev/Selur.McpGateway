@@ -123,5 +123,5 @@ public sealed record RoleBaseline(
     }
 
     private static bool Covers(PolicyEdit left, PolicyEdit right) =>
-        (left.Expires == null || left.Expires >= right.Expires) && RoleTemplate.Covers(left.Rules, right.Rules);
+        (left.Expires == null || left.Expires >= right.Expires) && ParameterRule.Covers(left.Rules, right.Rules);
 }

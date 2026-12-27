@@ -153,7 +153,8 @@ public sealed class AuditTrail : IAuditTrail
                 policy_revision,policy_reason,policy_role,assignment_version,grant_version,reservation)
             VALUES ($p0,$p1,$p2,$p3,$p4,$p5,$p6,$p7,$p8,$p9,$p10,$p11,$p12,$p13,$p14)
             """, entry.Timestamp.ToString("O", CultureInfo.InvariantCulture), entry.Agent.Value,
-            entry.Tool?.Source.Value, entry.Tool?.Name.Value, entry.Allowed, entry.Outcome, entry.Duration.Ticks, entry.Correlation, review,
+            entry.Tool?.Source.Value, entry.Tool?.Name.Value, entry.Allowed, entry.Outcome,
+            entry.Duration.Ticks, entry.Correlation, review,
             entry.Policy?.Revision, entry.Policy?.Reason, entry.Policy?.Role, entry.Policy?.AssignmentVersion,
             entry.Policy?.GrantVersion, entry.Policy?.Reservation);
     }
@@ -195,7 +196,10 @@ public sealed class AuditTrail : IAuditTrail
                 new((string)r["agent"]), r["source"] is string source
                     ? new ToolId(new(source), new((string)r["tool"])) : null,
                 (long)r["allowed"] != 0, (string)r["outcome"], TimeSpan.FromTicks((long)r["duration"]))
-            { Sequence = (long)r["id"], Correlation = r["correlation"] as string ?? $"legacy-{r["id"]}" }, LIMIT, before, query?.Trim() ?? "", unresolved);
+            {
+                Sequence = (long)r["id"],
+                Correlation = r["correlation"] as string ?? $"legacy-{r["id"]}"
+            }, LIMIT, before, query?.Trim() ?? "", unresolved);
     }
 
     /// <inheritdoc/>
@@ -242,7 +246,8 @@ public sealed class AuditTrail : IAuditTrail
         var findings = tx.Query("SELECT * FROM findings WHERE correlation=$p0 ORDER BY id",
             r => new Finding((string)r["at"], (string)r["actor"], (string)r["result"], (string)r["evidence"]), correlation);
         return tx.Query("""
-            SELECT c.*,EXISTS(SELECT 1 FROM unresolved u WHERE u.id=c.id) AS investigate,a.id AS reference,a.reviewer,a.reason,a.decided,a.dispatch,d.outcome AS result,
+            SELECT c.*,EXISTS(SELECT 1 FROM unresolved u WHERE u.id=c.id) AS investigate,
+                   a.id AS reference,a.reviewer,a.reason,a.decided,a.dispatch,d.outcome AS result,
               CASE WHEN a.status IN ('Waiting','Approved') AND (a.revision<>$p2 OR a.expires<=$p1)
                    THEN 'Expired' ELSE a.status END AS decision
             FROM calls c

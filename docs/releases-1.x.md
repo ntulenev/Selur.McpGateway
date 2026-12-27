@@ -407,3 +407,10 @@ The SQLite adapters share a single transaction coordinator for revisions, activi
 policy history. The HTTP endpoints, key protection purpose and database format stay unchanged.
 Projects compiling directly against the implementation assemblies must use the narrower
 interfaces. The gateway distribution contains no client SDK.
+
+## 1.15.5 · Policy identifiers and HTTP contracts
+
+- Return explicit operator API records for access reviews, usage, metrics, history, proposals, templates, baselines, approvals and monitoring. Keep existing JSON names, nesting and null handling.
+- Distinguish registrations, permission versions and tool controls when comparing policy snapshots. Existing SQLite records keep their string identifiers. Code that constructs a policy point in process must now supply the matching value objects.
+- Share the field coverage rule across role comparison, template import and access review. Simplify the directory mapper and MCP dispatch.
+- Reject domain types in transport fields and properties (SEL008) and in typed route results or HTTP payloads (SEL009). Negative compiler probes exercise the production rules and test exemptions.

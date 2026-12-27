@@ -2,12 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Transport.Contracts;
 
 namespace Selur.McpGateway.Gateway.Tests;
 
 public sealed class ProposalTests
 {
-    internal static async Task<Proposal> SaveAsync(HttpClient client, long revision, string project = "APP")
+    internal static async Task<ProposalResponse> SaveAsync(HttpClient client, long revision, string project = "APP")
     {
         var draft = await client.PostAsJsonAsync("/api/drafts", new
         {
@@ -16,7 +17,7 @@ public sealed class ProposalTests
         });
         var preview = await draft.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreview>();
         var save = await client.PostAsJsonAsync("/api/proposals/save/" + preview!.Id, new { title = "Add project" });
-        return (await save.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<Proposal>())!;
+        return (await save.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ProposalResponse>())!;
     }
 
     [Fact]
@@ -37,8 +38,8 @@ public sealed class ProposalTests
         using var author = host.Client(owner);
         using var outsider = host.Client(other);
         const string path = "/api/proposals";
-        Assert.Empty((await outsider.GetFromJsonAsync<Proposal[]>(path))!);
-        Assert.Equal(saved.Id, Assert.Single((await author.GetFromJsonAsync<Proposal[]>(path))!).Id);
+        Assert.Empty((await outsider.GetFromJsonAsync<ProposalResponse[]>(path))!);
+        Assert.Equal(saved.Id, Assert.Single((await author.GetFromJsonAsync<ProposalResponse[]>(path))!).Id);
         var item = path + "/" + saved.Id + "/1";
         Assert.Equal(HttpStatusCode.Conflict, (await outsider.DeleteAsync(item)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await author.PostAsJsonAsync(item + "/rename", new { title = "Renamed" })).StatusCode);
@@ -47,11 +48,11 @@ public sealed class ProposalTests
         await SaveAsync(author, revision);
         Assert.Equal(revision, host.Admin.Read().Revision);
         clock.Now = clock.Now.AddDays(30);
-        Assert.Empty((await author.GetFromJsonAsync<Proposal[]>(path))!);
+        Assert.Empty((await author.GetFromJsonAsync<ProposalResponse[]>(path))!);
         await SaveAsync(author, revision);
         host.Accounts.RevokeOperator(new("author"));
         using var replacement = host.Client(host.Accounts.Issue(new(new("author"), "Administrator")));
-        Assert.Empty((await replacement.GetFromJsonAsync<Proposal[]>(path))!);
+        Assert.Empty((await replacement.GetFromJsonAsync<ProposalResponse[]>(path))!);
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public sealed class ProposalTests
         host.Admin.Assign(new(new("reports"), new("reporting"), new("APP")) { Expires = deadline }, true);
         await host.RestartAsync();
         using var client = host.Client(token);
-        var check = (await client.GetFromJsonAsync<ProposalComparison>(path))!;
+        var check = (await client.GetFromJsonAsync<ProposalComparisonResponse>(path))!;
         var key = Assert.Single(check.Conflicts);
         Assert.NotNull(Assert.Single(check.Current).Edit.Assignment!.Expires);
         Assert.Equal(HttpStatusCode.Conflict,
@@ -96,9 +97,9 @@ public sealed class ProposalTests
         var path = "/api/proposals/" + item.Id + "/";
         (await author.PostAsync(path + "1/submit", null)).EnsureSuccessStatusCode();
         const string inbox = "/api/proposals/inbox";
-        Assert.Empty((await author.GetFromJsonAsync<Proposal[]>(inbox))!);
+        Assert.Empty((await author.GetFromJsonAsync<ProposalResponse[]>(inbox))!);
         Assert.Equal(HttpStatusCode.Forbidden, (await reviewer.GetAsync(inbox)).StatusCode);
-        Assert.Equal("author", Assert.Single((await other.GetFromJsonAsync<Proposal[]>(inbox))!).Author);
+        Assert.Equal("author", Assert.Single((await other.GetFromJsonAsync<ProposalResponse[]>(inbox))!).Author);
         Assert.Equal(HttpStatusCode.Conflict, (await author.DeleteAsync(path + "2")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await author.PostAsync(path + "2/actions/decline", null)).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await other.PostAsync(path + "2/actions/withdraw", null)).StatusCode);
@@ -107,7 +108,7 @@ public sealed class ProposalTests
         (await author.PostAsync(path + "4/actions/withdraw", null)).EnsureSuccessStatusCode();
         (await author.PostAsync(path + "5/submit", null)).EnsureSuccessStatusCode();
         (await other.PostAsync(path + "6/actions/decline", null)).EnsureSuccessStatusCode();
-        Assert.Empty((await other.GetFromJsonAsync<Proposal[]>(inbox))!);
+        Assert.Empty((await other.GetFromJsonAsync<ProposalResponse[]>(inbox))!);
         Assert.Equal(revision, host.Admin.Read().Revision);
     }
 
@@ -177,7 +178,7 @@ public sealed class ProposalTests
         });
         var preview = (await draft.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreview>())!;
         var saved = await owner.PostAsJsonAsync("/api/proposals/save/" + preview.Id, new { title = "Shorten access" });
-        var proposal = (await saved.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<Proposal>())!;
+        var proposal = (await saved.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ProposalResponse>())!;
         Assert.Equal(30, proposal.Plan.Days);
         Assert.Equal(state.Revision, host.Admin.Read().Revision);
         await host.RestartAsync();
@@ -186,7 +187,7 @@ public sealed class ProposalTests
         var revision = host.Admin.Read().Revision;
         using var client = host.Client(token);
         var path = "/api/proposals/" + proposal.Id + "/1";
-        var inspected = (await client.GetFromJsonAsync<ProposalComparison>(path))!;
+        var inspected = (await client.GetFromJsonAsync<ProposalComparisonResponse>(path))!;
         var key = Assert.Single(inspected.Conflicts);
         Assert.Equal(shorter, Assert.Single(inspected.Current).Edit.Expires);
         Assert.Equal(HttpStatusCode.Conflict,

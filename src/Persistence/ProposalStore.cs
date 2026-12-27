@@ -50,7 +50,7 @@ public sealed class ProposalStore : IProposalStore
             var id = Guid.NewGuid();
             tx.Execute("""
                 INSERT INTO proposals(id,owner,author,title,version,updated,plan) VALUES ($p0,$p1,$p2,$p3,1,$p4,$p5)
-                """, id.ToString("N"), owner, _actor.Name, title, now, JsonSerializer.Serialize(plan));
+                """, id.ToString("N"), owner, _actor.Name, title, now, PolicyJson.Serialize(plan));
             return Find(tx, owner, id, 1);
         });
     }
@@ -153,7 +153,7 @@ public sealed class ProposalStore : IProposalStore
 
     private static Proposal Read(SqliteDataReader r) => new(Guid.Parse((string)r["id"]), (long)r["version"],
         (string)r["title"], (string)r["author"], DateTimeOffset.FromUnixTimeMilliseconds((long)r["updated"]),
-        JsonSerializer.Deserialize<ProposalPlan>((string)r["plan"])!)
+        PolicyJson.Deserialize<ProposalPlan>((string)r["plan"]))
     {
         Status = (string)r["status"],
         Submission = r["submission"] is string json ? JsonSerializer.Deserialize<Submission>(json) : null

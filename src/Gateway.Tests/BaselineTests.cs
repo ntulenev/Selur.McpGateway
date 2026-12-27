@@ -107,7 +107,7 @@ public sealed class BaselineTests
         await host.RestartAsync();
         var result = Assert.Single(Report().Differences);
         Assert.Equal("Migration", result.Exception!.Reason);
-        Assert.Equal(version, result.Observed.Version);
+        Assert.Equal(version, result.Observed.Version?.Value);
         string Status(string status)
         {
             return host.Admin.Read().Evaluate(new("reports"), "jira__transition",

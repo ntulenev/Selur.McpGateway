@@ -51,29 +51,41 @@ public sealed class ToolServer : IToolServer
 
     /// <inheritdoc/>
     public Task<ImmutableArray<ToolDefinition>> DiscoverAsync(Service service, ServiceKey key,
-        CancellationToken cancellationToken) =>
-        (service ?? throw new ArgumentNullException(nameof(service))).Binding is { } binding ? Task.FromResult(ImmutableArray.Create(binding.Definition(service.Id))) :
-        ExchangeAsync(service, key, async (client, token) =>
+        CancellationToken cancellationToken)
     {
-        var tools = await client.ListToolsAsync(cancellationToken: token).ConfigureAwait(false);
-        var catalog = tools.Select(t => _codec.Decode(service.Id, t.ProtocolTool, key)).ToImmutableArray();
-        if (catalog.Select(t => t.Id).Distinct().Count() != catalog.Length)
-        {
-            throw new ServiceException();
-        }
+        ArgumentNullException.ThrowIfNull(service);
+        if (service.Binding is { } binding)
+            return Task.FromResult(ImmutableArray.Create(binding.Definition(service.Id)));
 
-        return catalog;
-    }, cancellationToken);
+        return ExchangeAsync(service, key, async (client, token) =>
+        {
+            var tools = await client.ListToolsAsync(cancellationToken: token)
+                .ConfigureAwait(false);
+            var catalog = tools.Select(t => _codec.Decode(service.Id, t.ProtocolTool, key))
+                .ToImmutableArray();
+            if (catalog.Select(t => t.Id).Distinct().Count() != catalog.Length)
+                throw new ServiceException();
+
+            return catalog;
+        }, cancellationToken);
+    }
 
     /// <inheritdoc/>
     public Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolDefinition tool,
-        ImmutableArray<Argument> arguments, string correlation, CancellationToken cancellationToken) =>
-        (service ?? throw new ArgumentNullException(nameof(service))).Binding is { } binding ? _rest.InvokeAsync(service.Endpoint, key, binding, arguments, correlation, cancellationToken) :
-        ExchangeAsync(service, key, async (client, token) =>
+        ImmutableArray<Argument> arguments, string correlation, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        if (service.Binding is { } binding)
+            return _rest.InvokeAsync(service.Endpoint, key, binding, arguments,
+                correlation, cancellationToken);
+
+        return ExchangeAsync(service, key, async (client, token) =>
         {
-            var result = await client.CallToolAsync(_codec.Request(tool.Id.Name, arguments), token).ConfigureAwait(false);
+            var request = _codec.Request(tool.Id.Name, arguments);
+            var result = await client.CallToolAsync(request, token).ConfigureAwait(false);
             return _codec.Reply(result, key, tool.Projection);
         }, cancellationToken);
+    }
 
     private async Task<T> ExchangeAsync<T>(Service service, ServiceKey key,
         Func<McpClient, CancellationToken, Task<T>> action, CancellationToken cancellationToken)
