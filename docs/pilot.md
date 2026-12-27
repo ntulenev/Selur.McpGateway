@@ -1,0 +1,51 @@
+# Compatibility pilot
+
+The [pilot](../tests/pilot.mjs) starts a loopback MCP server with independent random credentials, restores
+a populated v0.2.1 installation into a fresh directory, upgrades it, verifies an authenticated read and
+issues 50 reads and 50 writes through four concurrent clients. It restores an untouched copy into a third
+directory and verifies a read with the v0.2.1 binary. This uses the same service identity and application
+discriminator. A separate [restore drill](../src/Gateway.Tests/RecoveryTests.cs) moves the key ring too.
+
+## Windows baseline before release candidate testing
+
+Windows x64 build 26300, Intel Core i7-1255U, 12 logical processors, .NET 10 Release build, SQLite on local
+disk. These are local measurements with synthetic data. They are unsuitable for sizing a public deployment.
+
+| Measurement | 0.9.0 pilot |
+| --- | ---: |
+| Direct SDK read p95, 200 pairs after 20 warm-ups | 1.860 ms |
+| Mediated SDK read p95 | 11.876 ms |
+| Paired overhead p95 | 10.461 ms |
+| Mixed run duration, 100 calls | 832 ms |
+| Mixed call p95 | 10.78 ms |
+| Errors and extra dispatches | 0 |
+| Restore, upgrade and authenticated read | 968 ms |
+| Restore, rollback and authenticated read | 972 ms |
+
+**Candidate budget** on the same host and workload, set before testing the candidate. Require zero unexpected
+failures, exactly 100 downstream calls, paired overhead p95 below 50 ms, mixed call p95 below 100 ms and
+each local recovery below 10 seconds. These thresholds allow for process startup and local scheduler variation.
+Compare latency on the reference host. CI workers verify correctness independently.
+
+## Client matrix
+
+| Client tested on Windows | Verified behavior |
+| --- | --- |
+| Codex CLI 0.180.0-alpha.5.1 | App-server inventory and direct MCP call with an ephemeral thread. Revoking the assignment blocked the cached call without contacting the source. No model turn was requested. |
+| Selkie 10.9.8 at `aa57351` | The unmodified LocalInspector and SavedRequest sources listed and invoked a tool. After revocation a fresh list was empty. Tested the actual inspector transport, excluding the desktop shell. |
+| C# MCP SDK 2.5.0 | Two-service discovery, invocation, denial, rotation and revocation on a connected client. |
+
+## Repeat the checks
+
+From the repository root with the v0.2.1 Git tag, PowerShell 7, .NET 10 and Node.js installed, run the
+following. Omit the optional Selkie path to run only the portable upgrade and mixed workload.
+
+```powershell
+./build/Test-Pilot.ps1 -Selkie ../Selkie
+dotnet test src/Gateway.Tests -c Release --filter Category=Measurement --logger "console;verbosity=detailed"
+```
+
+The optional check requires Codex CLI on PATH. It creates a temporary local Codex home and uses the
+Selkie source checkout only for the two inspector files. All calls use synthetic services.
+The [verification workflow](../.github/workflows/verify.yml) runs the portable pilot and SDK tests
+on both Windows and Ubuntu.

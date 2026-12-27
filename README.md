@@ -8,7 +8,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Roadmap to 1.0](docs/roadmap.md)
+[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [Roadmap to 1.0](docs/roadmap.md)
 
 ## Backoffice
 
@@ -140,7 +140,7 @@ a write ran without returning a result. Check the source before retrying.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
-| `Operator__Token` | Required | High-entropy printable token of at least 32 characters. |
+| `Operator__Token` | Required with bootstrap | High-entropy printable token of at least 32 characters. |
 | `Storage__Path` | `.selur/gateway.db` | SQLite database path, relative to the process working directory unless absolute. |
 | `Storage__RetentionDays` | `0` | Keep all history. A positive value up to 36500 purges older resolved entries daily. |
 | `Downstream__Timeout` | `00:00:15` | Timeout for downstream setup and execution, up to one minute. |
@@ -161,15 +161,15 @@ See [backup, upgrade and recovery](docs/recovery.md) before changing versions or
 
 ## Scope of this release
 
-This MVP targets a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
+This release supports a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
 
-The [roadmap to 1.0](docs/roadmap.md) proposes recovery and emergency access controls first, followed by operator audit, temporary grants, approvals, quotas, response filtering and operational tooling. OpenAPI conversion is a separate post-1.0 proposal. The service has no built-in OAuth authorization server, distributed policy cache or audit retention job.
+The [roadmap](docs/roadmap.md) tracks the release criteria. OpenAPI conversion, multi-instance coordination, tenant isolation, nested argument policies and a built-in OAuth authorization server remain outside the 1.0 scope.
 
 ## Development
 
 [Continuous integration](.github/workflows/verify.yml) runs on Windows and Linux for pull requests, main and version tags. Each tag must match the published version. Successful tag builds retain a framework-dependent publish directory alongside test reports.
 
-See [architecture and build rules](docs/architecture.md) and [experiments and outcomes](docs/experiments.md).
+See [architecture and build rules](docs/architecture.md), [experiments and outcomes](docs/experiments.md) and [client compatibility tests](docs/pilot.md).
 
 ```powershell
 dotnet restore src

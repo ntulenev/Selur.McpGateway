@@ -65,7 +65,7 @@ export function createConsole(document, window) {
     if (response.status === 403)
       throw new Error("Your operator role does not allow this action.");
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403)
+      if (response.status === 401)
         throw new Error("The operator token was not accepted.");
       const problem = await response.json().catch(() => ({}));
       throw new Error(problem.detail || "Could not complete the request.");
