@@ -98,7 +98,8 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     {
         ArgumentNullException.ThrowIfNull(role);
         ArgumentNullException.ThrowIfNull(tool);
-        Write("Withdraw", $"{role.Value}/{tool.Qualified}", tx => tx.Execute("DELETE FROM grants WHERE role=$p0 AND source=$p1 AND tool=$p2",
+        Write("Withdraw", $"{role.Value}/{tool.Qualified}", tx => tx.Execute(
+            "DELETE FROM grants WHERE role=$p0 AND source=$p1 AND tool=$p2",
             role.Value, tool.Source.Value, tool.Name.Value), edits: [new(null, tool, role, [], null, false)]);
     }
 
@@ -266,10 +267,13 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         var ids = tx.Query("""
             SELECT 'agent/'||id,registration FROM agents
             UNION ALL SELECT 'tool/'||source||'__'||name,registration FROM tools
-            UNION ALL SELECT 'controls/'||source||'__'||name,controls FROM tools
-            """, r => (Key: r.GetString(0), Value: r.GetString(1)));
-        var revisions = tx.Query("SELECT target,revision FROM target_revisions", r => (Key: r.GetString(0), Value: r.GetInt64(1)));
+            """, r => (Key: r.GetString(0), Value: new RegistrationId(r.GetString(1))));
+        var controls = tx.Query("SELECT source||'__'||name,controls FROM tools",
+            r => (Key: r.GetString(0), Value: new ControlVersion(r.GetString(1))));
+        var revisions = tx.Query("SELECT target,revision FROM target_revisions",
+            r => (Key: r.GetString(0), Value: r.GetInt64(1)));
         return new(Read(tx), ids.ToImmutableDictionary(p => p.Key, p => p.Value),
+            controls.ToImmutableDictionary(p => p.Key, p => p.Value),
             revisions.ToImmutableDictionary(p => p.Key, p => p.Value));
     }
 
@@ -303,7 +307,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
             throw new ConflictException("Refresh the role and confirm the current baseline before replacing it.");
         var baseline = RoleBaseline.Pin(Workspace(tx), name, current + 1, role, _actor.Name);
         tx.Execute("INSERT INTO role_baselines VALUES ($p0,$p1,$p2,$p3,$p4,$p5)",
-            name, baseline.Version, role.Value, _actor.Name, revision, JsonSerializer.Serialize(baseline));
+            name, baseline.Version, role.Value, _actor.Name, revision, PolicyJson.Serialize(baseline));
         tx.Commit();
         return baseline;
     }
@@ -313,7 +317,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
 
     private static RoleBaseline ReadBaseline(SqliteTransaction tx, string name, long version) =>
         tx.Query("SELECT detail FROM role_baselines WHERE name=$p0 AND version=$p1",
-            r => JsonSerializer.Deserialize<RoleBaseline>(r.GetString(0))!, name, version).SingleOrDefault()
+            r => PolicyJson.Deserialize<RoleBaseline>(r.GetString(0)), name, version).SingleOrDefault()
             ?? throw new ConflictException("Refresh the list of pinned roles.");
 
     /// <inheritdoc/>
@@ -335,7 +339,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
             """, r => (Revision: r.GetInt64(0), Actor: r.GetString(1)), $"grant/{baseline.Role.Value}/")
             .ToDictionary(x => x.Revision, x => x.Actor);
         var exceptions = tx.Query("SELECT target,detail FROM baseline_exceptions WHERE name=$p0 AND version=$p1",
-            r => (Key: r.GetString(0), Value: JsonSerializer.Deserialize<DriftException>(r.GetString(1))!), name, version)
+            r => (Key: r.GetString(0), Value: PolicyJson.Deserialize<DriftException>(r.GetString(1))), name, version)
             .ToDictionary(x => x.Key, x => x.Value);
         return new(baseline, live.Directory.Revision, version == LatestBaseline(tx, name),
             [.. changes.Select(d => d with
@@ -358,7 +362,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
             throw new ConflictException("Compare the current role again.");
         var item = DriftException.Create(_actor.Name, reason, until, _clock.GetUtcNow(), diff.Observed);
         tx.Execute("INSERT OR REPLACE INTO baseline_exceptions VALUES ($p0,$p1,$p2,$p3)",
-            name, version, key, JsonSerializer.Serialize(item));
+            name, version, key, PolicyJson.Serialize(item));
         tx.Commit();
     }
 

@@ -27,4 +27,17 @@ public sealed record ParameterRule(
         return Name == argument.Name && (Values.IsEmpty ||
             argument.Kind == TypeCode.String && Values.Contains(argument.Value));
     }
+
+    /// <summary>
+    /// Checks whether every allowed argument in a second rule set remains permitted.
+    /// </summary>
+    /// <param name="candidate">
+    /// The possibly wider rules.
+    /// </param>
+    /// <param name="expected">
+    /// The rules to cover.
+    /// </param>
+    public static bool Covers(ImmutableArray<ParameterRule> candidate, ImmutableArray<ParameterRule> expected) =>
+        expected.All(rule => candidate.Any(other => other.Name == rule.Name &&
+            (other.Values.IsEmpty || (!rule.Values.IsEmpty && rule.Values.All(other.Values.Contains)))));
 }

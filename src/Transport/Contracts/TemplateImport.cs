@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -23,7 +24,7 @@ namespace Selur.McpGateway.Transport.Contracts;
 public sealed record TemplateImport(
     JsonElement Template,
     string Role,
-    SourceMapping[] Sources,
+    SourceMappingRequest[] Sources,
     string[] Selected)
 {
 
@@ -43,6 +44,14 @@ public sealed record TemplateImport(
         }
         throw new ArgumentException("Supply a role file.");
     }
+
+    /// <summary>
+    /// Resolves the supplied source aliases for validation by the editor.
+    /// </summary>
+    public ImmutableArray<SourceMapping> Mappings() =>
+        [.. (Sources ?? []).Select(source => source == null
+            ? throw new ArgumentException("Supply a source mapping.")
+            : new SourceMapping(source.From, source.To))];
 
     private static readonly JsonSerializerOptions _format = new()
     {

@@ -17,7 +17,8 @@ public sealed class ProjectRules : DiagnosticAnalyzer
 {
     /// <inheritdoc/>
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
-        [_documentation, _ordering, _logging, _configuration, _literal, _typeCount, _routes];
+        [_documentation, _ordering, _logging, _configuration, _literal, _typeCount, _routes,
+            _contracts, _responses];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -43,6 +44,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             {
                 start.RegisterSyntaxNodeAction(Number, SyntaxKind.NumericLiteralExpression);
                 start.RegisterOperationAction(Route, OperationKind.Invocation);
+                start.RegisterSymbolAction(Contract, SymbolKind.Property, SymbolKind.Field);
             }
         });
     }
@@ -139,9 +141,61 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             Report(context, _documentation, "Document parameters " + string.Join(", ", names));
     }
 
+    private static void Contract(SymbolAnalysisContext context)
+    {
+        var member = context.Symbol;
+        if (member.DeclaredAccessibility != Accessibility.Public || member.IsStatic ||
+            member.ContainingNamespace.ToDisplayString() != CONTRACT_NAMESPACE)
+            return;
+
+        var type = member is IPropertySymbol property
+            ? property.Type
+            : ((IFieldSymbol)member).Type;
+        if (ContainsModel(type))
+            context.ReportDiagnostic(Diagnostic.Create(_contracts, member.Locations.FirstOrDefault(),
+                "Map domain values to explicit transport members."));
+    }
+
+    private static bool ContainsModel(ITypeSymbol type) =>
+        ContainsModel(type, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
+
+    private static bool ContainsModel(ITypeSymbol type, HashSet<ITypeSymbol> visited)
+    {
+        if (type is IArrayTypeSymbol array)
+            return ContainsModel(array.ElementType, visited);
+        if (type is not INamedTypeSymbol named || !visited.Add(type))
+            return false;
+
+        var ns = type.ContainingNamespace?.ToDisplayString() ?? "";
+        if (ns == MODEL_NAMESPACE || ns.StartsWith(MODEL_NAMESPACE + ".", StringComparison.Ordinal))
+            return true;
+        if (named.TypeArguments.Any(t => ContainsModel(t, visited)))
+            return true;
+        if (!named.IsAnonymousType)
+            return false;
+
+        return named.GetMembers().OfType<IPropertySymbol>()
+            .Any(p => ContainsModel(p.Type, visited));
+    }
+
     private static void Route(OperationAnalysisContext context)
     {
         var call = (IInvocationOperation)context.Operation;
+        if (call.TargetMethod.ContainingType?.ToDisplayString() is
+            "Microsoft.AspNetCore.Http.Results" or "Microsoft.AspNetCore.Http.TypedResults")
+        {
+            foreach (var argument in call.Arguments)
+            {
+                if (argument.Parameter?.Name is not ("value" or "data"))
+                    continue;
+                var payload = argument.Value;
+                while (payload is IConversionOperation conversion)
+                    payload = conversion.Operand;
+                if (payload.Type is { } type && ContainsModel(type))
+                    ReportResponse(context, argument);
+            }
+            return;
+        }
         if (call.TargetMethod.ContainingNamespace.ToDisplayString() != "Microsoft.AspNetCore.Builder" ||
             !call.TargetMethod.Name.StartsWith("Map", StringComparison.Ordinal))
             return;
@@ -160,6 +214,8 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             };
             if (handler is null)
                 continue;
+            if (ContainsModel(handler.ReturnType))
+                ReportResponse(context, argument);
             foreach (var parameter in handler.Parameters)
             {
                 if (PermittedParameter(parameter.Type))
@@ -170,6 +226,10 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         }
     }
 
+    private static void ReportResponse(OperationAnalysisContext context, IArgumentOperation argument) =>
+        context.ReportDiagnostic(Diagnostic.Create(_responses, argument.Syntax.GetLocation(),
+            "Map domain results to a response contract before returning them."));
+
     private static bool PermittedParameter(ITypeSymbol type)
     {
         if (type is IArrayTypeSymbol array)
@@ -178,7 +238,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             return true;
         var ns = type.ContainingNamespace?.ToDisplayString() ?? "";
         if (ns.StartsWith("Selur.McpGateway", StringComparison.Ordinal) &&
-            ns != "Selur.McpGateway.Transport.Contracts" &&
+            ns != CONTRACT_NAMESPACE &&
             !(ns == "Selur.McpGateway.Abstractions.Application" &&
                 type.TypeKind == TypeKind.Interface))
             return false;
@@ -258,6 +318,10 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     private static DiagnosticDescriptor Rule(string id, string title) =>
         new(id, title, "{0}", "Selur", DiagnosticSeverity.Error, true);
 
+    private const string CONTRACT_NAMESPACE = "Selur.McpGateway.Transport.Contracts";
+    private const string MODEL_NAMESPACE = "Selur.McpGateway.Models";
+    private static readonly DiagnosticDescriptor _contracts = Rule("SEL008", "Transport contract");
+    private static readonly DiagnosticDescriptor _responses = Rule("SEL009", "HTTP response");
     private static readonly DiagnosticDescriptor _routes = Rule("SEL007", "Route dependency");
     private static readonly DiagnosticDescriptor _typeCount = Rule("SEL006", "One type per file");
     private const int DEFAULT_WIDTH = 120;

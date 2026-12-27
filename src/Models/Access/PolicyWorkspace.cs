@@ -8,15 +8,19 @@ namespace Selur.McpGateway.Models.Access;
 /// <param name="Directory">
 /// The directory used for comparisons.
 /// </param>
-/// <param name="Identities">
-/// Durable registrations and control versions.
+/// <param name="Registrations">
+/// Durable identities of registered agents and tools.
+/// </param>
+/// <param name="Controls">
+/// Tool control versions indexed by qualified name.
 /// </param>
 /// <param name="Generations">
 /// The latest explicit revisions by target.
 /// </param>
 public sealed record PolicyWorkspace(
     DirectorySnapshot Directory,
-    ImmutableDictionary<string, string> Identities,
+    ImmutableDictionary<string, RegistrationId> Registrations,
+    ImmutableDictionary<string, ControlVersion> Controls,
     ImmutableDictionary<string, long> Generations)
 {
     /// <summary>
@@ -35,16 +39,23 @@ public sealed record PolicyWorkspace(
                 a.Role == member.Role && a.Project == member.Project);
             var edit = new PolicyEdit(current ?? new(member.Agent, member.Role, member.Project),
                 null, null, [], null, current != null);
-            return new(edit, Identities.GetValueOrDefault("agent/" + member.Agent.Value), current?.Version, generation, null);
+            var agent = Registrations.GetValueOrDefault("agent/" + member.Agent.Value);
+            return new(edit, agent, VersionOf(current?.Version), generation, null);
         }
         var tool = Directory.Tools.SingleOrDefault(t => t.Id == target.Tool);
         var qualified = target.Tool!.Qualified;
-        var registration = Identities.GetValueOrDefault("tool/" + qualified);
-        var controls = Identities.GetValueOrDefault("controls/" + qualified);
+        var registration = Registrations.GetValueOrDefault("tool/" + qualified);
+        var controls = Controls.GetValueOrDefault(qualified);
         if (target.Role == null)
-            return new(new(null, target.Tool, null, [], null, tool?.Review == true), registration, controls, generation, controls);
+            return new(new(null, target.Tool, null, [], null, tool?.Review == true),
+                registration, VersionOf(controls?.Value), generation, controls);
         var grant = Directory.Grants.SingleOrDefault(g => g.Role == target.Role && g.Tool.Id == target.Tool);
-        return new(new(null, target.Tool, target.Role, grant?.Rules ?? [], grant?.Expires, grant != null) { Origin = grant?.Origin },
-            registration, grant?.Version, generation, controls);
+        var permission = new PolicyEdit(null, target.Tool, target.Role, grant?.Rules ?? [],
+            grant?.Expires, grant != null)
+        { Origin = grant?.Origin };
+        return new(permission, registration, VersionOf(grant?.Version), generation, controls);
     }
+
+    private static PermissionVersion? VersionOf(string? value) =>
+        value == null ? null : new(value);
 }

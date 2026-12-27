@@ -22,15 +22,47 @@ public static class AdminMapper
         ArgumentNullException.ThrowIfNull(state);
         return new(
             [.. state.Agents.Select(a => a.Value)],
-            [.. state.Services.Select(s => new ServiceResponse(s.Id.Value, s.Endpoint.Address.AbsoluteUri)
-            { Disabled = s.Disabled, Discovered = s.Discovered, ImportedFields = s.Binding?.Fields.ToArray() })],
-            [.. state.Tools.Select(t => new ToolResponse(t.Id.Source.Value, t.Id.Name.Value, t.Description,
-                [.. t.Parameters.Select(p => p.Value)], [.. t.Required.Select(p => p.Value)]) { MandatoryReview = t.MandatoryReview, Supported = t.Supported, Review = t.Review, Projection = [.. t.Projection.Select(f => f.Value)] })],
-            [.. state.Assignments.Select(a => new AssignmentRequest(a.Agent.Value, a.Role.Value, a.Project.Value) { Expires = a.Expires })],
-            [.. state.Grants.Select(g => new PolicyContract(g.Role.Value, g.Tool.Id.Source.Value, g.Tool.Id.Name.Value,
-                [.. g.Rules.Select(r => new RuleContract(r.Name.Value, [.. r.Values]))]) { Expires = g.Expires })])
-        { Revision = state.Revision, Budgets = [.. state.Budgets], Capacity = [.. state.Capacity], Suspended = [.. state.Suspended.Select(a => a.Value)] };
+            [.. state.Services.Select(ServiceDetails)],
+            [.. state.Tools.Select(ToolDetails)],
+            [.. state.Assignments.Select(a =>
+                new AssignmentRequest(a.Agent.Value, a.Role.Value, a.Project.Value)
+                {
+                    Expires = a.Expires
+                })],
+            [.. state.Grants.Select(GrantDetails)])
+        {
+            Revision = state.Revision,
+            Budgets = [.. state.Budgets.Select(UsageResponse.From)],
+            Capacity = [.. state.Capacity.Select(UsageResponse.From)],
+            Suspended = [.. state.Suspended.Select(a => a.Value)]
+        };
     }
+
+    private static ServiceResponse ServiceDetails(Service service) =>
+        new(service.Id.Value, service.Endpoint.Address.AbsoluteUri)
+        {
+            Disabled = service.Disabled,
+            Discovered = service.Discovered,
+            ImportedFields = service.Binding?.Fields.ToArray()
+        };
+
+    private static ToolResponse ToolDetails(ToolDefinition tool) =>
+        new(tool.Id.Source.Value, tool.Id.Name.Value, tool.Description,
+            [.. tool.Parameters.Select(p => p.Value)],
+            [.. tool.Required.Select(p => p.Value)])
+        {
+            MandatoryReview = tool.MandatoryReview,
+            Supported = tool.Supported,
+            Review = tool.Review,
+            Projection = [.. tool.Projection.Select(f => f.Value)]
+        };
+
+    private static PolicyContract GrantDetails(Grant grant) =>
+        new(grant.Role.Value, grant.Tool.Id.Source.Value, grant.Tool.Id.Name.Value,
+            [.. grant.Rules.Select(r => new RuleContract(r.Name.Value, [.. r.Values]))])
+        {
+            Expires = grant.Expires
+        };
 
     /// <summary>
     /// Maps a single audit row.

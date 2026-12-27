@@ -13,6 +13,15 @@ Selur runs as a single ASP.NET Core process. Kestrel serves the operator console
 | Analyzers | Error-level source rules for the compiler and IDE | Roslyn only |
 | Gateway.Tests | Domain, storage, loopback HTTP and latency checks | Gateway host and runtime projects |
 
+## HTTP and storage compatibility
+
+The operator routes map domain values to explicit transport records. The API preserves
+the existing property names and nulls, including string registration and version tokens.
+`PolicyPoint` distinguishes a registration from a permission version and a tool control
+version. SQLite reads those identifiers as typed values. The persistence-only
+`PolicyJson` converters keep them as strings in stored proposals, journal entries,
+baselines and exceptions. No database conversion is needed.
+
 ## Use-case boundaries
 
 The gateway reads policy through `IRegistry`. Direct edits, identity management, catalog administration,
@@ -89,7 +98,14 @@ interruption can cause duplicate delivery with the same event ID. See the
 | SEL004 | Configuration reads confined to composition and DI registration |
 | SEL005 | Named nontrivial numeric literals outside test data |
 | SEL006 | One handwritten type per file, including tests |
-| SEL007 | Minimal API handlers receive application interfaces and transport contracts |
+| SEL007 | Handler dependencies are application interfaces or transport contracts, including array and generic elements |
+| SEL008 | Public transport contract properties and fields cannot contain domain types, including collections |
+| SEL009 | Check typed route results and the payload of ASP.NET Core result factories for domain types |
+
+The response check follows type arguments, arrays and anonymous object members. A value
+already erased to `object` or returned by a custom untyped result implementation still
+needs review. JSON compatibility tests cover the access report, usage, metrics and policy
+identifiers.
 
 `build/Verify-Rules.ps1` inserts temporary source files and checks compiler diagnostics. Run it separately from normal compilation. Supply `-MSBuild` with the full path to Visual Studio MSBuild to repeat the checks there.
 

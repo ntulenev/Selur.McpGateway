@@ -64,7 +64,11 @@ public sealed class AccountStore : IAccountStore
     public void Register(AgentId agent, string digest)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _registry.Write("Register agent", agent.Value, tx => tx.Execute("INSERT INTO agents(id,digest,credential) VALUES ($p0,$p1,lower(hex(randomblob(16))))", agent.Value, digest));
+        _registry.Write("Register agent", agent.Value, tx =>
+            tx.Execute("""
+                INSERT INTO agents(id,digest,credential)
+                VALUES ($p0,$p1,lower(hex(randomblob(16))))
+                """, agent.Value, digest));
     }
 
     /// <inheritdoc/>
@@ -103,7 +107,9 @@ public sealed class AccountStore : IAccountStore
     {
         ArgumentNullException.ThrowIfNull(account);
         _registry.Write($"Create {account.Permission}", account.Id.Value, tx =>
-            tx.Execute("INSERT INTO operators VALUES ($p0,$p1,$p2,lower(hex(randomblob(16))))", account.Id.Value, digest, account.Permission));
+            tx.Execute(
+                "INSERT INTO operators VALUES ($p0,$p1,$p2,lower(hex(randomblob(16))))",
+                account.Id.Value, digest, account.Permission));
     }
 
     /// <inheritdoc/>

@@ -51,7 +51,7 @@ public sealed record ReviewEvidence(
                 foreach (var (other, substitute) in surviving)
                 {
                     if (other.Project != member.Project || other.Role == member.Role ||
-                        substitute.Tool.Id != grant.Tool.Id || !Covers(substitute, grant))
+                        substitute.Tool.Id != grant.Tool.Id || !ParameterRule.Covers(substitute.Rules, grant.Rules))
                         continue;
                     var end = new[] { other.Expires, substitute.Expires }.Min();
                     if (end <= until)
@@ -63,8 +63,4 @@ public sealed record ReviewEvidence(
         }
         return new(draft.Preview.Id, selection, until, [.. alternatives]);
     }
-
-    private static bool Covers(Grant alternative, Grant original) =>
-        original.Rules.All(rule => alternative.Rules.Any(other => other.Name == rule.Name &&
-            (other.Values.IsEmpty || (!rule.Values.IsEmpty && rule.Values.All(other.Values.Contains)))));
 }

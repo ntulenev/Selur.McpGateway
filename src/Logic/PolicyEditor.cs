@@ -59,7 +59,8 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
         var retained = History(new(Revision: revision)).SingleOrDefault()
             ?? throw new ConflictException("This policy revision is no longer available.");
         var state = _registry.Workspace();
-        return StageCore(state.Directory, state.Directory.Revision, retained.Reverse(state, keys), null, null, $"Reversal of revision {revision}");
+        return StageCore(state.Directory, state.Directory.Revision,
+            retained.Reverse(state, keys), null, null, $"Reversal of revision {revision}");
     }
 
     /// <inheritdoc/>
@@ -75,7 +76,8 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     }
 
     private PolicyPreview StageCore(DirectorySnapshot state, long revision, ImmutableArray<PolicyEdit> edits,
-        AccessReport? selection, DateTimeOffset? until, string source = "Draft", ProposalReference? proposal = null, Submission? submission = null)
+        AccessReport? selection, DateTimeOffset? until, string source = "Draft",
+        ProposalReference? proposal = null, Submission? submission = null)
     {
         if (state.Revision != revision)
         {
@@ -84,7 +86,16 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
         var draft = PolicyDraft.Create(state, edits, _reviews.ActiveReviews());
         var checks = _registry.Suites().Select(s => s.Check(draft.Before, draft.After));
         var review = selection == null ? null : ReviewEvidence.Compare(draft, selection, until);
-        draft = draft with { Preview = draft.Preview with { Checks = [.. checks], Review = review, Proposal = proposal, Source = selection == null ? source : "Access review" } };
+        draft = draft with
+        {
+            Preview = draft.Preview with
+            {
+                Checks = [.. checks],
+                Review = review,
+                Proposal = proposal,
+                Source = selection == null ? source : "Access review"
+            }
+        };
         if (submission != null)
         {
             submission.Verify(revision, draft.Preview, _clock.GetUtcNow());
@@ -164,7 +175,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
         if (item.Plan.Days is int days)
         {
             var keys = edits.Select(e => e.Key).ToHashSet();
-            var versions = comparison.Current.Where(p => keys.Contains(p.Edit.Key)).Select(p => p.Version
+            var versions = comparison.Current.Where(p => keys.Contains(p.Edit.Key)).Select(p => p.Version?.Value
                 ?? throw new ConflictException("Selected access no longer exists."));
             selection = _reports.AccessReview(days).Select([.. versions]);
             edits = selection.Edits(state, item.Plan.Until);
@@ -201,7 +212,8 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     public RoleTemplate Export(RoleId role, ImmutableArray<string> tools) => RoleTemplate.Export(_registry.Read(), role, tools);
 
     /// <inheritdoc/>
-    public TemplatePreview Import(RoleTemplate template, RoleId role, ImmutableArray<SourceMapping> sources, ImmutableArray<string> selected)
+    public TemplatePreview Import(RoleTemplate template, RoleId role,
+        ImmutableArray<SourceMapping> sources, ImmutableArray<string> selected)
     {
         ArgumentNullException.ThrowIfNull(template);
         var state = _registry.Read();

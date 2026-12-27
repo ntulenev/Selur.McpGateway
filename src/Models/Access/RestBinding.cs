@@ -29,7 +29,8 @@ public sealed class RestBinding
     /// <param name="retentionHours">
     /// The verified idempotency window, zero for a read.
     /// </param>
-    public RestBinding(string operation, string route, string parameter, ImmutableArray<string> fields, string schema, int retentionHours = 0)
+    public RestBinding(string operation, string route, string parameter,
+        ImmutableArray<string> fields, string schema, int retentionHours = 0)
     {
         const int maxHours = 8760;
         ArgumentOutOfRangeException.ThrowIfNegative(retentionHours);

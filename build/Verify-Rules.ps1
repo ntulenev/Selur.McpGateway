@@ -41,6 +41,26 @@ internal sealed class Unguarded
     internal Unguarded(ILogger<Unguarded>? logger = null) { }
 }
 "@
+$contract = @"
+namespace Selur.McpGateway.Transport.Contracts;
+public sealed record LeakingContract(
+    Selur.McpGateway.Models.Access.Usage Direct,
+    IReadOnlyList<Selur.McpGateway.Models.Access.Usage[]> Nested);
+"@
+$response = @"
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Selur.McpGateway.Abstractions.Application;
+internal static class LeakingResponse
+{
+    private static void Map(WebApplication app)
+    {
+        app.MapGet("/raw", (IAdministration admin) => admin.Read());
+        app.MapGet("/nested", (IAuditAdministration admin) => Task.FromResult(admin.Metrics()));
+        app.MapGet("/wrapped", (IAdministration admin) => Results.Ok(new { state = admin.Read() }));
+    }
+}
+"@
 $route = @"
 using Microsoft.AspNetCore.Builder;
 using Selur.McpGateway.Abstractions.Ports;
@@ -73,6 +93,8 @@ internal class MisplacedConfiguration
         @{ Source = $publicDocs; Rule = 'SEL001'; Count = 2 }
         @{ Source = $logger; Rule = 'SEL003'; Count = 2 }
         @{ Source = $route; Rule = 'SEL007'; Count = 4 }
+        @{ Source = $contract; Rule = 'SEL008'; Count = 2 }
+        @{ Source = $response; Rule = 'SEL009'; Count = 3 }
         @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
         @{ Source = 'internal class Magic { private int Read() => 47; }'; Rule = 'SEL005'; Count = 1 }
         @{ Source = 'internal interface IFirst { } internal interface ISecond { }'; Rule = 'SEL006'; Count = 1 }
@@ -87,7 +109,7 @@ internal class MisplacedConfiguration
                 $result = dotnet build $directory --no-restore -m:1 -v:q 2>&1
             }
             $status = $LASTEXITCODE
-            if ($project.EndsWith('.Tests') -and $sample.Rule -in 'SEL001', 'SEL004', 'SEL005', 'SEL007') {
+            if ($project.EndsWith('.Tests') -and $sample.Rule -in 'SEL001', 'SEL004', 'SEL005', 'SEL007', 'SEL008', 'SEL009') {
                 if ($status -ne 0) { throw "Test exemption failed. $result" }
             } else {
                 $diagnostics = @($result -match "error $($sample.Rule)" | Sort-Object -Unique)
