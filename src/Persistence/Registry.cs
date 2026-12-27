@@ -170,7 +170,8 @@ public sealed class Registry : IRegistry, ISecretStore
     }
 
     /// <inheritdoc/>
-    public void Save(Service service, ServiceKey key, ImmutableArray<ToolDefinition> tools, bool replace)
+    public void Save(Service service, ServiceKey key, ImmutableArray<ToolDefinition> tools, bool replace,
+        ImmutableArray<PolicySuite> compared = default)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(key);
@@ -178,6 +179,11 @@ public sealed class Registry : IRegistry, ISecretStore
         var encrypted = _protection.CreateProtector(source).Protect(key.Value);
         Write(replace ? "Refresh service" : "Connect service", source, tx =>
         {
+            if (!compared.IsDefault && !tx.Query("SELECT name,version FROM current_suites ORDER BY name",
+                r => (r.GetString(0), r.GetInt64(1))).SequenceEqual(compared.Select(s => (s.Name, s.Version))))
+            {
+                throw new ConflictException("Policy tests changed. Repeat discovery.");
+            }
             if (replace && service.Revision is { } revision && revision != tx.Revision())
             {
                 throw new ConflictException("The registry changed. Repeat discovery.");
@@ -210,6 +216,10 @@ public sealed class Registry : IRegistry, ISecretStore
                 tx.Execute("DELETE FROM tools WHERE source=$p0", source);
                 tx.Execute("UPDATE services SET binding=$p0,binding_id=lower(hex(randomblob(16))) WHERE id=$p1", binding, source);
             }
+            tx.Execute("""
+                UPDATE catalog_checks SET ticket=NULL,attempted=NULL,succeeded=NULL,failed=0,
+                    differences=NULL,observed=NULL,due=0 WHERE source=$p0
+                """, source);
             var prior = tx.Query("SELECT name, schema FROM tools WHERE source=$p0",
                 r => (Name: r.GetString(0), Schema: r.GetString(1)), source);
             foreach (var old in prior)

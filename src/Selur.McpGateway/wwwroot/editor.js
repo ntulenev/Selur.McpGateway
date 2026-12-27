@@ -407,9 +407,66 @@ export function createEditor(document, view, send, copy, request) {
     fields.append(node("p", description));
     dialog.showModal();
   }
+  async function monitor(service) {
+    const path = "services/" + service.source + "/monitor";
+    const status = await request(path);
+    show(
+      "Catalog monitoring · " + service.source,
+      "Save schedule",
+      async (data) => {
+        await send(path + "/" + data.minutes, {});
+      },
+    );
+    const minutes = field("Check interval (minutes)", "minutes", {
+      type: "number",
+      value: String(status.minutes),
+      help: "Enter 0 to turn off or 5–1440 minutes. Checks use MCP discovery only.",
+    });
+    minutes.min = 0;
+    minutes.max = 1440;
+    const when = (value) =>
+      value ? new Date(value).toLocaleString() : "No checks yet";
+    fields.append(
+      node("strong", "Last attempt"),
+      node("p", when(status.attempted)),
+    );
+    if (status.failed)
+      fields.append(
+        node(
+          "p",
+          "Check failed. The previous comparison is retained.",
+          "error",
+        ),
+      );
+    fields.append(
+      node("strong", "Last successful comparison"),
+      node("p", when(status.succeeded)),
+    );
+    if (status.succeeded)
+      fields.append(
+        node(
+          "small",
+          "Revision " +
+            status.revision +
+            " · " +
+            status.changes.length +
+            " differences",
+        ),
+      );
+    for (const c of status.changes)
+      fields.append(node("p", c.tool + " · " + c.change));
+    fields.append(
+      node(
+        "p",
+        "Use Rediscover for a fresh comparison before applying changes.",
+      ),
+    );
+    dialog.showModal();
+  }
   async function diff(service) {
-    const changes = await request(
-      "services/" + service.source + "/compare",
+    const path = "services/" + service.source + "/catalog";
+    const { changes, confirmation, examples, revision } = await request(
+      path,
       "POST",
       {},
     );
@@ -417,9 +474,12 @@ export function createEditor(document, view, send, copy, request) {
       "Catalog changes · " + service.source,
       "Rediscover and apply",
       async () => {
-        await send("refresh", { source: service.source, key: null });
+        await send(path + "/" + confirmation, {});
       },
     );
+    fields.append(node("small", "Revision " + revision));
+    for (const example of examples)
+      fields.append(node("p", "Policy test · " + example));
     if (!changes.length) fields.append(node("p", "No changes detected."));
     for (const c of changes)
       fields.append(
@@ -575,6 +635,7 @@ export function createEditor(document, view, send, copy, request) {
     }),
     limit,
     diff,
+    monitor,
     destination,
     review: async (id) => {
       const item = await request("approvals/" + encodeURIComponent(id));

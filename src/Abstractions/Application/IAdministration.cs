@@ -359,4 +359,18 @@ public interface IAdministration
     /// Signals host shutdown.
     /// </param>
     Task<bool> CheckNextAsync(CancellationToken token);
+
+    /// <summary>
+    /// Checks a fresh discovery before applying a reviewed catalog.
+    /// </summary>
+    /// <param name="source">
+    /// The MCP source.
+    /// </param>
+    /// <param name="confirmation">
+    /// The prior fingerprint to apply, or null to preview.
+    /// </param>
+    /// <param name="token">
+    /// Signals caller cancellation.
+    /// </param>
+    Task<CatalogReview> ReviewCatalogAsync(SourceId source, string? confirmation, CancellationToken token);
 }

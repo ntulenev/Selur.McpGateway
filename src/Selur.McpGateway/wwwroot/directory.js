@@ -174,6 +174,13 @@ export function createDirectory(
                 target.textContent = "Rediscover";
               }
             }),
+        ...(!s.importedFields
+          ? [
+              button("Monitor", () =>
+                editor.monitor(s).catch((e) => notify(e.message, true)),
+              ),
+            ]
+          : []),
         budget(state.capacity, s.source, true),
         button("Manage", () => editor.destination(s)),
         button("Rotate key", () => editor.service(s.source, s.importedFields)),
