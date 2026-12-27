@@ -215,14 +215,30 @@ try {
   );
   if (process.env.SELUR_CLIENT_PROBE === "1") {
     const { probe } = await import("./client-probe.mjs");
+    const agentPath = "agents/" + bind.agent;
+    const replacement = await admin(agentPath + "/handover", {
+      until: new Date(Date.now() + 3600000).toISOString(),
+    });
+    await invoke();
     await probe({
       url: url() + "/mcp",
-      bearer,
+      bearer: replacement.token,
       base,
       admin,
       bind,
       calls: () => calls,
     });
+    const pair = await admin(agentPath + "/credentials");
+    assert.ok(pair.currentUsed && pair.previousUsed);
+    await admin(agentPath + "/handover/" + pair.current + "/finish", {});
+    const retired = await fetch(url() + "/mcp", {
+      method: "POST",
+      headers: { authorization: "Bearer " + bearer },
+    });
+    assert.equal(retired.status, 401);
+    console.log(
+      "Replacement used by both clients. Retired credential rejected.",
+    );
   }
   await stop();
   const rollback = performance.now();
@@ -244,7 +260,8 @@ try {
     await rm(base, {
       recursive: true,
       force: true,
-      maxRetries: 4,
-      retryDelay: 150,
+      // Windows can still hold the isolated client directory after the last handle closes.
+      maxRetries: 10,
+      retryDelay: 250,
     });
 }

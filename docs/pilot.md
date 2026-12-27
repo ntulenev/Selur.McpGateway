@@ -80,3 +80,12 @@ The optional check requires Codex CLI on PATH. It creates a temporary local Code
 Selkie source checkout only for the two inspector files. All calls use synthetic services.
 The [verification workflow](../.github/workflows/verify.yml) runs the portable pilot and SDK tests
 on both Windows and Ubuntu.
+
+## Planned credential handover
+
+From 1.9.0 the optional client probe starts a one-hour handover after the mixed run. The old
+credential makes one last read. A new Codex app-server process and new Selkie inspector calls
+load the replacement through the environment. The probe checks activity on both credentials,
+finishes early and expects HTTP 401 on the next old-token request. Restart the Codex process
+with the updated environment and reopen the connection in clients that cache the bearer token.
+The inspector test supplies the new token for each call. It does not exercise a running desktop UI.

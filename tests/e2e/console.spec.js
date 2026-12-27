@@ -185,6 +185,17 @@ test("operator registers a client, connects a service, grants access and revokes
     ).toBeVisible();
     await nav("Agents");
     await click("Manage");
+    await click("Credentials");
+    await click("Start handover");
+    await expect(page.locator("output")).toBeVisible();
+    await click("Done");
+    await click("Manage");
+    await click("Credentials");
+    await expect(page.getByRole("dialog")).toContainText("Retiring");
+    await page.getByLabel("Handover action").selectOption("Cancel handover");
+    await click("Cancel handover");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await click("Manage");
     await click("Suspend");
     await expect(page.getByText("Suspended", { exact: true })).toBeVisible();
     await click("Manage");

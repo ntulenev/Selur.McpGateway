@@ -41,6 +41,7 @@ export async function probe({ url, bearer, admin, bind, calls, base }) {
     env,
     windowsHide: true,
   });
+  const closed = once(app, "close");
   app.stderr.resume();
   const send = (value) => app.stdin.write(JSON.stringify(value) + "\n");
   let sequence = 0;
@@ -107,9 +108,11 @@ export async function probe({ url, bearer, admin, bind, calls, base }) {
     );
   } finally {
     app.stdin.end();
-    if (app.exitCode === null) {
-      app.kill();
-      await once(app, "exit");
+    const fallback = setTimeout(() => app.kill(), 3000);
+    try {
+      await closed;
+    } finally {
+      clearTimeout(fallback);
     }
   }
 }

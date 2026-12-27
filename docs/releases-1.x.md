@@ -182,3 +182,19 @@ Applying a schema change drops grants for the changed tool. Existing direct refr
 rotation APIs remain immediate administrative actions. An observed schema cannot prove service behavior.
 Administrator routes under `/api/services/{source}` include GET `/monitor`, POST `/monitor/{minutes}`,
 POST `/catalog` and POST `/catalog/{confirmation}`.
+
+## 1.9.0 · Planned agent token rotation
+
+Open **Agents → Manage → Credentials**. Choose a future UTC deadline up to 24 hours away.
+Save the replacement token immediately. During overlap, both credentials share one agent's
+permissions, suspension, budget and approvals. Update the client's bearer token and reconnect.
+Confirm the new credential's last successful authentication, then finish early or wait for expiry.
+A timestamp records authentication even when the requested action is forbidden. Cancel before
+the deadline to keep the original and invalidate the replacement. **Rotate token** immediately
+replaces both. These administrative edits invalidate outstanding approvals.
+
+Administrators can GET `/api/agents/{agent}/credentials`, POST `/api/agents/{agent}/handover`
+with `{"until":"2030-01-01T10:00:00Z"}` adjusted to the next day, and POST
+`/api/agents/{agent}/handover/{current}/finish` or `/cancel`. The current ID guards against
+an obsolete dialog. Token verifiers and one-time values are excluded from activity responses.
+Service keys and operator credentials are independent.

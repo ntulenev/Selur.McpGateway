@@ -33,8 +33,11 @@ public sealed class HandoverTests
             var args = new Dictionary<string, object?> { ["project"] = "CORE", ["status"] = "Done" };
             Assert.True((await a.CallToolAsync("jira__transition", args)).IsError);
             host.Admin.Decide(Guid.Parse(Assert.Single(host.Admin.Waiting(false)).Id), true, "Verified");
-            async Task<bool> SendAsync(ModelContextProtocol.Client.McpClient client) =>
-                (await client.CallToolAsync("jira__transition", args)).IsError != true;
+            async Task<bool> SendAsync(ModelContextProtocol.Client.McpClient client)
+            {
+                return (await client.CallToolAsync("jira__transition", args)).IsError != true;
+            }
+
             var results = await Task.WhenAll(SendAsync(a), SendAsync(b));
             Assert.Single(results, r => r);
             Assert.Equal(1, jira.Invocations);
@@ -51,5 +54,56 @@ public sealed class HandoverTests
         Assert.Equal("jira CORE Done", await GatewayTests.ReadAsync(current, "jira"));
         host.AssertNotPersisted(original);
         host.AssertNotPersisted(next);
+    }
+
+    [Fact]
+    public async Task TracksUseAndRetiresOnlyTheSelectedCredentialAsync()
+    {
+        var clock = new TestClock();
+        await using var host = new GatewayHost { Clock = clock };
+        await host.StartAsync();
+        var agent = new AgentId("worker");
+        var admin = host.Admin;
+        var original = admin.Create(agent);
+        using var first = host.Client(original);
+        using var viewer = host.Client(admin.Issue(new(new("viewer"), "ReadOnly")));
+        const string url = "/api/agents/worker/credentials";
+        Assert.Equal(HttpStatusCode.Forbidden, (await viewer.GetAsync(url)).StatusCode);
+        var window = new HandoverWindow(clock.Now.AddHours(1));
+        var oldId = admin.Credentials(agent).Current;
+        var cancelled = admin.StartHandover(agent, window);
+        var id = Guid.Parse(admin.Credentials(agent).Current);
+        admin.CloseHandover(agent, id, true);
+        Assert.Equal(oldId, admin.Credentials(agent).Current);
+        using var invalid = host.Client(cancelled);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await invalid.GetAsync("/api/state")).StatusCode);
+        var replacement = admin.StartHandover(agent, window);
+        Assert.Throws<ConflictException>(() => admin.CloseHandover(agent, id, true));
+        using var second = host.Client(replacement);
+        Assert.Equal(HttpStatusCode.Forbidden, (await first.GetAsync("/api/state")).StatusCode);
+        var oldUse = clock.Now.ToUnixTimeMilliseconds();
+        clock.Now = clock.Now.AddMinutes(2);
+        Assert.Equal(HttpStatusCode.Forbidden, (await second.GetAsync("/api/state")).StatusCode);
+        var pair = admin.Credentials(agent);
+        Assert.Equal(oldUse, pair.PreviousUsed);
+        Assert.Equal(clock.Now.ToUnixTimeMilliseconds(), pair.CurrentUsed);
+        admin.Suspend(agent, true);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/api/state")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await second.GetAsync("/api/state")).StatusCode);
+        admin.Suspend(agent, false);
+        admin.CloseHandover(agent, Guid.Parse(pair.Current), false);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/api/state")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await second.GetAsync("/api/state")).StatusCode);
+        using var third = host.Client(admin.StartHandover(agent, window));
+        admin.Rotate(agent);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await second.GetAsync("/api/state")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await third.GetAsync("/api/state")).StatusCode);
+        admin.StartHandover(agent, window);
+        var active = Guid.Parse(admin.Credentials(agent).Current);
+        clock.Now = window.Until;
+        Assert.Throws<ConflictException>(() => admin.CloseHandover(agent, active, true));
+        Assert.Null(admin.Credentials(agent).Previous);
+        Assert.Contains(admin.Changes(), c => c.Action == "Finish token handover");
+        Assert.Contains(admin.Changes(), c => c.Action == "Cancel token handover");
     }
 }
