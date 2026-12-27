@@ -1,4 +1,4 @@
-var builder = WebApplication.CreateBuilder(args);
-var app = builder.Build();
-app.MapGet("/health", () => Results.Ok());
+using Selur.McpGateway.Hosting;
+
+var app = Composition.Build(args);
 await app.RunAsync();
