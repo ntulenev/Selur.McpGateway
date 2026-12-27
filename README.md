@@ -116,6 +116,12 @@ decision and reason, then retry the exact call. Selur consumes approval once, be
 is the earlier of ten minutes or permission expiry. Policy edits invalidate outstanding approvals. Rejected
 calls stay blocked until the review window ends. Check the audit record before considering a new write.
 
+### Usage limits
+
+Use **Agents → Budget** for a rolling minute of permitted dispatches. **Services → Capacity** caps concurrent
+dispatches to that destination. Both show current usage when refreshed. Zero disables a limit. Excess calls
+return a retry interval without using a pending approval or opening a downstream connection.
+
 ## Deployment and storage
 
 | Setting | Default | Purpose |

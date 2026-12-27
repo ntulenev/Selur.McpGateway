@@ -96,6 +96,13 @@ public sealed class Database : IDatabase
             tool TEXT NOT NULL, project TEXT NOT NULL, fields TEXT NOT NULL, revision INTEGER NOT NULL,
             expires INTEGER NOT NULL, status TEXT NOT NULL, reviewer TEXT, reason TEXT, decided INTEGER, dispatch TEXT);
         CREATE INDEX matching_approval ON approvals(fingerprint,status,expires);
+        """,
+        """
+        ALTER TABLE agents ADD COLUMN budget INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE services ADD COLUMN capacity INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE tools ADD COLUMN projection TEXT NOT NULL DEFAULT '[]';
+        CREATE INDEX call_budget ON calls(agent,allowed,started);
+        CREATE INDEX call_capacity ON calls(source,outcome);
         """
     ];
 }

@@ -28,7 +28,7 @@ public static class AdminMapper
             [.. state.Assignments.Select(a => new AssignmentRequest(a.Agent.Value, a.Role.Value, a.Project.Value) { Expires = a.Expires })],
             [.. state.Grants.Select(g => new PolicyContract(g.Role.Value, g.Tool.Id.Source.Value, g.Tool.Id.Name.Value,
                 [.. g.Rules.Select(r => new RuleContract(r.Name.Value, [.. r.Values]))]) { Expires = g.Expires })])
-        { Suspended = [.. state.Suspended.Select(a => a.Value)] };
+        { Budgets = [..state.Budgets], Capacity = [..state.Capacity], Suspended = [.. state.Suspended.Select(a => a.Value)] };
     }
 
     /// <summary>

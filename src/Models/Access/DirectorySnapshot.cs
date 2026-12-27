@@ -80,4 +80,14 @@ public sealed record DirectorySnapshot(
     /// Gets the sequence of the latest policy edit.
     /// </summary>
     public long Revision { get; init; }
+
+    /// <summary>
+    /// Gets current calls per agent in the last minute.
+    /// </summary>
+    public ImmutableArray<Usage> Budgets { get; init; } = [];
+
+    /// <summary>
+    /// Gets in-flight dispatches per service.
+    /// </summary>
+    public ImmutableArray<Usage> Capacity { get; init; } = [];
 }
