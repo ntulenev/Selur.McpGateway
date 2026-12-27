@@ -78,6 +78,7 @@ public static class Composition
         services.AddSingleton<IRegistry, Registry>();
         services.AddSingleton<ISecretStore, Registry>();
         services.AddSingleton<IAuditTrail, AuditTrail>();
+        services.AddSingleton<IPolicyEditor, PolicyEditor>();
         services.AddSingleton<IAdministration, Administration>();
         services.AddSingleton<IAgentIdentity, Administration>();
         services.AddSingleton<IGateway, Gateway>();

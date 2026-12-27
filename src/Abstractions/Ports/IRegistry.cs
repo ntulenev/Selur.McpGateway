@@ -221,4 +221,9 @@ public interface IRegistry
     /// The service.
     /// </param>
     void Disconnect(SourceId source);
+
+    /// <summary>
+    /// Lists every review invalidated by a policy change.
+    /// </summary>
+    ImmutableArray<Approval> ActiveReviews();
 }

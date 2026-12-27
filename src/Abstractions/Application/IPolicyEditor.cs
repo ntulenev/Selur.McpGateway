@@ -1,0 +1,39 @@
+using System.Collections.Immutable;
+
+using Selur.McpGateway.Models.Access;
+
+namespace Selur.McpGateway.Abstractions.Application;
+
+/// <summary>
+/// Stages policy edits independently of live access.
+/// </summary>
+public interface IPolicyEditor
+{
+    /// <summary>
+    /// Creates a comparison for the current operator.
+    /// </summary>
+    /// <param name="revision">
+    /// The policy revision visible to the caller.
+    /// </param>
+    /// <param name="edits">
+    /// The desired changes.
+    /// </param>
+    PolicyPreview Stage(long revision, ImmutableArray<PolicyEdit> edits);
+
+    /// <summary>
+    /// Checks a sample against both snapshots without dispatch.
+    /// </summary>
+    /// <param name="id">
+    /// The reviewed draft.
+    /// </param>
+    /// <param name="agent">
+    /// The simulated agent.
+    /// </param>
+    /// <param name="tool">
+    /// The qualified tool.
+    /// </param>
+    /// <param name="arguments">
+    /// The typed sample inputs.
+    /// </param>
+    (bool Before, bool After) Compare(Guid id, AgentId agent, string tool, ImmutableArray<Argument> arguments);
+}

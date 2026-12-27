@@ -1,3 +1,4 @@
+import { createDrafts } from "./drafts.js";
 import { createTimeline } from "./timeline.js";
 import { createImport } from "./import.js";
 import { qualified, parseValues } from "./policy.js";
@@ -252,8 +253,9 @@ export function createEditor(document, view, send, copy, request) {
     fields.append(result);
     dialog.showModal();
   }
-  function assign(state, agent, existing) {
-    show("Assign role", "Assign", async (data) => {
+  function assign(state, agent, existing, stage) {
+    show("Assign role", stage ? "Compare access" : "Assign", async (data) => {
+      if (stage) return stage({ ...data, expires: deadline(data) });
       await send("assign", { ...data, expires: deadline(data) });
     });
     field("Agent", "agent", { items: state.agents, value: agent });
@@ -276,12 +278,12 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
 
-  function policy(state, tool, existing) {
+  function policy(state, tool, existing, stage) {
     let rules;
     const selected = (name) => state.tools.find((t) => qualified(t) === name);
     show(
       existing ? "Edit tool grant" : "Grant tool access",
-      "Save grant",
+      stage ? "Compare access" : "Save grant",
       async (data) => {
         const item = selected(data.qualified);
         const allowed = rules
@@ -290,13 +292,15 @@ export function createEditor(document, view, send, copy, request) {
             name: row.name,
             values: parseValues(row.input.value),
           }));
-        await send("grant", {
+        const value = {
           role: data.role,
           source: item.source,
           tool: item.tool,
           rules: allowed,
           expires: deadline(data),
-        });
+        };
+        if (stage) return stage(value);
+        await send("grant", value);
       },
     );
     const roleInput = role(state, existing?.role);
@@ -503,6 +507,17 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
   return {
+    drafts: createDrafts({
+      field,
+      fields,
+      dialog,
+      show,
+      view,
+      assign,
+      policy,
+      send,
+      request,
+    }),
     timeline: createTimeline({
       field,
       show,

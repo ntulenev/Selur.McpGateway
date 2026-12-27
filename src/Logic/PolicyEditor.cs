@@ -1,0 +1,68 @@
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+
+using Selur.McpGateway.Abstractions.Application;
+using Selur.McpGateway.Abstractions.Ports;
+using Selur.McpGateway.Models.Access;
+
+namespace Selur.McpGateway.Logic;
+
+/// <summary>
+/// Keeps one short-lived comparison per administrator on the active host.
+/// </summary>
+public sealed class PolicyEditor : IPolicyEditor
+{
+    /// <summary>
+    /// Creates an isolated policy workspace.
+    /// </summary>
+    /// <param name="registry">
+    /// The active policy store.
+    /// </param>
+    /// <param name="actor">
+    /// The authenticated editor.
+    /// </param>
+    /// <param name="clock">
+    /// The clock governing review expiration.
+    /// </param>
+    public PolicyEditor(IRegistry registry, ICurrentOperator actor, TimeProvider clock)
+    {
+        _registry = registry ?? throw new ArgumentNullException(nameof(registry));
+        _actor = actor ?? throw new ArgumentNullException(nameof(actor));
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+    }
+
+    /// <inheritdoc/>
+    public PolicyPreview Stage(long revision, ImmutableArray<PolicyEdit> edits)
+    {
+        var state = _registry.Read();
+        if (state.Revision != revision)
+        {
+            throw new ConflictException("Refresh and compare the latest policy.");
+        }
+        var draft = PolicyDraft.Create(state, edits, _registry.ActiveReviews());
+        _drafts[_actor.Name] = draft;
+        return draft.Preview;
+    }
+
+    /// <inheritdoc/>
+    public (bool Before, bool After) Compare(Guid id, AgentId agent, string tool, ImmutableArray<Argument> arguments)
+    {
+        var draft = Get(id);
+        return (draft.Before.Match(agent, tool, arguments).HasValue, draft.After.Match(agent, tool, arguments).HasValue);
+    }
+
+    private PolicyDraft Get(Guid id)
+    {
+        if (!_drafts.TryGetValue(_actor.Name, out var draft) || draft.Preview.Id != id ||
+            draft.Preview.Until <= _clock.GetUtcNow() || draft.Before.Revision != _registry.Read().Revision)
+        {
+            throw new ConflictException("This comparison is stale. Refresh and review the change again.");
+        }
+        return draft;
+    }
+
+    private readonly ConcurrentDictionary<string, PolicyDraft> _drafts = new();
+    private readonly IRegistry _registry;
+    private readonly ICurrentOperator _actor;
+    private readonly TimeProvider _clock;
+}
