@@ -185,6 +185,10 @@ public sealed class Administration : IAdministration, IAgentIdentity
             {
                 result.Add(new(item.Id.Qualified, "Schema changed", Roles(item.Id)));
             }
+            else if (item.Description != previous.Description)
+            {
+                result.Add(new(item.Id.Qualified, "Description changed", []));
+            }
         }
         result.AddRange(prior.Keys.Select(id => new CatalogChange(id.Qualified, "Removed", Roles(id))));
         return [.. result];
@@ -293,6 +297,40 @@ public sealed class Administration : IAdministration, IAgentIdentity
             _registry.FinishComparison(job, changes);
         }
         return true;
+    }
+
+    /// <inheritdoc/>
+    public async Task<CatalogReview> ReviewCatalogAsync(SourceId source, string? confirmation, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var state = Read();
+        var service = state.Services.SingleOrDefault(s => s.Id == source && s.Binding == null && !s.Disabled)
+            ?? throw new ConflictException("Select an active MCP service.");
+        var key = _secrets.Get(service);
+        var tools = await _servers.DiscoverAsync(service, key, token).ConfigureAwait(false);
+        var changes = Differences(state, source, tools);
+        var affected = changes.Select(c => c.Tool).ToHashSet(StringComparer.Ordinal);
+        var suites = _registry.Suites();
+        var references = suites.SelectMany(s => s.Cases.Select((c, i) => (Case: c, Number: i + 1))
+            .Where(item => affected.Contains(item.Case.Tool.Qualified))
+            .Select(item => $"{s.Name} v{s.Version} · case {item.Number} · {item.Case.Tool.Qualified}")).ToArray();
+        var fingerprint = Digest(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            state.Revision,
+            Source = source.Value,
+            SuiteVersions = suites.Select(s => new { s.Name, s.Version }),
+            Definitions = tools.OrderBy(t => t.Id.Qualified, StringComparer.Ordinal)
+                .Select(t => new { t.Id.Qualified, t.Schema, t.Description })
+        }));
+        if (confirmation != null)
+        {
+            if (confirmation != fingerprint)
+            {
+                throw new ConflictException("The catalog or local policy changed. Rediscover before applying.");
+            }
+            _registry.Save(service, key, tools, true, suites);
+        }
+        return new(fingerprint, state.Revision, changes, references);
     }
 
     private static string Digest(string token) =>

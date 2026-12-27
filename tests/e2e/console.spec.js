@@ -196,6 +196,15 @@ test("operator registers a client, connects a service, grants access and revokes
       page.getByRole("button", { name: /Budget .*20/ }),
     ).toBeVisible();
     await nav("Services");
+    await click("Monitor");
+    await page.getByLabel("Check interval (minutes)").fill("60");
+    await click("Save schedule");
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await click("Monitor");
+    await expect(page.getByLabel("Check interval (minutes)")).toHaveValue("60");
+    await page.getByLabel("Check interval (minutes)").fill("0");
+    await click("Save schedule");
+    await expect(page.getByRole("dialog")).toBeHidden();
     await click("Rediscover");
     await expect(page.getByText("No changes detected.")).toBeVisible();
     await click("Cancel");

@@ -119,7 +119,13 @@ internal static class AdminEndpoints
         api.MapPost("/services/{source}/monitor/{minutes:int}", (string source, int minutes, IAdministration admin) =>
         {
             admin.Schedule(new(source), minutes);
+            return Results.NoContent();
         });
+        api.MapPost("/services/{source}/catalog", (string source, IAdministration admin, CancellationToken token) =>
+            admin.ReviewCatalogAsync(new(source), null, token));
+        api.MapPost("/services/{source}/catalog/{confirmation}",
+            (string source, string confirmation, IAdministration admin, CancellationToken token) =>
+                admin.ReviewCatalogAsync(new(source), confirmation, token));
         api.MapPost("/services/{source}/compare", (string source, IAdministration admin, CancellationToken token) =>
             admin.CompareAsync(new(source), token));
         api.MapPost("/services/{source}/suspension/{disabled:bool}", (string source, bool disabled, IAdministration admin) =>

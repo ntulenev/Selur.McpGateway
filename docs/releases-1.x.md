@@ -167,3 +167,18 @@ Compare live and proposed outcomes under **Stage changes**. Required failures bl
 reverse-draft publication. Advisory results remain visible. Saving any new suite revision requires
 a new comparison. The publication log records each suite version and result. Immediate edits
 including emergency revocation remain available outside the draft workflow.
+
+## 1.8.0 · MCP catalog monitoring
+
+Use **Services → Monitor** for trusted MCP sources. Enter 5–1440 minutes or zero to stop
+(the default). The worker polls every 30 seconds, scans one source at a time and respects the
+downstream timeout. The next interval starts when a scan is reserved. Failures preserve the
+last comparison. No scheduled operation runs an agent tool, publishes a catalog or alters a grant.
+Suspended services are skipped. OpenAPI files remain manual imports.
+
+Use **Rediscover** to review affected roles and synthetic test references. Confirmation repeats
+discovery. Changes to the remote definition, local revision or test versions require another preview.
+Applying a schema change drops grants for the changed tool. Existing direct refresh and key
+rotation APIs remain immediate administrative actions. An observed schema cannot prove service behavior.
+Administrator routes under `/api/services/{source}` include GET `/monitor`, POST `/monitor/{minutes}`,
+POST `/catalog` and POST `/catalog/{confirmation}`.

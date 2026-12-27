@@ -87,7 +87,11 @@ public interface IRegistry
     /// <param name="replace">
     /// Whether to refresh an existing registration.
     /// </param>
-    void Save(Service service, ServiceKey key, ImmutableArray<ToolDefinition> tools, bool replace);
+    /// <param name="compared">
+    /// The suite versions included in a confirmed comparison, when applicable.
+    /// </param>
+    void Save(Service service, ServiceKey key, ImmutableArray<ToolDefinition> tools, bool replace,
+        ImmutableArray<PolicySuite> compared = default);
 
     /// <summary>
     /// Suspends or resumes an agent without changing its assignments.
