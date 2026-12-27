@@ -108,6 +108,8 @@ Use loopback for local HTTP. Configure HTTPS for non-loopback connections. If a 
 
 The server stores the agent, recognized tool, decision, outcome, UTC timestamp and duration for each authenticated call. Unrecognized names are recorded as unknown. The console shows the newest 200 entries. Plan retention for the underlying database. Keep request-body and authorization-header logging disabled on surrounding infrastructure.
 
+See [backup, upgrade and recovery](docs/recovery.md) before changing versions or moving the gateway.
+
 ## Scope of this release
 
 This MVP targets a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.

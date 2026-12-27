@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.Options;
 
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Abstractions.Ports;
@@ -34,6 +36,22 @@ public static class Composition
             .Validate(o => o.Timeout > TimeSpan.Zero && o.Timeout <= TimeSpan.FromMinutes(1),
                 "Set a positive downstream timeout up to one minute.").ValidateOnStart();
         services.AddDataProtection();
+        services.AddOptions<DataProtectionOptions>().Configure<IOptions<StorageOptions>>((options, storage) =>
+        {
+            if (storage.Value.ApplicationName is { Length: > 0 } name)
+            {
+                options.ApplicationDiscriminator = name;
+            }
+        });
+        services.AddOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>()
+            .Configure<IOptions<StorageOptions>, ILoggerFactory>((options, storage, servicesLogger) =>
+            {
+                if (storage.Value.KeyRing is { Length: > 0 } directory)
+                {
+                    options.XmlRepository = new Microsoft.AspNetCore.DataProtection.Repositories.FileSystemXmlRepository(
+                        new DirectoryInfo(directory), servicesLogger);
+                }
+            });
         services.AddSingleton<IDatabase, Database>();
         services.AddSingleton<IRegistry, Registry>();
         services.AddSingleton<ISecretStore, Registry>();

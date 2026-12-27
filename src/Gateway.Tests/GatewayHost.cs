@@ -14,12 +14,34 @@ internal sealed class GatewayHost : IAsyncDisposable
 {
     internal async Task StartAsync()
     {
-        _app = Composition.Build(["--urls=http://127.0.0.1:0",
+        _app = Composition.Build(["--Storage:ApplicationName=SelurRecoveryTests",
+            $"--Storage:KeyRing={_directory.FullName}/keys","--urls=http://127.0.0.1:0",
             $"--Operator:Token={OperatorToken}", $"--Storage:Path={_directory.FullName}/state.db",
             "--Downstream:Timeout=00:00:02", "--Logging:LogLevel:Default=Warning",
             "--Logging:LogLevel:Microsoft.Hosting.Lifetime=Information"]);
         _app.Services.GetRequiredService<ILoggerFactory>().AddProvider(Logs);
         await _app.StartAsync();
+    }
+
+    internal async Task BackupAsync(DirectoryInfo target)
+    {
+        await _app.StopAsync();
+        await _app.DisposeAsync();
+        _app = null!;
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        CopyState(_directory, target);
+    }
+
+    internal void Restore(DirectoryInfo source) => CopyState(source, _directory);
+
+    private static void CopyState(DirectoryInfo source, DirectoryInfo target)
+    {
+        foreach (var file in source.EnumerateFiles("*", SearchOption.AllDirectories))
+        {
+            var path = Path.Combine(target.FullName, Path.GetRelativePath(source.FullName, file.FullName));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            file.CopyTo(path);
+        }
     }
 
     internal async Task RestartAsync()
