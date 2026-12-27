@@ -59,6 +59,34 @@ export function createTimeline({
         document.querySelector("#console").dataset.permission ===
           "Administrator"
       ) {
+        if (call.lookupUntil) {
+          const status = node(
+            "p",
+            "Reference valid until " +
+              new Date(call.lookupUntil).toLocaleString(),
+          );
+          status.setAttribute("role", "status");
+          const lookup = node("button", "Check destination", "link");
+          lookup.type = "button";
+          lookup.disabled = call.lookupUntil <= Date.now();
+          lookup.onclick = async () => {
+            lookup.disabled = true;
+            status.textContent = "Checking destination…";
+            try {
+              const reply = await request(
+                "audit/" + encodeURIComponent(correlation) + "/lookup",
+                "POST",
+                {},
+              );
+              status.textContent = "Destination · " + reply.outcome;
+            } catch (e) {
+              status.textContent = e.message;
+            } finally {
+              lookup.disabled = false;
+            }
+          };
+          panel.append(status, lookup);
+        }
         const resolve = node("button", "Record finding", "link");
         resolve.type = "button";
         resolve.onclick = () => {

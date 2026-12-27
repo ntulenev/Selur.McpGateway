@@ -45,4 +45,21 @@ public interface IToolServer
     /// The persisted attempt identifier.
     /// </param>
     Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolDefinition tool, ImmutableArray<Argument> arguments, string correlation, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Checks a known REST operation without dispatching it again.
+    /// </summary>
+    /// <param name="service">
+    /// The exact destination.
+    /// </param>
+    /// <param name="key">
+    /// The destination credential.
+    /// </param>
+    /// <param name="correlation">
+    /// The operation reference.
+    /// </param>
+    /// <param name="token">
+    /// Signals caller cancellation.
+    /// </param>
+    Task<string> LookupAsync(Service service, ServiceKey key, string correlation, CancellationToken token);
 }

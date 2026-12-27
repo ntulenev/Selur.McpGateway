@@ -127,6 +127,11 @@ public sealed class Database : IDatabase
         CREATE INDEX finding_history ON findings(correlation,id);
         CREATE VIEW unresolved AS SELECT * FROM calls WHERE allowed=1 AND resolved=0
             AND outcome IN ('Failed','Cancelled','Response withheld','Outcome unknown');
+        """,
+        """
+        ALTER TABLE services ADD COLUMN binding_id TEXT;
+        ALTER TABLE calls ADD COLUMN binding_id TEXT;
+        ALTER TABLE calls ADD COLUMN lookup_until INTEGER;
         """
     ];
 }

@@ -106,6 +106,56 @@ public sealed class RestAdapter
         }
     }
 
+    /// <summary>
+    /// Reads a controlled effect label from the independent operation endpoint.
+    /// </summary>
+    /// <param name="endpoint">
+    /// The registered origin.
+    /// </param>
+    /// <param name="key">
+    /// The active destination credential.
+    /// </param>
+    /// <param name="correlation">
+    /// The previously committed operation reference.
+    /// </param>
+    /// <param name="token">
+    /// Signals cancellation.
+    /// </param>
+    internal async Task<string> LookupAsync(ServiceEndpoint endpoint, ServiceKey key, string correlation, CancellationToken token)
+    {
+        if (!Guid.TryParseExact(correlation, "N", out _))
+        {
+            throw new ArgumentException("Invalid reference.");
+        }
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(_timeout);
+        using var client = _clients.CreateClient(ToolServer.CLIENT);
+        var path = RestBinding.OutcomePath.Replace("{reference}", correlation);
+        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint.Address, path));
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key.Value);
+        try
+        {
+            using var response = await client.SendAsync(request, deadline.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return "Still unknown";
+            }
+            using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false),
+                new JsonDocumentOptions { AllowDuplicateProperties = false });
+            var value = json.RootElement;
+            if (value.GetProperty("reference").GetString() == correlation &&
+                value.GetProperty("outcome").GetString() is "Applied" or "Not applied" or "Still unknown")
+            {
+                return value.GetProperty("outcome").GetString()!;
+            }
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            return "Still unknown";
+        }
+        return "Still unknown";
+    }
+
     private static ToolReply Withheld() => new("Service response withheld.", true) { Withheld = true };
 
     private readonly IHttpClientFactory _clients;

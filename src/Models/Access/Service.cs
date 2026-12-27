@@ -32,4 +32,9 @@ public sealed record Service(
     /// Gets the explicitly imported REST operation, when present.
     /// </summary>
     public RestBinding? Binding { get; init; }
+
+    /// <summary>
+    /// Gets the durable identity of the explicitly imported mapping.
+    /// </summary>
+    public string? BindingId { get; init; }
 }

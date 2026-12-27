@@ -103,6 +103,13 @@ public sealed class AuditTrail : IAuditTrail
             }
         }
         Insert(tx, blocked == null ? entry : entry with { Allowed = false, Outcome = outcome }, review);
+        if (blocked == null && intent.RetentionHours > 0)
+        {
+            tx.Execute("""
+                UPDATE calls SET binding_id=(SELECT binding_id FROM services WHERE id=$p0),lookup_until=$p1
+                WHERE correlation=$p2
+                """, entry.Tool!.Source.Value, now.AddHours(intent.RetentionHours).ToUnixTimeMilliseconds(), entry.Correlation);
+        }
         tx.Commit();
         return blocked;
     }
@@ -230,7 +237,7 @@ public sealed class AuditTrail : IAuditTrail
                 (string)r["outcome"], r["reference"] as string, r["reviewer"] as string,
                 r["decision"] as string, r["reason"] as string, r["decided"] as long?,
                 r["dispatch"] as string, r["result"] as string)
-        { Findings = [.. findings], Unresolved = (long)r["investigate"] != 0 },
+        { Findings = [.. findings], Unresolved = (long)r["investigate"] != 0, LookupUntil = r["lookup_until"] as long? },
             correlation, _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision()).SingleOrDefault()
             ?? throw new ConflictException("No retained record for this call.");
     }
@@ -258,6 +265,16 @@ public sealed class AuditTrail : IAuditTrail
             tx.Execute("UPDATE calls SET resolved=1 WHERE correlation=$p0", correlation);
         }
         tx.Commit();
+    }
+
+    /// <inheritdoc/>
+    public string LookupBinding(string correlation)
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("SELECT binding_id FROM unresolved WHERE correlation=$p0 AND lookup_until>$p1",
+            r => r.GetString(0), correlation, _clock.GetUtcNow().ToUnixTimeMilliseconds()).SingleOrDefault()
+            ?? throw new ConflictException("No active lookup window for this dispatch.");
     }
 
     private readonly ICurrentOperator _actor;

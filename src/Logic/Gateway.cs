@@ -70,7 +70,8 @@ public sealed class Gateway : IGateway
             new { agent.Value, name, tool.Schema, directory.Revision, ordered }))) : null;
         var intent = new DispatchIntent(directory.Revision,
             new[] { binding.Assignment.Expires, binding.Grant.Expires }.Min(), binding.Assignment.Project.Value,
-            fingerprint, string.Join(", ", ordered.Select(a => a.Name.Value)));
+            fingerprint, string.Join(", ", ordered.Select(a => a.Name.Value)))
+        { RetentionHours = service.Binding?.RetentionHours ?? 0 };
         if (_audit.Reserve(entry, intent) is { } blocked)
         {
             return new(blocked, true);

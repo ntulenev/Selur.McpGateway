@@ -110,6 +110,14 @@ public sealed class ToolServer : IToolServer
         }
     }
 
+    /// <inheritdoc/>
+    public Task<string> LookupAsync(Service service, ServiceKey key, string correlation, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(key);
+        return _rest.LookupAsync(service.Endpoint, key, correlation, token);
+    }
+
     /// <summary>
     /// Names the isolated HTTP client configuration.
     /// </summary>

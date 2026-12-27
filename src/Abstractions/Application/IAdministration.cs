@@ -295,4 +295,15 @@ public interface IAdministration
     /// A case identifier without payloads.
     /// </param>
     void RecordFinding(string correlation, string result, string evidence);
+
+    /// <summary>
+    /// Checks an uncertain REST write at the original destination.
+    /// </summary>
+    /// <param name="correlation">
+    /// The persisted operation reference.
+    /// </param>
+    /// <param name="token">
+    /// Signals caller cancellation.
+    /// </param>
+    Task<string> LookupAsync(string correlation, CancellationToken token);
 }
