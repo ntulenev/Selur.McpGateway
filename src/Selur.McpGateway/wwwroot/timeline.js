@@ -7,6 +7,7 @@ export function createTimeline({
   request,
   send,
   document,
+  preview,
 }) {
   return async function timeline(correlation) {
     show("Call timeline", "Done", async () => {});
@@ -28,6 +29,42 @@ export function createTimeline({
         block.append(node("small", label), node("p", value));
         if (detail) block.append(node("code", detail));
         panel.append(block);
+      }
+      const evidence = call.policy;
+      row(
+        "Access decision",
+        evidence
+          ? [evidence.reason, evidence.role, "Revision " + evidence.revision]
+              .filter(Boolean)
+              .join(" · ")
+          : "Reason unavailable",
+      );
+      if (evidence?.grantVersion) {
+        const detail = node("details");
+        detail.append(
+          node("summary", "Permission versions"),
+          node("code", "Assignment " + evidence.assignmentVersion),
+          node("code", "Grant " + evidence.grantVersion),
+        );
+        panel.append(detail);
+      }
+      if (evidence?.reservation) row("Before dispatch", evidence.reservation);
+      if (call.tool !== "Unknown tool") {
+        const compare = node("button", "Test current access", "link open");
+        compare.type = "button";
+        compare.onclick = async () => {
+          compare.disabled = true;
+          try {
+            const state = await request("state");
+            if (!panel.isConnected) return;
+            preview(state, call);
+          } catch (error) {
+            panel.append(node("p", error.message, "error"));
+          } finally {
+            compare.disabled = false;
+          }
+        };
+        panel.append(compare);
       }
       if (call.reference) {
         row(

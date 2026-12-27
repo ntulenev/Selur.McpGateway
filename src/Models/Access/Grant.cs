@@ -122,4 +122,9 @@ public sealed class Grant
     /// Gets the exclusive deadline for the grant.
     /// </summary>
     public DateTimeOffset? Expires { get; init; }
+
+    /// <summary>
+    /// Gets the durable identifier of this saved permission version.
+    /// </summary>
+    public string? Version { get; init; }
 }

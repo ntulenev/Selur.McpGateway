@@ -52,14 +52,17 @@ public sealed class Gateway : IGateway
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        var started = DateTimeOffset.UtcNow;
         var timer = Stopwatch.StartNew();
         var directory = _registry.Read();
         var tool = directory.Tools.SingleOrDefault(t => t.Id.Qualified == name);
         var decision = directory.Evaluate(agent, name, arguments);
         var match = decision.Binding;
         var allowed = match.HasValue;
-        var entry = new CallRecord(started, agent, tool?.Id, allowed, allowed ? "Pending" : "Denied", timer.Elapsed);
+        var entry = new CallRecord(directory.AsOf, agent, tool?.Id, allowed, allowed ? "Pending" : "Denied", timer.Elapsed)
+        {
+            Policy = new(directory.Revision, decision.Reason, match?.Grant.Role.Value,
+                match?.Assignment.Version, match?.Grant.Version)
+        };
         if (match is not { } binding || tool is null)
         {
             _audit.Append(entry);

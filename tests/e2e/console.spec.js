@@ -234,7 +234,16 @@ test("operator registers a client, connects a service, grants access and revokes
     await expect(page.getByRole("dialog")).toContainText(
       "Consumed · @bootstrap · Verified",
     );
-    await click("Done");
+    await expect(page.getByRole("dialog")).toContainText("Complete grant");
+    await click("Test current access");
+    await expect(page.getByLabel("Arguments (JSON)")).toHaveValue("{}");
+    await page
+      .getByLabel("Arguments (JSON)")
+      .fill('{"project":"OTHER","status":"Done"}');
+    await click("Check policy");
+    await expect(page.getByRole("dialog")).toContainText("Project mismatch");
+    expect(calls).toHaveLength(2);
+    await click("Cancel");
     await nav("Metrics");
     await expect(page.locator("tbody")).toContainText("jira");
     await nav("Operators");

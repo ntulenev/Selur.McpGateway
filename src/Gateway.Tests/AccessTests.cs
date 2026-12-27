@@ -83,9 +83,12 @@ public sealed class AccessTests
         var other = new Grant(new("support"), grant.Tool, [new(_status, ["Closed"])]);
         var member = _assignment with { Role = other.Role, Project = new("OTHER") };
         var state = new DirectorySnapshot([member.Agent], [], [grant.Tool], [_assignment, member], [other, grant]);
-        string Explain(DirectorySnapshot snapshot, string project, string status) =>
-            snapshot.Evaluate(member.Agent, grant.Tool.Id.Qualified,
+        string Explain(DirectorySnapshot snapshot, string project, string status)
+        {
+            return snapshot.Evaluate(member.Agent, grant.Tool.Id.Qualified,
                 [new(_project, project, TypeCode.String), new(_status, status, TypeCode.String)]).Reason;
+        }
+
         Assert.Equal("No complete grant", Explain(state, "CORE", "Closed"));
         Assert.Equal("Complete grant", Explain(state, "CORE", "Done"));
         Assert.Equal("Project mismatch", Explain(state, "NEW", "Done"));

@@ -40,4 +40,9 @@ public sealed record CallRecord(
     /// Gets the stable pagination cursor.
     /// </summary>
     public long Sequence { get; init; }
+
+    /// <summary>
+    /// Gets the original policy evidence when it was recorded.
+    /// </summary>
+    public DecisionEvidence? Policy { get; init; }
 }

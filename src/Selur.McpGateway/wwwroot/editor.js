@@ -229,7 +229,13 @@ export function createEditor(document, view, send, copy, request) {
   const deadline = (data) =>
     data.expires ? new Date(data.expires + "Z").toISOString() : null;
 
-  function preview(state) {
+  function preview(state, call) {
+    if (
+      call &&
+      (!state.agents.includes(call.agent) ||
+        !state.tools.map(qualified).includes(call.tool))
+    )
+      throw new Error("The agent or tool is no longer registered.");
     const result = node("p");
     result.setAttribute("role", "status");
     show("Test access", "Check policy", async (data) => {
@@ -251,14 +257,29 @@ export function createEditor(document, view, send, copy, request) {
         new Date(reply.asOf).toLocaleString();
       return true;
     });
-    field("Agent", "agent", { items: state.agents });
-    field("Tool", "tool", { items: state.tools.map(qualified) });
+    if (call)
+      fields.append(
+        node(
+          "p",
+          "Recorded · " +
+            (call.policy
+              ? call.policy.reason + " · Revision " + call.policy.revision
+              : "Reason unavailable") +
+            " · " +
+            new Date(call.started).toLocaleString(),
+        ),
+      );
+    field("Agent", "agent", { items: state.agents, value: call?.agent });
+    field("Tool", "tool", {
+      items: state.tools.map(qualified),
+      value: call?.tool,
+    });
     field("Arguments (JSON)", "arguments", {
-      value: '{"project":"CORE"}',
+      value: call ? "{}" : '{"project":"CORE"}',
       help: "Checks policy only. No service is contacted.",
     });
     fields.append(result);
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
   }
   function assign(state, agent, existing, stage) {
     show("Assign role", stage ? "Compare access" : "Assign", async (data) => {
@@ -530,6 +551,7 @@ export function createEditor(document, view, send, copy, request) {
       request,
     }),
     timeline: createTimeline({
+      preview,
       field,
       show,
       node,

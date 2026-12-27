@@ -21,4 +21,9 @@ public sealed record Assignment(
     /// Gets the exclusive access deadline, or null for permanent access.
     /// </summary>
     public DateTimeOffset? Expires { get; init; }
+
+    /// <summary>
+    /// Gets the durable identifier of this saved permission version.
+    /// </summary>
+    public string? Version { get; init; }
 }
