@@ -55,13 +55,13 @@ public sealed record AccessReport(
     /// The counts by unique policy version.
     /// </param>
     public static AccessReport Create(DirectorySnapshot state, DateTimeOffset from, DateTimeOffset coverage,
-        bool legacy, IReadOnlyDictionary<string, AccessUse> usage)
+        bool legacy, IReadOnlyDictionary<PermissionVersion, AccessUse> usage)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(usage);
         var active = state.Agents.SelectMany(state.Effective)
             .SelectMany(pair => new[] { pair.Assignment.Version, pair.Grant.Version }).ToHashSet();
-        AccessUse Observed(string version)
+        AccessUse Observed(PermissionVersion version)
         {
             return usage.GetValueOrDefault(version) ?? new(0, null);
         }
@@ -81,7 +81,7 @@ public sealed record AccessReport(
     /// <param name="versions">
     /// The requested version identifiers.
     /// </param>
-    public AccessReport Select(ImmutableArray<string> versions)
+    public AccessReport Select(ImmutableArray<PermissionVersion> versions)
     {
         if (versions.IsDefaultOrEmpty || versions.Length > PolicyDraft.MAX_EDITS ||
             versions.Distinct().Count() != versions.Length)

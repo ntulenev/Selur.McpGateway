@@ -155,8 +155,8 @@ public sealed class AuditTrail : IAuditTrail
             """, entry.Timestamp.ToString("O", CultureInfo.InvariantCulture), entry.Agent.Value,
             entry.Tool?.Source.Value, entry.Tool?.Name.Value, entry.Allowed, entry.Outcome,
             entry.Duration.Ticks, entry.Correlation, review,
-            entry.Policy?.Revision, entry.Policy?.Reason, entry.Policy?.Role, entry.Policy?.AssignmentVersion,
-            entry.Policy?.GrantVersion, entry.Policy?.Reservation);
+            entry.Policy?.Revision, entry.Policy?.Reason, entry.Policy?.Role, entry.Policy?.AssignmentVersion?.Value,
+            entry.Policy?.GrantVersion?.Value, entry.Policy?.Reservation);
     }
 
     /// <inheritdoc/>
@@ -265,7 +265,7 @@ public sealed class AuditTrail : IAuditTrail
             LookupUntil = r["lookup_until"] as long?,
             Policy = r["policy_revision"] is long revision
                 ? new DecisionEvidence(revision, (string)r["policy_reason"], r["policy_role"] as string,
-                    r["assignment_version"] as string, r["grant_version"] as string, r["reservation"] as string)
+                    r["assignment_version"] is string assignmentKey ? new PermissionVersion(assignmentKey) : null, r["grant_version"] is string grantKey ? new PermissionVersion(grantKey) : null, r["reservation"] as string)
                 : null
         },
             correlation, _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision()).SingleOrDefault()

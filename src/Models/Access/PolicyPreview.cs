@@ -21,7 +21,7 @@ namespace Selur.McpGateway.Models.Access;
 /// The exclusive review deadline.
 /// </param>
 public sealed record PolicyPreview(
-    Guid Id,
+    DraftId Id,
     string[] Changes,
     string[] Impact,
     string[] Approvals,

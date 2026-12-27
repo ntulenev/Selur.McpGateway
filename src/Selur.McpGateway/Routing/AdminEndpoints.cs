@@ -196,7 +196,7 @@ internal static class AdminEndpoints
             SuiteRequest.From(admin.SaveSuite(input.ToSuite())));
         api.MapPost("/access-review/drafts", (ReviewSelection input, IPolicyEditor editor) =>
             PolicyPreviewResponse.From(
-                editor.StageReview(input.Revision, input.Days, [.. input.Versions ?? []], input.Until)));
+                editor.StageReview(input.Revision, input.Days, [.. (input.Versions ?? []).Select(value => new PermissionVersion(value))], input.Until)));
         api.MapGet("/policy-history", (IPolicyEditor editor, long? before, long? revision, string? actor,
             string? agent, string? role, string? tool, string? version) =>
             editor.History(new(before, revision, actor, agent, role, tool, version))
@@ -233,7 +233,7 @@ internal static class AdminEndpoints
             policy.RequireClaim(System.Security.Claims.ClaimTypes.NameIdentifier));
         proposals.MapPost("/{id:guid}/{version:long}/review",
             (Guid id, long version, IPolicyEditor editor) =>
-                PolicyPreviewResponse.From(editor.ReviewRequest(id, version)));
+                PolicyPreviewResponse.From(editor.ReviewRequest(new(id), version)));
 
         proposals.MapGet("/inbox",
             (IPolicyEditor editor) =>
@@ -241,33 +241,33 @@ internal static class AdminEndpoints
         proposals.MapPost("/{id:guid}/{version:long}/submit",
             (Guid id, long version, IPolicyEditor editor) =>
             {
-                editor.Submit(id, version);
+                editor.Submit(new(id), version);
                 return Results.NoContent();
             });
         proposals.MapPost("/{id:guid}/{version:long}/actions/{action}",
             (Guid id, long version, string action, IPolicyEditor editor) =>
             {
-                editor.Respond(id, version, action);
+                editor.Respond(new(id), version, action);
                 return Results.NoContent();
             });
 
         proposals.MapGet("", (IPolicyEditor editor) => editor.Proposals().Select(ProposalResponse.From).ToArray());
         proposals.MapPost("/save/{id:guid}",
             (Guid id, ProposalName input, IPolicyEditor editor) =>
-                ProposalResponse.From(editor.Save(id, input.Title)));
+                ProposalResponse.From(editor.Save(new(id), input.Title)));
         proposals.MapPost("/{id:guid}/{version:long}/rename",
             (Guid id, long version, ProposalName input, IPolicyEditor editor) =>
-                ProposalResponse.From(editor.Rename(id, version, input.Title)));
+                ProposalResponse.From(editor.Rename(new(id), version, input.Title)));
         proposals.MapGet("/{id:guid}/{version:long}",
             (Guid id, long version, IPolicyEditor editor) =>
-                ProposalComparisonResponse.From(editor.Inspect(id, version)));
+                ProposalComparisonResponse.From(editor.Inspect(new(id), version)));
         proposals.MapPost("/{id:guid}/{version:long}/resume",
             (Guid id, long version, ProposalResolution input, IPolicyEditor editor) =>
                 PolicyPreviewResponse.From(
-                    editor.Resume(id, version, input.Revision, [.. input.Apply ?? []], [.. input.Omit ?? []])));
+                    editor.Resume(new(id), version, input.Revision, [.. input.Apply ?? []], [.. input.Omit ?? []])));
         proposals.MapDelete("/{id:guid}/{version:long}", (Guid id, long version, IPolicyEditor editor) =>
         {
-            editor.Discard(id, version);
+            editor.Discard(new(id), version);
             return Results.NoContent();
         });
         api.MapPost("/drafts", (DraftRequest input, IPolicyEditor editor) =>
@@ -278,7 +278,7 @@ internal static class AdminEndpoints
         });
         api.MapPost("/drafts/{id:guid}/test", (Guid id, PreviewRequest input, IPolicyEditor editor) =>
         {
-            var (before, after) = editor.Compare(id, new(input.Agent), input.Tool, AdminMapper.Arguments(input.Arguments));
+            var (before, after) = editor.Compare(new(id), new(input.Agent), input.Tool, AdminMapper.Arguments(input.Arguments));
             return Results.Ok(new
             {
                 before = before.Binding.HasValue,
@@ -291,12 +291,12 @@ internal static class AdminEndpoints
         });
         api.MapPost("/drafts/{id:guid}/publish", (Guid id, IPolicyEditor editor) =>
         {
-            editor.Publish(id);
+            editor.Publish(new(id));
             return Results.NoContent();
         });
         api.MapPost("/drafts/{id:guid}/reverse",
             (Guid id, IPolicyEditor editor) =>
-                PolicyPreviewResponse.From(editor.Reverse(id)));
+                PolicyPreviewResponse.From(editor.Reverse(new(id))));
         api.MapPost("/audit/{correlation}/lookup",
             async (string correlation, IAuditAdministration admin, CancellationToken token) =>
                 Results.Ok(new { outcome = await admin.LookupAsync(correlation, token) }));

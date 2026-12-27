@@ -27,7 +27,7 @@ public interface IProposalStore
     /// <param name="title">
     /// The new label.
     /// </param>
-    Proposal Rename(Guid id, long version, string title);
+    Proposal Rename(ProposalId id, long version, string title);
 
     /// <summary>
     /// Deletes one private version.
@@ -38,7 +38,7 @@ public interface IProposalStore
     /// <param name="version">
     /// The expected proposal version.
     /// </param>
-    void Discard(Guid id, long version);
+    void Discard(ProposalId id, long version);
 
     /// <summary>
     /// Saves the specified proposal for the acting administrator.
@@ -68,7 +68,7 @@ public interface IProposalStore
     /// <param name="submission">
     /// The comparison for review.
     /// </param>
-    void Submit(Guid id, long version, Submission submission);
+    void Submit(ProposalId id, long version, Submission submission);
 
     /// <summary>
     /// Withdraws, returns or declines a pending change.
@@ -82,5 +82,5 @@ public interface IProposalStore
     /// <param name="action">
     /// The requested transition.
     /// </param>
-    void Respond(Guid id, long version, string action);
+    void Respond(ProposalId id, long version, string action);
 }

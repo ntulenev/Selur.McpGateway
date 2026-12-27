@@ -13,7 +13,8 @@ public sealed class ContractTests
     {
         var epoch = DateTimeOffset.UnixEpoch;
         var report = new AccessReport(6, epoch, epoch.AddDays(1), epoch, false,
-            [new("Grant", "version", "reader/wiki__read", null, true, new(0, null))]);
+            [new("Grant", new("2b28bd7a849a4d158b119e70477bc3c4"),
+                "reader/wiki__read", null, true, new(0, null))]);
         Snapshot(AccessReportResponse.Map(report), """
             {
               "revision": 6,
@@ -22,7 +23,7 @@ public sealed class ContractTests
               "coverageSince": "1970-01-01T00:00:00+00:00",
               "hasUnattributed": false,
               "entries": [{
-                "kind": "Grant", "version": "version", "target": "reader/wiki__read",
+                "kind": "Grant", "version": "2b28bd7a849a4d158b119e70477bc3c4", "target": "reader/wiki__read",
                 "expires": null, "effective": true, "usage": {"count": 0, "lastUsed": null}
               }],
               "complete": true

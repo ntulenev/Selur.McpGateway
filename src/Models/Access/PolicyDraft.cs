@@ -66,7 +66,7 @@ public sealed record PolicyDraft(
         var until = new[] { state, next }.SelectMany(d => d.Assignments.Select(a => a.Expires)
             .Concat(d.Grants.Select(g => g.Expires))).Concat(pending.Select(a => (DateTimeOffset?)a.Expires))
             .Where(t => t > state.AsOf).Append(state.AsOf.AddMinutes(REVIEW_MINUTES)).Min()!.Value;
-        return new(state, next, edits, inverse.ToImmutable(), new(Guid.NewGuid(),
+        return new(state, next, edits, inverse.ToImmutable(), new(new(Guid.NewGuid()),
             [.. edits.Select(e => e.Summary)],
             [.. impacts], [.. pending.Select(p => p.Id)], until));
     }

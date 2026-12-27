@@ -29,7 +29,7 @@ public sealed record ProposalReferenceResponse(
     {
         ArgumentNullException.ThrowIfNull(item);
         return new(
-            item.Id,
+            item.Id.Value,
             item.Version,
             item.Author);
     }

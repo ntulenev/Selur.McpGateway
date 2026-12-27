@@ -1,3 +1,5 @@
+using Selur.McpGateway.Models.Access;
+
 namespace Selur.McpGateway.Models.Audit;
 
 /// <summary>
@@ -25,6 +27,6 @@ public sealed record DecisionEvidence(
     long Revision,
     string Reason,
     string? Role,
-    string? AssignmentVersion,
-    string? GrantVersion,
+    PermissionVersion? AssignmentVersion,
+    PermissionVersion? GrantVersion,
     string? Reservation = null);

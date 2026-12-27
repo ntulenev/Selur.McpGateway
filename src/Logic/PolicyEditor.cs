@@ -68,7 +68,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
         StageCore(_registry.Read(), revision, edits, null, null);
 
     /// <inheritdoc/>
-    public PolicyPreview StageReview(long revision, int days, ImmutableArray<string> versions, DateTimeOffset? until)
+    public PolicyPreview StageReview(long revision, int days, ImmutableArray<PermissionVersion> versions, DateTimeOffset? until)
     {
         var selection = _reports.AccessReview(days).Select(versions);
         var state = _registry.Read();
@@ -107,14 +107,14 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     }
 
     /// <inheritdoc/>
-    public (AccessDecision Before, AccessDecision After) Compare(Guid id, AgentId agent, string tool, ImmutableArray<Argument> arguments)
+    public (AccessDecision Before, AccessDecision After) Compare(DraftId id, AgentId agent, string tool, ImmutableArray<Argument> arguments)
     {
         var draft = Get(id);
         return (draft.Before.Evaluate(agent, tool, arguments), draft.After.Evaluate(agent, tool, arguments));
     }
 
     /// <inheritdoc/>
-    public void Publish(Guid id)
+    public void Publish(DraftId id)
     {
         var draft = Get(id);
         var revision = _registry.Publish(draft);
@@ -123,7 +123,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     }
 
     /// <inheritdoc/>
-    public PolicyPreview Reverse(Guid id)
+    public PolicyPreview Reverse(DraftId id)
     {
         if (_published.Get(OperatorKey) is not { } saved || saved.Id != id)
         {
@@ -136,7 +136,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     public ImmutableArray<Proposal> Proposals() => _proposals.Proposals();
 
     /// <inheritdoc/>
-    public Proposal Save(Guid id, string title)
+    public Proposal Save(DraftId id, string title)
     {
         var draft = Get(id);
         if (draft.Preview.Proposal?.Author != null)
@@ -146,13 +146,13 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     }
 
     /// <inheritdoc/>
-    public Proposal Rename(Guid id, long version, string title) => _proposals.Rename(id, version, Proposal.Label(title));
+    public Proposal Rename(ProposalId id, long version, string title) => _proposals.Rename(id, version, Proposal.Label(title));
 
     /// <inheritdoc/>
-    public void Discard(Guid id, long version) => _proposals.Discard(id, version);
+    public void Discard(ProposalId id, long version) => _proposals.Discard(id, version);
 
     /// <inheritdoc/>
-    public ProposalComparison Inspect(Guid id, long version)
+    public ProposalComparison Inspect(ProposalId id, long version)
     {
         var item = Proposals().SingleOrDefault(p => p.Id == id && p.Version == version && p.Submission == null)
             ?? throw new ConflictException("Refresh your saved proposals.");
@@ -160,7 +160,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     }
 
     /// <inheritdoc/>
-    public PolicyPreview Resume(Guid id, long version, long revision, ImmutableArray<string> apply, ImmutableArray<string> omit)
+    public PolicyPreview Resume(ProposalId id, long version, long revision, ImmutableArray<string> apply, ImmutableArray<string> omit)
     {
         var comparison = Inspect(id, version);
         var edits = comparison.Resolve(revision, apply, omit);
@@ -175,7 +175,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
         if (item.Plan.Days is int days)
         {
             var keys = edits.Select(e => e.Key).ToHashSet();
-            var versions = comparison.Current.Where(p => keys.Contains(p.Edit.Key)).Select(p => p.Version?.Value
+            var versions = comparison.Current.Where(p => keys.Contains(p.Edit.Key)).Select(p => p.Version
                 ?? throw new ConflictException("Selected access no longer exists."));
             selection = _reports.AccessReview(days).Select([.. versions]);
             edits = selection.Edits(state, item.Plan.Until);
@@ -188,7 +188,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     public ImmutableArray<Proposal> Inbox() => _proposals.Inbox();
 
     /// <inheritdoc/>
-    public void Submit(Guid id, long version)
+    public void Submit(ProposalId id, long version)
     {
         var comparison = Inspect(id, version);
         var preview = ResumeCore(comparison, comparison.Resolve(comparison.Revision, [], []));
@@ -197,10 +197,10 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
     }
 
     /// <inheritdoc/>
-    public void Respond(Guid id, long version, string action) => _proposals.Respond(id, version, action);
+    public void Respond(ProposalId id, long version, string action) => _proposals.Respond(id, version, action);
 
     /// <inheritdoc/>
-    public PolicyPreview ReviewRequest(Guid id, long version)
+    public PolicyPreview ReviewRequest(ProposalId id, long version)
     {
         var item = Inbox().SingleOrDefault(p => p.Id == id && p.Version == version)
             ?? throw new ConflictException("A different named administrator must review a pending request.");
@@ -245,7 +245,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
 
     private string OperatorKey => _actor.Registration is string id ? "named/" + id : _actor.Name;
 
-    private PolicyDraft Get(Guid id)
+    private PolicyDraft Get(DraftId id)
     {
         if (_drafts.Get(OperatorKey) is not { } draft || draft.Preview.Id != id ||
             draft.Before.Revision != _registry.Read().Revision)

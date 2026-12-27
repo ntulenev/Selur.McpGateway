@@ -33,7 +33,7 @@ public sealed record ReviewEvidenceResponse(
     {
         ArgumentNullException.ThrowIfNull(item);
         return new(
-            item.DraftId,
+            item.DraftId.Value,
             AccessReportResponse.Map(item.Report),
             item.Until,
             [.. item.Alternatives]);

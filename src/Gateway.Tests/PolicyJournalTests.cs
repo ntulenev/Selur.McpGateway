@@ -36,9 +36,9 @@ public sealed class PolicyJournalTests
         using var admin = host.Client(host.OperatorToken);
         var grant = Assert.Single(host.Admin.Read().Grants);
         var rows = await admin.GetFromJsonAsync<PolicyRevisionResponse[]>(
-            "/api/policy-history?tool=jira__read&version=" + grant.Version);
+            "/api/policy-history?tool=jira__read&version=" + grant.Version!.Value);
         var point = Assert.Single(Assert.Single(rows!).Changes).After;
-        Assert.Equal(grant.Version, point.Version);
+        Assert.Equal(grant.Version!.Value, point.Version);
         AssertStoredIdentifiers(host, point);
         host.AssertNotPersisted(token);
     }

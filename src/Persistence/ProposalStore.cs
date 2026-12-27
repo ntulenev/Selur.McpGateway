@@ -47,27 +47,27 @@ public sealed class ProposalStore : IProposalStore
                 throw new ConflictException("The policy has changed. Compare again.");
             if (tx.Query("SELECT count(*) FROM proposals WHERE owner=$p0", r => r.GetInt64(0), owner).Single() >= capacity)
                 throw new ConflictException("Discard a proposal before saving another.");
-            var id = Guid.NewGuid();
+            var id = new ProposalId(Guid.NewGuid());
             tx.Execute("""
                 INSERT INTO proposals(id,owner,author,title,version,updated,plan) VALUES ($p0,$p1,$p2,$p3,1,$p4,$p5)
-                """, id.ToString("N"), owner, _actor.Name, title, now, PolicyJson.Serialize(plan));
+                """, id.Value.ToString("N"), owner, _actor.Name, title, now, PolicyJson.Serialize(plan));
             return Find(tx, owner, id, 1);
         });
     }
 
     /// <inheritdoc/>
-    public Proposal Rename(Guid id, long version, string title) => Write((tx, owner, now) =>
+    public Proposal Rename(ProposalId id, long version, string title) => Write((tx, owner, now) =>
     {
         _ = Find(tx, owner, id, version);
-        tx.Execute("UPDATE proposals SET title=$p1,version=version+1,updated=$p2 WHERE id=$p0", id.ToString("N"), title, now);
+        tx.Execute("UPDATE proposals SET title=$p1,version=version+1,updated=$p2 WHERE id=$p0", id.Value.ToString("N"), title, now);
         return Find(tx, owner, id, version + 1);
     });
 
     /// <inheritdoc/>
-    public void Discard(Guid id, long version) => Write((tx, owner, _) =>
+    public void Discard(ProposalId id, long version) => Write((tx, owner, _) =>
     {
         Find(tx, owner, id, version);
-        return tx.Execute("DELETE FROM proposals WHERE id=$p0", id.ToString("N"));
+        return tx.Execute("DELETE FROM proposals WHERE id=$p0", id.Value.ToString("N"));
     });
 
     /// <summary>
@@ -98,16 +98,16 @@ public sealed class ProposalStore : IProposalStore
                 JOIN operators b ON b.registration=$p2 AND b.id=$p3
                 WHERE p.id=$p0 AND p.version=$p1 AND p.status='Submitted' AND a.registration<>b.registration
                 AND a.permission=$p4 AND b.permission=$p4 AND p.author=$p5
-                """, Read, reference.Id.ToString("N"), reference.Version, actor.Registration, actor.Name,
+                """, Read, reference.Id.Value.ToString("N"), reference.Version, actor.Registration, actor.Name,
                 OperatorAccount.ADMIN, reference.Author).SingleOrDefault();
             var basis = pending?.Submission ?? throw new ConflictException("Request or reviewer no longer available.");
             basis.Verify(tx.Revision(), preview, now);
-            tx.Execute("DELETE FROM proposals WHERE id=$p0", reference.Id.ToString("N"));
+            tx.Execute("DELETE FROM proposals WHERE id=$p0", reference.Id.Value.ToString("N"));
             return;
         }
         if (tx.Execute("""
             DELETE FROM proposals WHERE id=$p0 AND version=$p1 AND owner=$p2 AND updated>$p3 AND status<>'Submitted'
-            """, reference.Id.ToString("N"), reference.Version, actor.Registration,
+            """, reference.Id.Value.ToString("N"), reference.Version, actor.Registration,
             now.AddDays(-RETENTION_DAYS).ToUnixTimeMilliseconds()) != 1)
             throw new ConflictException("The saved proposal changed or expired.");
     }
@@ -117,7 +117,7 @@ public sealed class ProposalStore : IProposalStore
         tx.Query("SELECT * FROM proposals WHERE status='Submitted' AND owner<>$p0 ORDER BY updated,id", Read, owner));
 
     /// <inheritdoc/>
-    public void Submit(Guid id, long version, Submission submission) => Write((tx, owner, now) =>
+    public void Submit(ProposalId id, long version, Submission submission) => Write((tx, owner, now) =>
     {
         var item = Find(tx, owner, id, version);
         if (submission.Revision != tx.Revision() || submission.Until.ToUnixTimeMilliseconds() <= now)
@@ -126,17 +126,17 @@ public sealed class ProposalStore : IProposalStore
     });
 
     /// <inheritdoc/>
-    public void Respond(Guid id, long version, string action) => Write((tx, owner, now) =>
+    public void Respond(ProposalId id, long version, string action) => Write((tx, owner, now) =>
     {
         var item = tx.Query("SELECT * FROM proposals WHERE id=$p0 AND version=$p1 AND status='Submitted'",
-            Read, id.ToString("N"), version).SingleOrDefault() ?? throw new ConflictException("Refresh the request list.");
-        var owns = tx.Query("SELECT owner FROM proposals WHERE id=$p0", r => r.GetString(0), id.ToString("N")).Single() == owner;
+            Read, id.Value.ToString("N"), version).SingleOrDefault() ?? throw new ConflictException("Refresh the request list.");
+        var owns = tx.Query("SELECT owner FROM proposals WHERE id=$p0", r => r.GetString(0), id.Value.ToString("N")).Single() == owner;
         return Transition(tx, item, item.Respond(action, owns), now, null);
     });
 
     private int Transition(SqliteTransaction tx, Proposal item, string status, long now, Submission? submission)
     {
-        var id = item.Id.ToString("N");
+        var id = item.Id.Value.ToString("N");
         tx.Execute("UPDATE proposals SET status=$p1,version=version+1,updated=$p2,submission=$p3 WHERE id=$p0",
             id, status, now, submission == null ? null : JsonSerializer.Serialize(submission));
         tx.Execute("DELETE FROM proposal_activity WHERE at<=$p0",
@@ -146,12 +146,12 @@ public sealed class ProposalStore : IProposalStore
             """, id, item.Version + 1, item.Author, _actor.Name, status, now);
     }
 
-    private static Proposal Find(SqliteTransaction tx, string owner, Guid id, long version) =>
+    private static Proposal Find(SqliteTransaction tx, string owner, ProposalId id, long version) =>
         tx.Query("SELECT * FROM proposals WHERE owner=$p0 AND id=$p1 AND version=$p2 AND status<>'Submitted'", Read,
-            owner, id.ToString("N"), version).SingleOrDefault()
+            owner, id.Value.ToString("N"), version).SingleOrDefault()
             ?? throw new ConflictException("The proposal is unavailable. Refresh your list.");
 
-    private static Proposal Read(SqliteDataReader r) => new(Guid.Parse((string)r["id"]), (long)r["version"],
+    private static Proposal Read(SqliteDataReader r) => new(new(Guid.Parse((string)r["id"])), (long)r["version"],
         (string)r["title"], (string)r["author"], DateTimeOffset.FromUnixTimeMilliseconds((long)r["updated"]),
         PolicyJson.Deserialize<ProposalPlan>((string)r["plan"]))
     {

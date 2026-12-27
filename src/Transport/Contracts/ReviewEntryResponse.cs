@@ -42,7 +42,7 @@ public sealed record ReviewEntryResponse(
         ArgumentNullException.ThrowIfNull(item);
         return new(
             item.Kind,
-            item.Version,
+            item.Version.Value,
             item.Target,
             item.Expires,
             item.Effective,

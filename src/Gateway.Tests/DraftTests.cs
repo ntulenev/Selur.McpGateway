@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Transport.Contracts;
 
 namespace Selur.McpGateway.Gateway.Tests;
 
@@ -32,7 +33,7 @@ public sealed class DraftTests
         };
         var body = new { revision = host.Admin.Read().Revision, edits = new[] { edit } };
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsJsonAsync("/api/drafts", body)).StatusCode);
-        var draft = await (await admin.PostAsJsonAsync("/api/drafts", body)).Content.ReadFromJsonAsync<PolicyPreview>();
+        var draft = await (await admin.PostAsJsonAsync("/api/drafts", body)).Content.ReadFromJsonAsync<PolicyPreviewResponse>();
         Assert.Contains("Loses · reports / CORE / jira__read", draft!.Impact);
         var path = "/api/drafts/" + draft.Id;
         var example = new { agent = "reports", tool = "jira__read", arguments = new { project = "CORE" } };
@@ -50,13 +51,13 @@ public sealed class DraftTests
         Assert.Equal("Access denied.", await GatewayTests.ReadAsync(agent, "jira"));
         await using var second = await GatewayTests.ClientAsync(host.Endpoint, independent);
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(second, "jira"));
-        var reverse = await (await admin.PostAsync(path + "/reverse", null)).Content.ReadFromJsonAsync<PolicyPreview>();
+        var reverse = await (await admin.PostAsync(path + "/reverse", null)).Content.ReadFromJsonAsync<PolicyPreviewResponse>();
         Assert.Contains("Gains", Assert.Single(reverse!.Impact));
         Assert.Equal("Access denied.", await GatewayTests.ReadAsync(agent, "jira"));
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync("/api/drafts/" + reverse.Id + "/publish", null)).StatusCode);
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(agent, "jira"));
         var fresh = await (await admin.PostAsJsonAsync("/api/drafts", body with { revision = host.Admin.Read().Revision }))
-            .Content.ReadFromJsonAsync<PolicyPreview>();
+            .Content.ReadFromJsonAsync<PolicyPreviewResponse>();
         Assert.Equal(HttpStatusCode.NoContent, (await other.PostAsJsonAsync("/api/deny",
             new { role = "reporting", source = "jira", tool = "read" })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict,

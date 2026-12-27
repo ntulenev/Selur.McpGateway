@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using System.Text.Json;
 
 using Microsoft.Data.Sqlite;
 
@@ -67,7 +66,7 @@ internal static class PolicyJournal
                 DateTimeOffset.Parse((string)r["at"], CultureInfo.InvariantCulture), (string)r["actor"],
                 (string)r["action"], (string)r["target"])
         {
-            Review = r["review_evidence"] is string json ? JsonSerializer.Deserialize<ReviewEvidence>(json) : null
+            Review = r["review_evidence"] is string json ? PolicyJson.Deserialize<ReviewEvidence>(json) : null
         }, []), query.Before, query.Revision, query.Actor, query.Agent, query.Role, query.Tool, query.Version, pageSize);
         return [.. page.Select(item => item with
         {

@@ -1,9 +1,13 @@
 using System.Collections.Immutable;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+
+using Selur.McpGateway.Persistence;
 
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Transport.Contracts;
 using Selur.McpGateway.Models.Audit;
 
 namespace Selur.McpGateway.Gateway.Tests;
@@ -28,7 +32,7 @@ public sealed class AccessReportTests
         {
             Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(client, "jira"));
         }
-        var report = await viewer.GetFromJsonAsync<AccessReport>("/api/access-review?days=30");
+        var report = await viewer.GetFromJsonAsync<AccessReportResponse>("/api/access-review?days=30");
         Assert.False(report!.Complete);
         Assert.Equal(4, report.Entries.Length);
         Assert.Equal(2, report.Entries.Count(row => row.Usage.LastUsed != null));
@@ -95,10 +99,10 @@ public sealed class AccessReportTests
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(client, "jira"));
         var report = host.Audit.AccessReview(7);
         var granted = report.Entries.Single(e => e.Target == "reporting/jira__read");
-        var body = new { report.Revision, days = 7, versions = new[] { granted.Version } };
+        var body = new { report.Revision, days = 7, versions = new[] { granted.Version.Value } };
         const string endpoint = "/api/access-review/drafts";
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsJsonAsync(endpoint, body)).StatusCode);
-        var preview = await (await admin.PostAsJsonAsync(endpoint, body)).Content.ReadFromJsonAsync<PolicyPreview>();
+        var preview = await (await admin.PostAsJsonAsync(endpoint, body)).Content.ReadFromJsonAsync<PolicyPreviewResponse>();
         Assert.Contains("via secondary", Assert.Single(preview!.Review!.Alternatives));
         Assert.Equal(1, Assert.Single(preview.Review.Report.Entries).Usage.Count);
         Assert.True(Assert.Single(preview.Checks).Passed);
@@ -106,14 +110,24 @@ public sealed class AccessReportTests
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PostAsync(publish, null)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsync(publish, null)).StatusCode);
         var saved = host.Audit.Changes()[0].Review!;
-        Assert.Equal(preview.Id, saved.DraftId);
+        Assert.Equal(preview.Id, saved.DraftId.Value);
+        using (var connection = host.Resolve<IDatabase>().Open())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT review_evidence FROM changes ORDER BY id DESC LIMIT 1";
+            var evidence = JsonSerializer.Deserialize<JsonElement>(
+                Assert.IsType<string>(command.ExecuteScalar()));
+            Assert.Equal(preview.Id.ToString("D"), evidence.GetProperty("DraftId").GetString());
+            var entry = evidence.GetProperty("Report").GetProperty("Entries")[0];
+            Assert.Equal(granted.Version.Value, entry.GetProperty("Version").GetString());
+        }
         Assert.Equal(granted.Version, Assert.Single(saved.Report.Entries).Version);
         Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(client, "jira"));
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync(endpoint, body)).StatusCode);
         var updated = host.Audit.AccessReview(7);
         var remaining = updated.Entries.Single(e => e.Target == "reports/secondary/CORE");
-        var remove = body with { Revision = updated.Revision, versions = [remaining.Version] };
-        var blocked = await (await admin.PostAsJsonAsync(endpoint, remove)).Content.ReadFromJsonAsync<PolicyPreview>();
+        var remove = body with { Revision = updated.Revision, versions = [remaining.Version.Value] };
+        var blocked = await (await admin.PostAsJsonAsync(endpoint, remove)).Content.ReadFromJsonAsync<PolicyPreviewResponse>();
         Assert.Empty(blocked!.Review!.Alternatives);
         Assert.False(Assert.Single(blocked.Checks).Passed);
         Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync("/api/drafts/" + blocked.Id + "/publish", null)).StatusCode);
