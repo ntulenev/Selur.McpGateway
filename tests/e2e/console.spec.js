@@ -366,9 +366,80 @@ test("operator registers a client, connects a service, grants access and revokes
     await expect(
       page.getByLabel("Operator token", { exact: true }),
     ).toBeVisible();
+    await page.setViewportSize({ width: 1360, height: 850 });
+    await checkExactGrantReview(page, request, click, nav);
     expect(errors).toEqual([]);
   } finally {
     server.closeAllConnections();
     server.close();
   }
 });
+
+// Exercise the real gateway with the loopback Jira catalog from the walkthrough.
+async function checkExactGrantReview(page, request, click, nav) {
+  const account = await request.post("/api/operators", {
+    data: { name: "exact-review", permission: "Administrator" },
+    headers: { Authorization: "Bearer " + process.env.SELUR_TEST_TOKEN },
+  });
+  expect(account.ok()).toBeTruthy();
+  const { token } = await account.json();
+  const headers = { Authorization: "Bearer " + token };
+  const state = await (await request.get("/api/state", { headers })).json();
+  const change = (role, values) => ({
+    kind: "grant",
+    enabled: true,
+    grant: {
+      role,
+      source: "jira",
+      tool: "transition",
+      rules: [{ name: "status", values }],
+    },
+  });
+  const result = await request.post("/api/drafts", {
+    headers,
+    data: {
+      revision: state.revision,
+      edits: [
+        change("literal", ["Open or Done"]),
+        change("alternatives", ["Open", "Done"]),
+      ],
+    },
+  });
+  expect(result.ok()).toBeTruthy();
+  const draft = await result.json();
+  const saved = await request.post("/api/proposals/save/" + draft.id, {
+    headers,
+    data: { title: "Exact values" },
+  });
+  expect(saved.ok()).toBeTruthy();
+
+  await page.getByLabel("Operator token", { exact: true }).fill(token);
+  await page.getByRole("button", { name: /Open console/ }).click();
+  await nav("Access");
+  const dialog = page.getByRole("dialog");
+  const checkChoices = async () => {
+    for (const summary of [
+      'status = ["Open or Done"]',
+      'status = ["Open","Done"]',
+    ]) {
+      await expect(
+        dialog.locator("p").filter({ hasText: summary }).first(),
+      ).toBeVisible();
+    }
+  };
+  await click("Proposals");
+  await page.getByText("Exact values · v1").click();
+  await checkChoices();
+  await click("Open comparison");
+  await click("Run checks");
+  await checkChoices();
+  await click("Publish changes");
+  await expect(dialog).toContainText("Policy published");
+  await click("Done");
+  await nav("Operators");
+  await click("Policy history");
+  await dialog.locator("summary").first().click();
+  await checkChoices();
+  await click("Close");
+  await click("Sign out");
+}
