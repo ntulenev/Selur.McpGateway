@@ -87,4 +87,26 @@ public interface IRegistry
     /// Whether to refresh an existing registration.
     /// </param>
     void Save(Service service, ServiceKey key, ImmutableArray<ToolDefinition> tools, bool replace);
+
+    /// <summary>
+    /// Suspends or resumes an agent without changing its assignments.
+    /// </summary>
+    /// <param name="agent">
+    /// The account.
+    /// </param>
+    /// <param name="suspended">
+    /// Whether to block access.
+    /// </param>
+    void Suspend(AgentId agent, bool suspended);
+
+    /// <summary>
+    /// Invalidates the old token and replaces its verifier.
+    /// </summary>
+    /// <param name="agent">
+    /// The account.
+    /// </param>
+    /// <param name="digest">
+    /// The replacement token digest.
+    /// </param>
+    void Rotate(AgentId agent, string digest);
 }

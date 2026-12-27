@@ -50,8 +50,9 @@ public sealed class Registry : IRegistry, ISecretStore
             return new Grant(new((string)r["role"]), definitions[id],
                 rules.Select(p => new ParameterRule(new(p.Name), [.. p.Values])));
         });
+        var suspended = tx.Query("SELECT id FROM agents WHERE suspended=1", r => new AgentId(r.GetString(0)));
         tx.Commit();
-        return new(agents, services, tools, assignments, grants);
+        return new(agents, services, tools, assignments, grants) { Suspended = suspended };
     }
 
     /// <inheritdoc/>
@@ -59,7 +60,7 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        return tx.Query("SELECT id FROM agents WHERE digest=$p0",
+        return tx.Query("SELECT id FROM agents WHERE digest=$p0 AND suspended=0",
             r => new AgentId(r.GetString(0)), digest).SingleOrDefault();
     }
 
@@ -67,7 +68,7 @@ public sealed class Registry : IRegistry, ISecretStore
     public void Register(AgentId agent, string digest)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        Write(tx => tx.Execute("INSERT INTO agents VALUES ($p0,$p1)", agent.Value, digest));
+        Write(tx => tx.Execute("INSERT INTO agents(id,digest) VALUES ($p0,$p1)", agent.Value, digest));
     }
 
     /// <inheritdoc/>
@@ -159,6 +160,26 @@ public sealed class Registry : IRegistry, ISecretStore
                     ON CONFLICT(source,name) DO UPDATE SET description=excluded.description
                     """, source, tool.Id.Name.Value, tool.Description, tool.Schema,
                     Encode(tool.Parameters), Encode(tool.Required));
+            }
+        });
+    }
+
+    /// <inheritdoc/>
+    public void Suspend(AgentId agent, bool suspended) =>
+        UpdateAgent(agent, "UPDATE agents SET suspended=$p1 WHERE id=$p0", suspended);
+
+    /// <inheritdoc/>
+    public void Rotate(AgentId agent, string digest) =>
+        UpdateAgent(agent, "UPDATE agents SET digest=$p1 WHERE id=$p0", digest);
+
+    private void UpdateAgent(AgentId agent, string statement, object value)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        Write(tx =>
+        {
+            if (tx.Execute(statement, agent.Value, value) == 0)
+            {
+                throw new ConflictException("Unknown agent.");
             }
         });
     }

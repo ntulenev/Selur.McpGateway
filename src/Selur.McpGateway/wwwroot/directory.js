@@ -106,25 +106,12 @@ export function createDirectory(
             return [
               agentLabel(name),
               roles,
-              preview,
+              state.suspended?.includes(name)
+                ? node("span", "Suspended", "status bad")
+                : preview,
               group(
                 button("Assign role", () => editor.assign(state, name)),
-                button(
-                  "Remove",
-                  () =>
-                    editor.confirm(
-                      "Remove " + name + "?",
-                      "This invalidates the agent token and removes all its assignments.",
-                      "Remove",
-                      () =>
-                        send(
-                          "agents/" + encodeURIComponent(name),
-                          null,
-                          "DELETE",
-                        ),
-                    ),
-                  "link danger",
-                ),
+                button("Manage", () => editor.manage(state, name)),
               ),
             ];
           });

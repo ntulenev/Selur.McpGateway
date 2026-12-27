@@ -74,5 +74,9 @@ public sealed class Database : IDatabase
             allowed INTEGER, outcome TEXT, duration INTEGER);
         """;
 
-    private static readonly string[] _upgrades = [SCHEMA];
+    private static readonly string[] _upgrades = [SCHEMA,
+        """
+        ALTER TABLE agents ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0;
+        """
+    ];
 }

@@ -13,7 +13,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 
 Open `/` and sign in with the operator token. The examples below use synthetic data. Select a screenshot to open it at full size.
 
-**Agents** lets you register clients, issue a token once, assign roles by project and remove accounts. Search by agent, role or project, or choose **No tools** to find clients that have no effective grants. Select the tool count to inspect an agent's access.
+**Agents** lets you register clients, issue a token once, assign roles by project and remove accounts. Choose **Manage** to suspend or resume an account, replace a token or remove the account. Rotation preserves suspension and assignments. Search by agent, role or project, or choose **No tools** to find clients that have no effective grants. Select the tool count to inspect an agent's access.
 
 [![Agents with project assignments, distinct tool counts and account actions](docs/backoffice/agents.png)](docs/backoffice/agents.png)
 

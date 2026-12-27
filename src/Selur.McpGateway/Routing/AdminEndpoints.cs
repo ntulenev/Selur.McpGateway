@@ -33,6 +33,13 @@ internal static class AdminEndpoints
             admin.Remove(new(agent));
             return Results.NoContent();
         });
+        api.MapPost("/agents/{agent}/rotate", (string agent, IAdministration admin) =>
+            new TokenResponse(admin.Rotate(new(agent))));
+        api.MapPost("/agents/{agent}/suspension/{suspended:bool}", (string agent, bool suspended, IAdministration admin) =>
+        {
+            admin.Suspend(new(agent), suspended);
+            return Results.NoContent();
+        });
         api.MapPost("/services", ConnectAsync);
         api.MapPost("/refresh", RefreshAsync);
         api.MapPost("/assign", (AssignmentRequest input, IAdministration admin) =>
