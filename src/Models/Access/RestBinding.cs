@@ -1,0 +1,85 @@
+using System.Collections.Immutable;
+using System.Text.RegularExpressions;
+
+namespace Selur.McpGateway.Models.Access;
+
+/// <summary>
+/// Binds a single approved operation to a fixed project path and result shape.
+/// </summary>
+public sealed class RestBinding
+{
+    /// <summary>
+    /// Validates the operation before activation or reuse.
+    /// </summary>
+    /// <param name="operation">
+    /// The local tool name.
+    /// </param>
+    /// <param name="route">
+    /// The path relative to the registered origin.
+    /// </param>
+    /// <param name="parameter">
+    /// The required placeholder receiving the project identifier.
+    /// </param>
+    /// <param name="fields">
+    /// The only result fields that may leave the gateway.
+    /// </param>
+    /// <param name="schema">
+    /// The validated flat input schema.
+    /// </param>
+    public RestBinding(string operation, string route, string parameter, ImmutableArray<string> fields, string schema)
+    {
+        Operation = new ToolName(operation).Value;
+        Parameter = new ParameterName(parameter).Value;
+        var placeholder = "{" + Parameter + "}";
+        if (route is null || !route.StartsWith('/') || route.Length > MAX_PATH ||
+            route.Split('/').Skip(1).Count(s => s == placeholder) != 1 ||
+            route.Split('/').Skip(1).Any(s => s != placeholder && !_segment.IsMatch(s)) ||
+            fields.IsDefaultOrEmpty || fields.Length > MAX_FIELDS || fields.Distinct().Count() != fields.Length ||
+            !ScalarSchema.Supports(schema))
+        {
+            throw new ArgumentException("Invalid REST mapping.");
+        }
+        Fields = [.. fields.Select(field => new ParameterName(field).Value).Order(StringComparer.Ordinal)];
+        Route = route;
+        Schema = schema;
+    }
+
+    /// <summary>
+    /// Constructs the sole tool published for this source.
+    /// </summary>
+    /// <param name="source">
+    /// The immutable source prefix.
+    /// </param>
+    public ToolDefinition Definition(SourceId source) =>
+        new(new(source, new(Operation)), $"GET {Route}", Schema,
+            [ToolDefinition.ProjectParameter], [ToolDefinition.ProjectParameter]);
+
+    /// <summary>
+    /// Gets the imported operation identifier.
+    /// </summary>
+    public string Operation { get; }
+
+    /// <summary>
+    /// Gets the immutable path template.
+    /// </summary>
+    public string Route { get; }
+
+    /// <summary>
+    /// Gets the project path parameter.
+    /// </summary>
+    public string Parameter { get; }
+
+    /// <summary>
+    /// Gets the allowed response fields.
+    /// </summary>
+    public ImmutableArray<string> Fields { get; }
+
+    /// <summary>
+    /// Gets the MCP input schema.
+    /// </summary>
+    public string Schema { get; }
+
+    private const int MAX_PATH = 512;
+    private const int MAX_FIELDS = 32;
+    private static readonly Regex _segment = new(@"\A[a-zA-Z0-9_-][a-zA-Z0-9._-]*\z", RegexOptions.CultureInvariant);
+}

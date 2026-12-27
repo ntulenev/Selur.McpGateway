@@ -4,6 +4,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
+    <Content Include="../../docs/examples/*.json" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Using Include="Xunit" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <Content Include="../Selur.McpGateway/wwwroot/**" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)"
