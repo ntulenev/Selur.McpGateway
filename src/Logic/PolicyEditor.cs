@@ -60,7 +60,7 @@ public sealed class PolicyEditor : IPolicyEditor
     }
 
     private PolicyPreview StageCore(DirectorySnapshot state, long revision, ImmutableArray<PolicyEdit> edits,
-        AccessReport? selection, DateTimeOffset? until, string source = "Draft", ProposalReference? proposal = null)
+        AccessReport? selection, DateTimeOffset? until, string source = "Draft", ProposalReference? proposal = null, Submission? submission = null)
     {
         if (state.Revision != revision)
         {
@@ -70,6 +70,12 @@ public sealed class PolicyEditor : IPolicyEditor
         var checks = _registry.Suites().Select(s => s.Check(draft.Before, draft.After));
         var review = selection == null ? null : ReviewEvidence.Compare(draft, selection, until);
         draft = draft with { Preview = draft.Preview with { Checks = [.. checks], Review = review, Proposal = proposal, Source = selection == null ? source : "Access review" } };
+        if (submission != null)
+        {
+            submission.Verify(revision, draft.Preview, _clock.GetUtcNow());
+            if (draft.Preview.Until > submission.Until)
+                draft = draft with { Preview = draft.Preview with { Until = submission.Until } };
+        }
         _drafts[OperatorKey] = draft;
         return draft.Preview;
     }
@@ -107,6 +113,8 @@ public sealed class PolicyEditor : IPolicyEditor
     public Proposal Save(Guid id, string title)
     {
         var draft = Get(id);
+        if (draft.Preview.Proposal?.Author != null)
+            throw new ConflictException("Only the author can revise a submission.");
         var plan = ProposalPlan.Capture(_registry.Workspace(), draft);
         return _proposals.Save(Proposal.Label(title), plan);
     }
@@ -147,7 +155,7 @@ public sealed class PolicyEditor : IPolicyEditor
             edits = selection.Edits(state, item.Plan.Until);
         }
         return StageCore(state, comparison.Revision, edits, selection, item.Plan.Until,
-            item.Plan.Source, new(item.Id, item.Version));
+            item.Plan.Source, new(item.Id, item.Version) { Author = item.Submission == null ? null : item.Author }, item.Submission);
     }
 
     /// <inheritdoc/>
@@ -164,6 +172,15 @@ public sealed class PolicyEditor : IPolicyEditor
 
     /// <inheritdoc/>
     public void Respond(Guid id, long version, string action) => _proposals.Respond(id, version, action);
+
+    /// <inheritdoc/>
+    public PolicyPreview ReviewRequest(Guid id, long version)
+    {
+        var item = Inbox().SingleOrDefault(p => p.Id == id && p.Version == version)
+            ?? throw new ConflictException("A different named administrator must review a pending request.");
+        var comparison = ProposalComparison.Inspect(item, _registry.Workspace());
+        return ResumeCore(comparison, comparison.Resolve(comparison.Revision, [], []));
+    }
 
     private string OperatorKey => _actor.Registration is string id ? "named/" + id : _actor.Name;
 

@@ -85,7 +85,7 @@ export function createDrafts({
     function review(draft, reversing = false) {
       show(
         reversing ? "Review reverse draft" : "Policy comparison",
-        "Publish changes",
+        draft.proposal?.author ? "Approve and publish" : "Publish changes",
         async () => {
           await send("drafts/" + draft.id + "/publish", {});
           show("Policy published", "Review reverse draft", async () => {
@@ -112,6 +112,16 @@ export function createDrafts({
         for (const text of rows.length ? rows : [empty])
           fields.append(node("p", text));
       };
+      if (draft.proposal?.author)
+        fields.append(
+          node(
+            "strong",
+            "Submitted by " +
+              draft.proposal.author +
+              " · v" +
+              draft.proposal.version,
+          ),
+        );
       list("Staged changes", draft.changes);
       if (draft.review)
         fields.append(reviewDetails(view.node, draft.review, true));
@@ -172,6 +182,7 @@ export function createDrafts({
           ? group()
           : group(button("Add change", choose));
       if (
+        !draft.proposal?.author &&
         dialog.ownerDocument.querySelector("#console").dataset.named === "true"
       ) {
         actions.append(

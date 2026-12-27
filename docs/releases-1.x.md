@@ -296,3 +296,9 @@ or approve tool calls. Private drafts, direct edits and emergency revocation sta
 Under `/api/proposals`, GET `/inbox` lists other authors' submissions. POST `/submit`,
 `/actions/withdraw`, `/actions/return` or `/actions/decline` under `/{id}/{version}`.
 Each transition advances the proposal version and records a separate review event.
+
+Use **Review policy** (POST `/review` on the submitted version), then **Approve and publish**
+through the ordinary draft endpoint. A second named administrator must complete review within
+the original comparison deadline. A changed policy, expired comparison, new pending approval
+or revised test requires resubmission. Publication atomically records the author, publisher and
+revision and consumes the submitted version. Only a named administrator may sign off.
