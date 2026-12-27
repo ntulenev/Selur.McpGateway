@@ -122,6 +122,15 @@ Use **Agents → Budget** for a rolling minute of permitted dispatches. **Servic
 dispatches to that destination. Both show current usage when refreshed. Zero disables a limit. Excess calls
 return a retry interval without using a pending approval or opening a downstream connection.
 
+### Response controls
+
+Choose **Services → Controls → Selected fields** to release only named top-level scalars from structured
+results. Mixed responses ignore text in this mode. Missing or nested fields cause **Response withheld** after
+execution. Existing integrations default to **Trusted text**. Only grant that mode to reviewed services.
+Selur buffers a maximum of 4 MiB per downstream HTTP response and returns up to 64 KiB of UTF-8 result text.
+Use servers that complete the response within the configured deadline. A transport failure can mean that
+a write ran without returning a result. Check the source before retrying.
+
 ## Deployment and storage
 
 | Setting | Default | Purpose |

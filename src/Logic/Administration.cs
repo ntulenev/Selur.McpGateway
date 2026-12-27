@@ -143,7 +143,7 @@ public sealed class Administration : IAdministration, IAgentIdentity
     public ImmutableArray<Approval> Approvals() => _registry.Approvals();
 
     /// <inheritdoc/>
-    public void Review(ToolId tool, bool required) => _registry.Review(tool, required);
+    public void Review(ToolId tool, bool required, ImmutableArray<ParameterName> projection = default) => _registry.Review(tool, required, projection);
 
     /// <inheritdoc/>
     public void Decide(Guid id, bool approve, string reason) => _registry.Decide(id, approve, reason);

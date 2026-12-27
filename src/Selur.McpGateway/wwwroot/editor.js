@@ -108,14 +108,26 @@ export function createEditor(document, view, send, copy, request) {
     );
     return true;
   }
-  function limit(usage,service){
-    const title=service?"Concurrent calls":"Calls per minute";
-    show(usage.name+" · "+title.toLowerCase(),"Save limit",async data=>{
-      const path=service?"services/"+usage.name+"/capacity/":"agents/"+usage.name+"/budget/";
-      await send(path+data.limit,{});
+  function limit(usage, service) {
+    const title = service ? "Concurrent calls" : "Calls per minute";
+    show(
+      usage.name + " · " + title.toLowerCase(),
+      "Save limit",
+      async (data) => {
+        const path = service
+          ? "services/" + usage.name + "/capacity/"
+          : "agents/" + usage.name + "/budget/";
+        await send(path + data.limit, {});
+      },
+    );
+    const input = field(title, "limit", {
+      value: String(usage.limit),
+      type: "number",
+      help: usage.used + " in use. Set 0 for unlimited.",
     });
-    const input=field(title,"limit",{value:String(usage.limit),type:"number",help:usage.used+" in use. Set 0 for unlimited."});
-    input.min="0";input.step="1";dialog.showModal();
+    input.min = "0";
+    input.step = "1";
+    dialog.showModal();
   }
   function manage(state, name) {
     const suspended = state.suspended?.includes(name);
@@ -352,10 +364,14 @@ export function createEditor(document, view, send, copy, request) {
   }
   function controls(tool) {
     show("Controls for " + qualified(tool), "Save controls", async (data) => {
+      if (data.mode === "Selected fields" && !data.projection.trim())
+        throw new Error("Select at least one result field.");
       await send("review", {
         source: tool.source,
         tool: tool.tool,
         review: data.review === "Required",
+        projection:
+          data.mode === "Selected fields" ? parseValues(data.projection) : [],
       });
     });
     field("Human approval", "review", {
@@ -363,6 +379,19 @@ export function createEditor(document, view, send, copy, request) {
       value: tool.review ? "Required" : "Off",
       help: "When required, one approval permits one matching retry within ten minutes.",
     });
+    const mode = field("Response", "mode", {
+      items: ["Selected fields", "Trusted text"],
+      value: tool.projection?.length ? "Selected fields" : "Trusted text",
+    });
+    const fieldsInput = field("Result fields", "projection", {
+      value: tool.projection?.join(", "),
+      help: "Comma-separated top-level scalar names. Missing fields withhold the response.",
+    });
+    mode.onchange = () => {
+      fieldsInput.required = mode.value === "Selected fields";
+      fieldsInput.parentElement.hidden = !fieldsInput.required;
+    };
+    mode.onchange();
     dialog.showModal();
   }
   function decision(item) {
@@ -407,7 +436,8 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
   return {
-    limit,decision,
+    limit,
+    decision,
     controls,
     preview,
     operator,

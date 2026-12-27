@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text;
 using System.Text.Json;
 
 using ModelContextProtocol.Protocol;
@@ -110,7 +111,7 @@ public sealed class ToolCodec : IToolCodec
     }
 
     /// <inheritdoc/>
-    public ToolReply Reply(CallToolResult result, ServiceKey key)
+    public ToolReply Reply(CallToolResult result, ServiceKey key, ImmutableArray<ParameterName> projection)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(key);
@@ -119,20 +120,44 @@ public sealed class ToolCodec : IToolCodec
             return new("Tool execution failed.", true);
         }
 
-        var text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
-        if (text.Length == 0 && result.StructuredContent is { } content)
+        string text;
+        if (!projection.IsDefaultOrEmpty)
         {
-            if (ContainsSecret(content, key.Value))
+            if (result.StructuredContent is not { ValueKind: JsonValueKind.Object } data)
             {
-                throw new ServiceException();
+                return Withhold();
             }
-
-            text = content.GetRawText();
+            var output = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            foreach (var field in projection)
+            {
+                if (!data.TryGetProperty(field.Value, out var value) ||
+                    value.ValueKind is JsonValueKind.Array or JsonValueKind.Object or JsonValueKind.Null ||
+                    ContainsSecret(value, key.Value))
+                {
+                    return Withhold();
+                }
+                output.Add(field.Value, value);
+            }
+            text = JsonSerializer.Serialize(output);
+        }
+        else
+        {
+            text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+            if (text.Length == 0 && result.StructuredContent is { } content)
+            {
+                if (ContainsSecret(content, key.Value))
+                {
+                    return Withhold();
+                }
+                text = content.GetRawText();
+            }
         }
 
-        return text.Contains(key.Value, StringComparison.Ordinal)
-            ? new("Service response withheld.", true) : new(text, false);
+        return Encoding.UTF8.GetByteCount(text) > MAX_RESULT_BYTES || text.Contains(key.Value, StringComparison.Ordinal)
+            ? Withhold() : new(text, false);
     }
+
+    private static ToolReply Withhold() => new("Service response withheld.", true) { Withheld = true };
 
     private static bool ContainsSecret(JsonElement element, string key) => element.ValueKind switch
     {
@@ -142,4 +167,6 @@ public sealed class ToolCodec : IToolCodec
         JsonValueKind.String => element.GetString()!.Contains(key, StringComparison.Ordinal),
         _ => false
     };
+
+    private const int MAX_RESULT_BYTES = 64 * 1024;
 }

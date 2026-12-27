@@ -46,4 +46,9 @@ public sealed record ToolDefinition(
     /// Gets whether each dispatch needs individual approval.
     /// </summary>
     public bool Review { get; init; }
+
+    /// <summary>
+    /// Gets the approved result fields, empty to trust free text.
+    /// </summary>
+    public ImmutableArray<ParameterName> Projection { get; init; } = [];
 }

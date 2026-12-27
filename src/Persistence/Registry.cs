@@ -256,13 +256,13 @@ public sealed class Registry : IRegistry, ISecretStore
     private static OperatorAccount ReadOperator(SqliteDataReader row) => new(new(row.GetString(0)), row.GetString(1));
 
     /// <inheritdoc/>
-    public void Review(ToolId tool, bool required)
+    public void Review(ToolId tool, bool required, ImmutableArray<ParameterName> projection = default)
     {
         ArgumentNullException.ThrowIfNull(tool);
         Write(required ? "Require approval" : "Disable approval", tool.Qualified, tx =>
         {
-            if (tx.Execute("UPDATE tools SET review=$p0 WHERE source=$p1 AND name=$p2",
-                required, tool.Source.Value, tool.Name.Value) == 0)
+            if (tx.Execute("UPDATE tools SET review=$p0,projection=COALESCE($p3,projection) WHERE source=$p1 AND name=$p2",
+                required, tool.Source.Value, tool.Name.Value, projection.IsDefault ? null : Encode(projection)) == 0)
             {
                 throw new ConflictException("Unknown tool.");
             }
@@ -360,7 +360,7 @@ public sealed class Registry : IRegistry, ISecretStore
         new(new(new((string)row["source"]), new((string)row["name"])),
             (string)row["description"], (string)row["schema"],
             Decode((string)row["parameters"]), Decode((string)row["required"]))
-        { Review = (long)row["review"] != 0 };
+        { Projection = Decode((string)row["projection"]), Review = (long)row["review"] != 0 };
 
     private static ImmutableArray<ParameterName> Decode(string fields) =>
         [.. JsonSerializer.Deserialize<string[]>(fields)!.Select(name => new ParameterName(name))];
