@@ -1,0 +1,244 @@
+import { qualified, parseValues } from "./policy.js";
+
+export function createEditor(document, view, send, copy) {
+  const { node } = view;
+  const dialog = document.querySelector("dialog");
+  const fields = document.querySelector("#fields");
+  const form = document.querySelector("#editor");
+  const error = form.querySelector(".error");
+  const cancel = document.querySelector("#cancel");
+  const submit = document.querySelector("#submit");
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = (event) => {
+    if (submit.disabled) event.preventDefault();
+  };
+  dialog.onclose = () => {
+    fields.replaceChildren();
+    form.onsubmit = null;
+  };
+
+  function show(title, action, execute, danger = false) {
+    document.querySelector("#dialog-title").textContent = title;
+    submit.textContent = action;
+    submit.classList.toggle("danger", danger);
+    cancel.textContent = "Cancel";
+    error.textContent = "";
+    fields.replaceChildren();
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      submit.disabled = cancel.disabled = true;
+      error.textContent = "";
+      try {
+        const keepOpen = await execute(Object.fromEntries(new FormData(form)));
+        if (!keepOpen) dialog.close();
+      } catch (problem) {
+        error.textContent = problem.message;
+      } finally {
+        submit.disabled = cancel.disabled = false;
+      }
+    };
+  }
+
+  function field(label, name, options = {}) {
+    const wrapper = node("label", label);
+    const input = node(options.items ? "select" : "input");
+    input.name = name;
+    input.required = true;
+    if (options.items) {
+      for (const value of options.items) {
+        const option = node("option", value);
+        option.value = value;
+        input.append(option);
+      }
+    } else {
+      input.type = options.type || "text";
+      input.autocomplete = input.type === "password" ? "new-password" : "off";
+      input.placeholder = options.hint || "";
+      if (options.pattern) input.pattern = options.pattern;
+    }
+    if (options.value) input.value = options.value;
+    wrapper.append(input);
+    if (options.help) wrapper.append(node("small", options.help));
+    fields.append(wrapper);
+    return input;
+  }
+
+  const idPattern = "[A-Za-z0-9][A-Za-z0-9._\\-]{0,62}";
+  function role(state, value) {
+    const input = field("Role", "role", {
+      value,
+      pattern: idPattern,
+      hint: "development",
+      help: "Choose an existing role or enter a new name.",
+    });
+    const names = new Set(
+      [...state.assignments, ...state.grants].map((a) => a.role),
+    );
+    const list = node("datalist");
+    list.id = "roles";
+    for (const name of names) list.append(node("option", name));
+    fields.append(list);
+    input.setAttribute("list", list.id);
+    return input;
+  }
+
+  function newAgent() {
+    show("Register agent", "Register", async (data) => {
+      const result = await send("agents", data);
+      show("Save the agent token", "Copy token", async () => {
+        await copy(result.token);
+        submit.textContent = "Copied";
+        return true;
+      });
+      cancel.textContent = "Done";
+      fields.append(
+        node("p", "Save this token now. It cannot be shown again."),
+        node("output", result.token),
+      );
+      return true;
+    });
+    field("Agent name", "agent", {
+      pattern: idPattern,
+      hint: "reporting-agent",
+      help: "Use letters, numbers, dots, underscores or hyphens.",
+    });
+    dialog.showModal();
+  }
+
+  function service(source) {
+    show(
+      source ? "Rotate key for " + source : "Connect service",
+      source ? "Verify and rotate" : "Connect",
+      async (data) => {
+        await send(
+          source ? "refresh" : "services",
+          source ? { source, key: data.key } : data,
+        );
+      },
+    );
+    if (!source) {
+      field("Source prefix", "source", {
+        pattern: "[a-z][a-z0-9\\-]{0,30}",
+        hint: "jira",
+        help: "Use lowercase letters, digits or hyphens. Start with a letter.",
+      });
+      field("MCP endpoint", "endpoint", {
+        type: "url",
+        hint: "https://jira.example.com/mcp",
+        help: "Use HTTPS or loopback HTTP. Omit query parameters.",
+      });
+    }
+    field(source ? "New bearer key" : "Service bearer key", "key", {
+      type: "password",
+      help: "Selur verifies the key by requesting the tool list.",
+    });
+    dialog.showModal();
+  }
+
+  function assign(state, agent) {
+    show("Assign role", "Assign", async (data) => {
+      await send("assign", data);
+    });
+    field("Agent", "agent", { items: state.agents, value: agent });
+    role(state);
+    field("Project", "project", {
+      hint: "CORE",
+      pattern: idPattern,
+      help: "Case-sensitive. Use global only for tools without a project field.",
+    });
+    dialog.showModal();
+  }
+
+  function policy(state, tool, existing) {
+    let rules;
+    const selected = (name) => state.tools.find((t) => qualified(t) === name);
+    show(
+      existing ? "Edit tool grant" : "Grant tool access",
+      "Save grant",
+      async (data) => {
+        const item = selected(data.qualified);
+        const allowed = rules
+          .filter((row) => row.checked.checked)
+          .map((row) => ({
+            name: row.name,
+            values: parseValues(row.input.value),
+          }));
+        await send("grant", {
+          role: data.role,
+          source: item.source,
+          tool: item.tool,
+          rules: allowed,
+        });
+      },
+    );
+    const roleInput = role(state, existing?.role);
+    const tools = field("Tool", "qualified", {
+      items: state.tools.map(qualified),
+      value: tool && qualified(tool),
+    });
+    if (existing) {
+      roleInput.readOnly = true;
+      for (const option of tools.options) option.disabled = !option.selected;
+    }
+    const area = node("div");
+    area.id = "rules";
+    fields.append(area);
+    tools.onchange = () => {
+      const item = selected(tools.value);
+      area.replaceChildren(
+        node("p", item.description),
+        node(
+          "p",
+          item.parameters.includes("project")
+            ? "The project must match the role assignment."
+            : "This tool requires a global assignment.",
+        ),
+      );
+      const names = item.parameters.filter((name) => name !== "project");
+      if (names.length)
+        area.append(
+          node(
+            "p",
+            "Enable each permitted field. Leave its value list blank to allow any scalar.",
+          ),
+        );
+      rules = names.map((name) => {
+        const current = existing?.rules.find((r) => r.name === name);
+        const required = item.required.includes(name);
+        const label = node("label", null, "check");
+        const checked = node("input");
+        checked.type = "checkbox";
+        checked.checked = required || !!current;
+        checked.disabled = required;
+        label.append(checked, name + (required ? " (required)" : ""));
+        const input = node("input");
+        input.type = "text";
+        input.setAttribute("aria-label", "Allowed values for " + name);
+        input.placeholder = "Exact strings, separated by commas";
+        input.value = current?.values.join(", ") || "";
+        checked.onchange = () => {
+          input.hidden = !checked.checked;
+        };
+        checked.onchange();
+        area.append(label, input);
+        return { name, checked, input };
+      });
+    };
+    tools.onchange();
+    dialog.showModal();
+  }
+
+  function confirm(title, description, action, run) {
+    show(
+      title,
+      action,
+      async () => {
+        await run();
+      },
+      true,
+    );
+    fields.append(node("p", description));
+    dialog.showModal();
+  }
+  return { newAgent, service, assign, policy, confirm };
+}

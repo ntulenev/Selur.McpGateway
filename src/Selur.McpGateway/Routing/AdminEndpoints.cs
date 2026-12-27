@@ -1,0 +1,74 @@
+using System.Reflection;
+using Selur.McpGateway.Abstractions.Application;
+using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Security;
+using Selur.McpGateway.Transport.Contracts;
+
+namespace Selur.McpGateway.Routing;
+
+/// <summary>
+/// Maps the operator console to authenticated application use cases.
+/// </summary>
+internal static class AdminEndpoints
+{
+    /// <summary>
+    /// Registers the public version and restricted administration API.
+    /// </summary>
+    /// <param name="app">
+    /// The gateway host.
+    /// </param>
+    internal static void MapAdministration(this WebApplication app)
+    {
+        var version = typeof(AdminEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
+            .InformationalVersion.Split('+')[0];
+        app.MapGet("/version", () => Results.Text($"v{version}"));
+        var api = app.MapGroup("/api").RequireAuthorization(GatewayAuthentication.OPERATOR);
+        api.MapGet("/state", (IAdministration admin) => AdminMapper.Directory(admin.Read()));
+        api.MapGet("/audit", (IAdministration admin) => admin.History().Select(AdminMapper.Call));
+        api.MapPost("/agents", (AgentRequest input, IAdministration admin) =>
+            new TokenResponse(admin.Create(new(input.Agent))));
+        api.MapDelete("/agents/{agent}", (string agent, IAdministration admin) =>
+        {
+            admin.Remove(new(agent));
+            return Results.NoContent();
+        });
+        api.MapPost("/services", ConnectAsync);
+        api.MapPost("/refresh", RefreshAsync);
+        api.MapPost("/assign", (AssignmentRequest input, IAdministration admin) =>
+        {
+            admin.Assign(AdminMapper.Binding(input), true);
+            return Results.NoContent();
+        });
+        api.MapPost("/revoke", (AssignmentRequest input, IAdministration admin) =>
+        {
+            admin.Assign(AdminMapper.Binding(input), false);
+            return Results.NoContent();
+        });
+        api.MapPost("/grant", (PolicyContract input, IAdministration admin) =>
+        {
+            admin.Allow(new(input.Role), new(new(input.Source), new(input.Tool)), AdminMapper.Rules(input.Rules));
+            return Results.NoContent();
+        });
+        api.MapPost("/deny", (PolicyContract input, IAdministration admin) =>
+        {
+            admin.Deny(new(input.Role), new(new(input.Source), new(input.Tool)));
+            return Results.NoContent();
+        });
+    }
+
+    private static async Task<IResult> ConnectAsync(ConnectRequest input, IAdministration admin,
+        CancellationToken cancellationToken)
+    {
+        var service = new Service(new(input.Source), new(new Uri(input.Endpoint, UriKind.Absolute)));
+        await admin.ConnectAsync(service, new(input.Key), cancellationToken);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> RefreshAsync(RefreshRequest input, IAdministration admin,
+        CancellationToken cancellationToken)
+    {
+        var replacement = input.Key == null ? null : new ServiceKey(input.Key);
+        await admin.RefreshAsync(new(input.Source), replacement, cancellationToken);
+        return Results.NoContent();
+    }
+}

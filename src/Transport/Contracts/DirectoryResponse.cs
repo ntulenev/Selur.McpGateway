@@ -1,0 +1,26 @@
+namespace Selur.McpGateway.Transport.Contracts;
+
+/// <summary>
+/// Presents only administrative metadata.
+/// </summary>
+/// <param name="Agents">
+/// The active account names.
+/// </param>
+/// <param name="Services">
+/// The service directory.
+/// </param>
+/// <param name="Tools">
+/// The discovered catalog.
+/// </param>
+/// <param name="Assignments">
+/// The role bindings.
+/// </param>
+/// <param name="Grants">
+/// The active policies.
+/// </param>
+public sealed record DirectoryResponse(
+    string[] Agents,
+    ServiceResponse[] Services,
+    ToolResponse[] Tools,
+    AssignmentRequest[] Assignments,
+    PolicyContract[] Grants);
