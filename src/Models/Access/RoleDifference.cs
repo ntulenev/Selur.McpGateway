@@ -45,5 +45,6 @@ public sealed record RoleDifference(
     /// <summary>
     /// Gets whether the difference permits an explicit tested correction.
     /// </summary>
-    public bool CanCorrect => Exception == null && Kind is "Added" or "Broadened" or "Narrowed";
+    public bool CanCorrect => Exception == null &&
+        Kind is "Added" or "Broadened" or "Narrowed";
 }

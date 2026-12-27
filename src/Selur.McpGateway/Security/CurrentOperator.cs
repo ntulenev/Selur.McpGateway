@@ -14,5 +14,6 @@ internal sealed class CurrentOperator(IHttpContextAccessor accessor) : ICurrentO
     public string Name => accessor.HttpContext?.User.Identity?.Name ?? "@system";
 
     /// <inheritdoc/>
-    public string? Registration => accessor.HttpContext?.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    public string? Registration => accessor.HttpContext?.User
+        .FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
 }

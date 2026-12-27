@@ -41,45 +41,66 @@ public static class Composition
         var builder = WebApplication.CreateBuilder(args);
         var services = builder.Services;
         services.AddOptions<OperatorOptions>().BindConfiguration(OperatorOptions.SECTION)
-            .Validate(o => !o.BootstrapEnabled || o.Token.Length >= OperatorOptions.MIN_LENGTH && o.Token.All(c => c > ' ' && c <= '~'),
-                "Set Operator__Token to a random token of at least 32 printable characters.").ValidateOnStart();
+            .Validate(o => !o.BootstrapEnabled || o.Token.Length >= OperatorOptions
+                .MIN_LENGTH && o.Token.All(c => c > ' ' && c <= '~'),
+                "Set Operator__Token to a random token of" +
+                " at least 32 printable characters.")
+                .ValidateOnStart();
         const int retentionLimit = 36500;
         services.AddHostedService<AuditMaintenance>();
         services.AddHostedService<CatalogWorker>();
-        services.AddOptions<NotificationOptions>().BindConfiguration(NotificationOptions.SECTION)
-            .Validate(o => o.IsValid(), "Use HTTPS or loopback HTTP without credentials, query or fragment.")
+        services.AddOptions<NotificationOptions>()
+            .BindConfiguration(NotificationOptions.SECTION)
+            .Validate(o => o.IsValid(),
+                "Use HTTPS or loopback HTTP without credentials, query or fragment.")
             .ValidateOnStart();
         services.AddSingleton<NotificationQueue>();
-        services.AddSingleton<INotificationQueue>(s => s.GetRequiredService<NotificationQueue>());
-        services.AddSingleton<IDeliveryMonitor>(s => s.GetRequiredService<NotificationQueue>());
+        services.AddSingleton<INotificationQueue>(s =>
+            s.GetRequiredService<NotificationQueue>());
+        services.AddSingleton<IDeliveryMonitor>(s =>
+            s.GetRequiredService<NotificationQueue>());
         const int webhookTimeoutSeconds = 5;
-        services.AddHttpClient(WebhookWorker.CLIENT, c => c.Timeout = TimeSpan.FromSeconds(webhookTimeoutSeconds))
+        services.AddHttpClient(WebhookWorker.CLIENT,
+            c => c.Timeout = TimeSpan.FromSeconds(webhookTimeoutSeconds))
             .RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
-                () => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+                () => new SocketsHttpHandler
+                {
+                    AllowAutoRedirect = false,
+                    UseCookies = false
+                });
         services.AddHostedService<WebhookWorker>();
         services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SECTION)
-            .Validate(o => o.RetentionDays is >= 0 and <= retentionLimit, "Invalid retention period.")
-            .Validate(o => o.KeyRing == null || Path.IsPathFullyQualified(o.KeyRing), "Set an absolute key ring path.")
-            .Validate(o => o.ApplicationName == null || !string.IsNullOrWhiteSpace(o.ApplicationName),
+            .Validate(o => o.RetentionDays is >= 0 and <= retentionLimit,
+                "Invalid retention period.")
+            .Validate(o => o.KeyRing == null || Path.IsPathFullyQualified(o.KeyRing),
+                "Set an absolute key ring path.")
+            .Validate(o => o.ApplicationName == null ||
+                !string.IsNullOrWhiteSpace(o.ApplicationName),
                 "Set a stable application name.")
-            .Validate(o => !string.IsNullOrWhiteSpace(o.Path), "Set Storage__Path.").ValidateOnStart();
+            .Validate(o => !string.IsNullOrWhiteSpace(o.Path),
+                "Set Storage__Path.").ValidateOnStart();
         services.AddOptions<McpOptions>().BindConfiguration(McpOptions.SECTION)
-            .Validate(o => o.Timeout > TimeSpan.Zero && o.Timeout <= TimeSpan.FromMinutes(1),
+            .Validate(o => o.Timeout > TimeSpan.Zero &&
+                o.Timeout <= TimeSpan.FromMinutes(1),
                 "Set a positive downstream timeout up to one minute.").ValidateOnStart();
         services.AddDataProtection();
-        services.AddOptions<DataProtectionOptions>().Configure<IOptions<StorageOptions>>((options, storage) =>
+        services.AddOptions<DataProtectionOptions>()
+            .Configure<IOptions<StorageOptions>>((options, storage) =>
         {
             if (storage.Value.ApplicationName is { Length: > 0 } name)
             {
                 options.ApplicationDiscriminator = name;
             }
         });
-        services.AddOptions<Microsoft.AspNetCore.DataProtection.KeyManagement.KeyManagementOptions>()
-            .Configure<IOptions<StorageOptions>, ILoggerFactory>((options, storage, servicesLogger) =>
+        services.AddOptions<Microsoft.AspNetCore.DataProtection
+            .KeyManagement.KeyManagementOptions>()
+            .Configure<IOptions<StorageOptions>,
+                ILoggerFactory>((options, storage, servicesLogger) =>
             {
                 if (storage.Value.KeyRing is { Length: > 0 } directory)
                 {
-                    options.XmlRepository = new Microsoft.AspNetCore.DataProtection.Repositories.FileSystemXmlRepository(
+                    options.XmlRepository = new Microsoft.AspNetCore
+                        .DataProtection.Repositories.FileSystemXmlRepository(
                         new DirectoryInfo(directory), servicesLogger);
                 }
             });
@@ -104,8 +125,10 @@ public static class Composition
         services.AddSingleton<IPolicyEditor, PolicyEditor>();
         services.AddSingleton<IAdministration, Administration>();
         services.AddSingleton<AccountAdministration>();
-        services.AddSingleton<IAccountAdministration>(s => s.GetRequiredService<AccountAdministration>());
-        services.AddSingleton<IAgentIdentity>(s => s.GetRequiredService<AccountAdministration>());
+        services.AddSingleton<IAccountAdministration>(s =>
+            s.GetRequiredService<AccountAdministration>());
+        services.AddSingleton<IAgentIdentity>(s =>
+            s.GetRequiredService<AccountAdministration>());
         services.AddSingleton<ICatalogAdministration, CatalogAdministration>();
         services.AddSingleton<IApprovalAdministration, ApprovalAdministration>();
         services.AddSingleton<IAuditAdministration, AuditAdministration>();
@@ -114,17 +137,25 @@ public static class Composition
         services.AddSingleton<Transport.OpenApi.RestAdapter>();
         services.AddSingleton<IToolServer, ToolServer>();
         services.AddTransient<ResponseLimitHandler>();
-        services.AddHttpClient(ToolServer.CLIENT).RemoveAllLoggers().AddHttpMessageHandler<ResponseLimitHandler>()
+        services.AddHttpClient(ToolServer.CLIENT).RemoveAllLoggers()
+            .AddHttpMessageHandler<ResponseLimitHandler>()
             .ConfigurePrimaryHttpMessageHandler(
-            () => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+            () => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false
+            });
         services.AddAuthentication(GatewayAuthentication.BEARER)
-            .AddScheme<AuthenticationSchemeOptions, GatewayAuthentication>(GatewayAuthentication.BEARER, null);
+            .AddScheme<AuthenticationSchemeOptions,
+                GatewayAuthentication>(GatewayAuthentication.BEARER, null);
         services.AddAuthorizationBuilder()
-            .AddPolicy(GatewayAuthentication.AGENT, p => p.RequireRole(GatewayAuthentication.AGENT))
+            .AddPolicy(GatewayAuthentication.AGENT,
+                p => p.RequireRole(GatewayAuthentication.AGENT))
             .AddPolicy(GatewayAuthentication.OPERATOR, p => p.RequireRole(
                 OperatorAccount.ADMIN, OperatorAccount.READ, OperatorAccount.REVIEW))
             .AddPolicy(OperatorAccount.ADMIN, p => p.RequireRole(OperatorAccount.ADMIN))
-            .AddPolicy(OperatorAccount.REVIEW, p => p.RequireRole(OperatorAccount.REVIEW, OperatorAccount.ADMIN));
+            .AddPolicy(OperatorAccount.REVIEW,
+                p => p.RequireRole(OperatorAccount.REVIEW, OperatorAccount.ADMIN));
         services.AddMcpServer().WithHttpTransport(o => o.Stateless = true)
             .WithListToolsHandler(McpHandlers.ListAsync)
             .WithCallToolHandler(McpHandlers.CallAsync);

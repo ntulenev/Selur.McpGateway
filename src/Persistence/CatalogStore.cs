@@ -60,13 +60,18 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         var encrypted = tx.Query("""
             SELECT protected_key FROM secrets JOIN services ON services.id=secrets.source
             WHERE source=$p0 AND endpoint=$p1 AND services.binding_id IS $p2
-            """, r => r.GetString(0), source.Value, service.Endpoint.Address.AbsoluteUri, service.BindingId).SingleOrDefault()
+            """, r => r.GetString(0), source.Value,
+                service.Endpoint.Address.AbsoluteUri, service.BindingId).SingleOrDefault()
             ?? throw new ServiceException();
         return new(_protection.CreateProtector(source.Value).Unprotect(encrypted));
     }
 
     /// <inheritdoc/>
-    public void Save(Service service, ServiceKey key, ImmutableArray<ToolDefinition> tools, bool replace,
+    public void Save(
+        Service service,
+        ServiceKey key,
+        ImmutableArray<ToolDefinition> tools,
+        bool replace,
         ImmutableArray<PolicySuite> compared = default)
     {
         ArgumentNullException.ThrowIfNull(service);
@@ -75,8 +80,10 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         var encrypted = _protection.CreateProtector(source).Protect(key.Value);
         _writer.Write(replace ? "Refresh service" : "Connect service", source, tx =>
         {
-            if (!compared.IsDefault && !tx.Query("SELECT name,version FROM current_suites ORDER BY name",
-                r => (r.GetString(0), r.GetInt64(1))).SequenceEqual(compared.Select(s => (s.Name, s.Version))))
+            if (!compared.IsDefault &&
+                !tx.Query("SELECT name,version FROM current_suites ORDER BY name",
+                r => (r.GetString(0), r.GetInt64(1)))
+                    .SequenceEqual(compared.Select(s => (s.Name, s.Version))))
             {
                 throw new ConflictException("Policy tests changed. Repeat discovery.");
             }
@@ -86,57 +93,73 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
             }
             if (!replace)
             {
-                tx.Execute("INSERT INTO services(id,endpoint) VALUES ($p0,$p1)", source, service.Endpoint.Address.AbsoluteUri);
+                tx.Execute("INSERT INTO services(id,endpoint) VALUES ($p0,$p1)",
+                    source, service.Endpoint.Address.AbsoluteUri);
             }
 
-            if (tx.Execute("UPDATE services SET discovered=$p0 WHERE id=$p1 AND endpoint=$p2",
-                _clock.GetUtcNow().ToUnixTimeMilliseconds(), source, service.Endpoint.Address.AbsoluteUri) != 1)
+            if (tx.Execute(
+                "UPDATE services SET discovered=$p0 WHERE id=$p1 AND endpoint=$p2",
+                _clock.GetUtcNow().ToUnixTimeMilliseconds(),
+                source, service.Endpoint.Address.AbsoluteUri) != 1)
             {
                 throw new ConflictException("The registration changed during discovery.");
             }
-            tx.Execute("INSERT OR REPLACE INTO secrets VALUES ($p0,$p1)", source, encrypted);
-            var binding = service.Binding == null ? null : JsonSerializer.Serialize(service.Binding);
+            tx.Execute("INSERT OR REPLACE INTO secrets VALUES ($p0,$p1)",
+                source, encrypted);
+            var binding = service.Binding == null ? null :
+                JsonSerializer.Serialize(service.Binding);
             if (binding != null && binding.Contains(key.Value, StringComparison.Ordinal))
             {
-                throw new ConflictException("Keep credentials out of operation definitions.");
+                throw new ConflictException(
+                    "Keep credentials out of operation definitions.");
             }
             var priorBinding = tx.Query("SELECT binding FROM services WHERE id=$p0",
                 row => row["binding"] as string, source).Single();
             if (priorBinding == null ? binding != null :
-                service.Binding == null || !JsonSerializer.Deserialize<RestBinding>(priorBinding)!.Matches(service.Binding))
+                service.Binding == null ||
+                !JsonSerializer.Deserialize<RestBinding>(priorBinding)!
+                    .Matches(service.Binding))
             {
                 if (replace && (priorBinding == null || binding == null))
                 {
                     throw new ConflictException("Cannot change a service transport.");
                 }
                 tx.Execute("DELETE FROM tools WHERE source=$p0", source);
-                tx.Execute("UPDATE services SET binding=$p0,binding_id=lower(hex(randomblob(16))) WHERE id=$p1", binding, source);
+                tx.Execute("UPDATE services " +
+                    "SET binding=$p0,binding_id=lower(hex(randomblob(16))) WHERE id=$p1",
+                    binding, source);
             }
             tx.Execute("""
-                UPDATE catalog_checks SET ticket=NULL,attempted=NULL,succeeded=NULL,failed=0,
+                UPDATE catalog_checks
+                SET ticket=NULL,attempted=NULL,succeeded=NULL,failed=0,
                     differences=NULL,observed=NULL,due=0 WHERE source=$p0
                 """, source);
             var prior = tx.Query("SELECT name, schema FROM tools WHERE source=$p0",
                 r => (Name: r.GetString(0), Schema: r.GetString(1)), source);
             foreach (var old in prior)
             {
-                if (!tools.Any(t => t.Id.Name.Value == old.Name && t.Schema == old.Schema))
+                if (!tools.Any(t => t.Id.Name.Value == old.Name &&
+                    t.Schema == old.Schema))
                 {
                     // Foreign key cascade revokes old grants on removal or schema drift.
-                    tx.Execute("DELETE FROM tools WHERE source=$p0 AND name=$p1", source, old.Name);
+                    tx.Execute("DELETE FROM tools WHERE source=$p0 AND name=$p1",
+                        source, old.Name);
                 }
             }
 
             foreach (var tool in tools)
             {
                 tx.Execute("""
-                    INSERT INTO tools(source,name,description,schema,parameters,required) VALUES ($p0,$p1,$p2,$p3,$p4,$p5)
-                    ON CONFLICT(source,name) DO UPDATE SET description=excluded.description
+                    INSERT INTO tools(source,name,description,schema,parameters,required)
+                    VALUES ($p0,$p1,$p2,$p3,$p4,$p5)
+                    ON CONFLICT(source,name) DO UPDATE
+                    SET description=excluded.description
                     """, source, tool.Id.Name.Value, tool.Description, tool.Schema,
                     PolicyJson.Encode(tool.Parameters), PolicyJson.Encode(tool.Required));
                 if (tool.MandatoryReview)
                 {
-                    tx.Execute("UPDATE tools SET review=1 WHERE source=$p0 AND name=$p1", source, tool.Id.Name.Value);
+                    tx.Execute("UPDATE tools SET review=1 WHERE source=$p0 AND name=$p1",
+                        source, tool.Id.Name.Value);
                 }
             }
         });
@@ -146,7 +169,8 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     public void Capacity(SourceId source, int limit)
     {
         ArgumentNullException.ThrowIfNull(source);
-        _writer.SetLimit("Service capacity", source.Value, limit, "UPDATE services SET capacity=$p0 WHERE id=$p1");
+        _writer.SetLimit("Service capacity", source.Value, limit,
+            "UPDATE services SET capacity=$p0 WHERE id=$p1");
     }
 
     /// <inheritdoc/>
@@ -155,7 +179,8 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         ArgumentNullException.ThrowIfNull(source);
         _writer.Write(disabled ? "Suspend service" : "Resume service", source.Value, tx =>
         {
-            if (tx.Execute("UPDATE services SET disabled=$p0 WHERE id=$p1", disabled, source.Value) != 1)
+            if (tx.Execute("UPDATE services SET disabled=$p0 WHERE id=$p1",
+                disabled, source.Value) != 1)
             {
                 throw new ConflictException("Unknown service.");
             }
@@ -183,8 +208,10 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         return tx.Query("SELECT * FROM catalog_checks WHERE source=$p0",
             r => new CatalogStatus(Convert.ToInt32(r["minutes"]), r["attempted"] as long?,
                 r["succeeded"] as long?, (long)r["failed"] != 0,
-                r["differences"] is string json ? JsonSerializer.Deserialize<CatalogChange[]>(json)! : [],
-                r["observed"] as long?), source.Value).SingleOrDefault() ?? new(0, null, null, false, [], null);
+                r["differences"] is string json ?
+                    JsonSerializer.Deserialize<CatalogChange[]>(json)! : [],
+                r["observed"] as long?), source.Value).SingleOrDefault() ??
+                    new(0, null, null, false, [], null);
     }
 
     /// <inheritdoc/>
@@ -220,16 +247,21 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         var now = _clock.GetUtcNow();
         var item = tx.Query("""
             SELECT source,minutes FROM catalog_checks JOIN services ON id=source
-            WHERE minutes>0 AND disabled=0 AND binding IS NULL AND due<=$p0 ORDER BY due,source LIMIT 1
-            """, r => (Source: r.GetString(0), Minutes: r.GetInt32(1)), now.ToUnixTimeMilliseconds());
+            WHERE minutes>0 AND disabled=0 AND binding IS NULL
+            AND due<=$p0 ORDER BY due,source LIMIT 1
+            """, r => (Source: r.GetString(0), Minutes: r.GetInt32(1)),
+                now.ToUnixTimeMilliseconds());
         if (item.IsEmpty)
         {
             return null;
         }
         var (source, minutes) = item[0];
-        var job = new CatalogJob(new(source), tx.Revision(), Guid.NewGuid().ToString("N"));
-        tx.Execute("UPDATE catalog_checks SET attempted=$p0,due=$p1,ticket=$p2 WHERE source=$p3",
-            now.ToUnixTimeMilliseconds(), now.AddMinutes(minutes).ToUnixTimeMilliseconds(), job.Ticket, source);
+        var job = new CatalogJob(new(source),
+            tx.Revision(), Guid.NewGuid().ToString("N"));
+        tx.Execute(
+            "UPDATE catalog_checks SET attempted=$p0,due=$p1,ticket=$p2 WHERE source=$p3",
+            now.ToUnixTimeMilliseconds(),
+            now.AddMinutes(minutes).ToUnixTimeMilliseconds(), job.Ticket, source);
         tx.Commit();
         return job;
     }
@@ -244,15 +276,18 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         using var tx = connection.BeginTransaction();
         if (tx.Revision() != job.Revision || json == null)
         {
-            tx.Execute("UPDATE catalog_checks SET failed=1,ticket=NULL WHERE source=$p0 AND ticket=$p1",
+            tx.Execute("UPDATE catalog_checks SET failed=1,ticket=NULL " +
+                "WHERE source=$p0 AND ticket=$p1",
                 job.Source.Value, job.Ticket);
         }
         else
         {
             tx.Execute("""
-                UPDATE catalog_checks SET failed=0,succeeded=$p2,differences=$p3,observed=$p4,ticket=NULL
+                UPDATE catalog_checks SET failed=0,succeeded=$p2,
+                differences=$p3,observed=$p4,ticket=NULL
                 WHERE source=$p0 AND ticket=$p1
-                """, job.Source.Value, job.Ticket, _clock.GetUtcNow().ToUnixTimeMilliseconds(), json, job.Revision);
+                """, job.Source.Value, job.Ticket,
+                    _clock.GetUtcNow().ToUnixTimeMilliseconds(), json, job.Revision);
         }
         tx.Commit();
     }

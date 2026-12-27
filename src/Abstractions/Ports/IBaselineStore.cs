@@ -63,5 +63,11 @@ public interface IBaselineStore
     /// <param name="until">
     /// The UTC deadline.
     /// </param>
-    void Except(string name, long version, long revision, string key, string reason, DateTimeOffset until);
+    void Except(
+        string name,
+        long version,
+        long revision,
+        string key,
+        string reason,
+        DateTimeOffset until);
 }

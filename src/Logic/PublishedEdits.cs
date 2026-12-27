@@ -16,4 +16,5 @@ namespace Selur.McpGateway.Logic;
 /// <param name="Inverse">
 /// The edits to restore.
 /// </param>
-internal sealed record PublishedEdits(DraftId Id, long Revision, ImmutableArray<PolicyEdit> Inverse);
+internal sealed record PublishedEdits(DraftId Id,
+    long Revision, ImmutableArray<PolicyEdit> Inverse);

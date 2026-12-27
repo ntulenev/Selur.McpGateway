@@ -29,5 +29,6 @@ public sealed record ProjectId
     /// </summary>
     public string Value { get; }
 
-    private static readonly Regex _format = new(@"\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}\z", RegexOptions.CultureInvariant);
+    private static readonly Regex _format = new(@"\A[a-zA-Z0-9][a-zA-Z0-9._-]{0,62}\z",
+        RegexOptions.CultureInvariant);
 }

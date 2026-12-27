@@ -35,7 +35,11 @@ public interface IPolicyEditor
     /// <param name="arguments">
     /// The typed sample inputs.
     /// </param>
-    (AccessDecision Before, AccessDecision After) Compare(DraftId id, AgentId agent, string tool, ImmutableArray<Argument> arguments);
+    (AccessDecision Before, AccessDecision After) Compare(
+        DraftId id,
+        AgentId agent,
+        string tool,
+        ImmutableArray<Argument> arguments);
 
     /// <summary>
     /// Publishes the previously staged changes.
@@ -68,7 +72,11 @@ public interface IPolicyEditor
     /// <param name="until">
     /// The new deadline, or null to remove.
     /// </param>
-    PolicyPreview StageReview(long revision, int days, ImmutableArray<PermissionVersion> versions, DateTimeOffset? until);
+    PolicyPreview StageReview(
+        long revision,
+        int days,
+        ImmutableArray<PermissionVersion> versions,
+        DateTimeOffset? until);
 
     /// <summary>
     /// Returns administrative policy history.
@@ -159,7 +167,12 @@ public interface IPolicyEditor
     /// <param name="omit">
     /// Targets to skip.
     /// </param>
-    PolicyPreview Resume(ProposalId id, long version, long revision, ImmutableArray<string> apply, ImmutableArray<string> omit);
+    PolicyPreview Resume(
+        ProposalId id,
+        long version,
+        long revision,
+        ImmutableArray<string> apply,
+        ImmutableArray<string> omit);
 
     /// <summary>
     /// Lists pending changes by other named administrators.
@@ -228,7 +241,11 @@ public interface IPolicyEditor
     /// <param name="selected">
     /// Selected qualified tool names.
     /// </param>
-    TemplatePreview Import(RoleTemplate template, RoleId role, ImmutableArray<SourceMapping> sources, ImmutableArray<string> selected);
+    TemplatePreview Import(
+        RoleTemplate template,
+        RoleId role,
+        ImmutableArray<SourceMapping> sources,
+        ImmutableArray<string> selected);
 
     /// <summary>
     /// Lists baseline versions in descending order.
@@ -284,7 +301,13 @@ public interface IPolicyEditor
     /// <param name="until">
     /// The UTC deadline.
     /// </param>
-    void Except(string name, long version, long revision, string key, string reason, DateTimeOffset until);
+    void Except(
+        string name,
+        long version,
+        long revision,
+        string key,
+        string reason,
+        DateTimeOffset until);
 
     /// <summary>
     /// Stages explicitly selected corrections.
@@ -301,5 +324,9 @@ public interface IPolicyEditor
     /// <param name="keys">
     /// Selected permission keys.
     /// </param>
-    PolicyPreview Correct(string name, long version, long revision, ImmutableArray<string> keys);
+    PolicyPreview Correct(
+        string name,
+        long version,
+        long revision,
+        ImmutableArray<string> keys);
 }

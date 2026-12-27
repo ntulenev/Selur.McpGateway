@@ -25,7 +25,10 @@ internal sealed class AuditMaintenance : BackgroundService
     /// <param name="logger">
     /// Receives maintenance status only.
     /// </param>
-    public AuditMaintenance(IAuditTrail audit, TimeProvider clock, IOptions<StorageOptions> options,
+    public AuditMaintenance(
+        IAuditTrail audit,
+        TimeProvider clock,
+        IOptions<StorageOptions> options,
         ILogger<AuditMaintenance> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
@@ -48,9 +51,11 @@ internal sealed class AuditMaintenance : BackgroundService
             }
             catch (Microsoft.Data.Sqlite.SqliteException)
             {
-                _logger.LogError("Audit maintenance failed. Check database access and disk space.");
+                _logger.LogError(
+                    "Audit maintenance failed. Check database access and disk space.");
             }
-            await Task.Delay(TimeSpan.FromDays(1), _clock, stoppingToken).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromDays(1),
+                _clock, stoppingToken).ConfigureAwait(false);
         }
     }
 

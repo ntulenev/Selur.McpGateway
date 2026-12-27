@@ -19,6 +19,8 @@ internal interface IReleaseModel
     /// <param name="cancellationToken">
     /// The deadline for the report.
     /// </param>
-    Task<string> ReportAsync(IReadOnlyCollection<Tool> tools, Func<string, Task<string>> read,
+    Task<string> ReportAsync(
+        IReadOnlyCollection<Tool> tools,
+        Func<string, Task<string>> read,
         CancellationToken cancellationToken);
 }

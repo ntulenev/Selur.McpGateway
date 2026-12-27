@@ -19,7 +19,10 @@ public interface ICatalogAdministration
     /// <param name="cancellationToken">
     /// Signals cancellation.
     /// </param>
-    Task ConnectAsync(Service service, ServiceKey key, CancellationToken cancellationToken);
+    Task ConnectAsync(
+        Service service,
+        ServiceKey key,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Refreshes discovery, optionally replacing the key.
@@ -33,7 +36,10 @@ public interface ICatalogAdministration
     /// <param name="cancellationToken">
     /// Signals cancellation.
     /// </param>
-    Task RefreshAsync(SourceId source, ServiceKey? replacement, CancellationToken cancellationToken);
+    Task RefreshAsync(
+        SourceId source,
+        ServiceKey? replacement,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the in-flight call ceiling.
@@ -74,7 +80,9 @@ public interface ICatalogAdministration
     /// <param name="cancellationToken">
     /// The cancellation signal.
     /// </param>
-    Task<CatalogChange[]> CompareAsync(SourceId source, CancellationToken cancellationToken);
+    Task<CatalogChange[]> CompareAsync(
+        SourceId source,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Compares or applies an explicit REST binding.
@@ -129,5 +137,8 @@ public interface ICatalogAdministration
     /// <param name="token">
     /// Signals caller cancellation.
     /// </param>
-    Task<CatalogReview> ReviewCatalogAsync(SourceId source, string? confirmation, CancellationToken token);
+    Task<CatalogReview> ReviewCatalogAsync(
+        SourceId source,
+        string? confirmation,
+        CancellationToken token);
 }

@@ -52,7 +52,10 @@ public interface IPolicyStore : IRegistry, ISuiteReader
     /// <param name="projection">
     /// Approved response fields or a default array to keep existing settings.
     /// </param>
-    void Review(ToolId tool, bool required, ImmutableArray<ParameterName> projection = default);
+    void Review(
+        ToolId tool,
+        bool required,
+        ImmutableArray<ParameterName> projection = default);
 
     /// <summary>
     /// Applies a reviewed policy and records its audit event atomically.

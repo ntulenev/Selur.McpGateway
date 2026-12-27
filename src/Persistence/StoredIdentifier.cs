@@ -16,12 +16,17 @@ internal sealed class StoredIdentifier<T>(Func<string, T> read, Func<T, string> 
     : JsonConverter<T> where T : class
 {
     /// <inheritdoc/>
-    public override T Read(ref Utf8JsonReader reader, Type typeToConvert,
+    public override T Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
         JsonSerializerOptions options) =>
         read(reader.GetString() ?? throw new JsonException("Missing identifier."));
 
     /// <inheritdoc/>
-    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+    public override void Write(
+        Utf8JsonWriter writer,
+        T value,
+        JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(writer);
         writer.WriteStringValue(write(value));

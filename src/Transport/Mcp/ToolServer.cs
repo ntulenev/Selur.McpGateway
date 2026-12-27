@@ -35,7 +35,11 @@ public sealed class ToolServer : IToolServer
     /// <param name="rest">
     /// The adapter for explicit REST mappings.
     /// </param>
-    public ToolServer(RestAdapter rest, IHttpClientFactory clients, IToolCodec codec, IOptions<McpOptions> options,
+    public ToolServer(
+        RestAdapter rest,
+        IHttpClientFactory clients,
+        IToolCodec codec,
+        IOptions<McpOptions> options,
         ILogger<ToolServer> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
@@ -50,7 +54,9 @@ public sealed class ToolServer : IToolServer
     }
 
     /// <inheritdoc/>
-    public Task<ImmutableArray<ToolDefinition>> DiscoverAsync(Service service, ServiceKey key,
+    public Task<ImmutableArray<ToolDefinition>> DiscoverAsync(
+        Service service,
+        ServiceKey key,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(service);
@@ -61,7 +67,8 @@ public sealed class ToolServer : IToolServer
         {
             var tools = await client.ListToolsAsync(cancellationToken: token)
                 .ConfigureAwait(false);
-            var catalog = tools.Select(t => _codec.Decode(service.Id, t.ProtocolTool, key))
+            var catalog =
+                tools.Select(t => _codec.Decode(service.Id, t.ProtocolTool, key))
                 .ToImmutableArray();
             if (catalog.Select(t => t.Id).Distinct().Count() != catalog.Length)
                 throw new ServiceException();
@@ -71,8 +78,13 @@ public sealed class ToolServer : IToolServer
     }
 
     /// <inheritdoc/>
-    public Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolDefinition tool,
-        ImmutableArray<Argument> arguments, string correlation, CancellationToken cancellationToken)
+    public Task<ToolReply> InvokeAsync(
+        Service service,
+        ServiceKey key,
+        ToolDefinition tool,
+        ImmutableArray<Argument> arguments,
+        string correlation,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(service);
         if (service.Binding is { } binding)
@@ -87,17 +99,22 @@ public sealed class ToolServer : IToolServer
         }, cancellationToken);
     }
 
-    private async Task<T> ExchangeAsync<T>(Service service, ServiceKey key,
-        Func<McpClient, CancellationToken, Task<T>> action, CancellationToken cancellationToken)
+    private async Task<T> ExchangeAsync<T>(
+        Service service,
+        ServiceKey key,
+        Func<McpClient, CancellationToken, Task<T>> action,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(key);
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        using var deadline = CancellationTokenSource
+            .CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(_timeout);
         try
         {
             using var http = _clients.CreateClient(CLIENT);
-            http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key.Value);
+            http.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", key.Value);
             await using var transport = new HttpClientTransport(new()
             {
                 Endpoint = service.Endpoint.Address,
@@ -105,25 +122,32 @@ public sealed class ToolServer : IToolServer
                 EnableStandaloneGetStream = false,
                 MaxReconnectionAttempts = 0
             }, http);
-            await using var client = await McpClient.CreateAsync(transport, cancellationToken: deadline.Token)
+            await using var client =
+                await McpClient.CreateAsync(transport, cancellationToken: deadline.Token)
                 .ConfigureAwait(false);
             return await action(client, deadline.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
         catch (Exception)
         {
             // SDK, HTTP and parsing exceptions can include upstream response bodies.
-            _logger.LogWarning("MCP exchange failed for source {Source}. Deadline expired: {Expired}",
+            _logger.LogWarning(
+                "MCP exchange failed for source {Source}. Deadline expired: {Expired}",
                 service.Id.Value, deadline.IsCancellationRequested);
             throw new ServiceException();
         }
     }
 
     /// <inheritdoc/>
-    public Task<string> LookupAsync(Service service, ServiceKey key, string correlation, CancellationToken token)
+    public Task<string> LookupAsync(
+        Service service,
+        ServiceKey key,
+        string correlation,
+        CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(key);

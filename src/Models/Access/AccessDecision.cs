@@ -16,5 +16,6 @@ public sealed record AccessDecision(
     /// <summary>
     /// Gets the expected policy result before reservation and runtime limits.
     /// </summary>
-    public string Result => Binding is not { } pair ? "Deny" : pair.Grant.Tool.Review ? "Require review" : "Allow";
+    public string Result => Binding is not { } pair ? "Deny" :
+        pair.Grant.Tool.Review ? "Require review" : "Allow";
 }

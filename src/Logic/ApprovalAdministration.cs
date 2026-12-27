@@ -28,7 +28,10 @@ public sealed class ApprovalAdministration : IApprovalAdministration
     public ImmutableArray<Approval> Approvals() => _registry.Approvals();
 
     /// <inheritdoc/>
-    public void Decide(Guid id, bool approve, string reason) => _registry.Decide(id, approve, reason);
+    public void Decide(
+        Guid id,
+        bool approve,
+        string reason) => _registry.Decide(id, approve, reason);
 
     /// <inheritdoc/>
     public OperatorAlerts Alerts() => _registry.Alerts();

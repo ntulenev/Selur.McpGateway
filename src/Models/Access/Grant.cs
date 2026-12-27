@@ -28,18 +28,23 @@ public sealed class Grant
         Tool = tool;
         Rules = [.. rules];
 
-        if (tool.MandatoryReview && (!tool.Review || Rules.Length != 1 || Rules[0].Name.Value != "status" ||
+        if (tool.MandatoryReview &&
+            (!tool.Review || Rules.Length != 1 || Rules[0].Name.Value != "status" ||
             Rules[0].Values.IsDefaultOrEmpty || Rules[0].Values.Any(value =>
-                !ScalarSchema.Allows(tool.Schema, new(new("status"), value, TypeCode.String)))))
+                !ScalarSchema.Allows(tool.Schema,
+                    new(new("status"), value, TypeCode.String)))))
         {
             throw new ArgumentException("Choose explicit permitted target statuses.");
         }
         var fields = Rules.Select(r => r.Name).ToHashSet();
-        if (fields.Count != Rules.Length || fields.Contains(ToolDefinition.ProjectParameter) ||
+        if (fields.Count != Rules.Length ||
+            fields.Contains(ToolDefinition.ProjectParameter) ||
             fields.Except(tool.Parameters).Any() ||
-            tool.Required.Any(p => p != ToolDefinition.ProjectParameter && !fields.Contains(p)))
+            tool.Required.Any(p => p != ToolDefinition.ProjectParameter &&
+                !fields.Contains(p)))
         {
-            throw new ArgumentException("Check the required and permitted fields.", nameof(rules));
+            throw new ArgumentException("Check the required and permitted fields.",
+                nameof(rules));
         }
     }
 
@@ -80,7 +85,8 @@ public sealed class Grant
     /// The exact arguments that will be forwarded.
     /// </param>
     public bool Allows(Assignment assignment, ImmutableArray<Argument> arguments) =>
-        VisibleTo(assignment) && Valid(arguments) && MatchesProject(assignment, arguments) && MatchesValues(arguments);
+        VisibleTo(assignment) && Valid(arguments) &&
+            MatchesProject(assignment, arguments) && MatchesValues(arguments);
 
     /// <summary>
     /// Checks the flat input against the tool schema.
@@ -93,7 +99,8 @@ public sealed class Grant
         arguments.All(a => ScalarSchema.Allows(Tool.Schema, a)) &&
         arguments.Select(a => a.Name).Distinct().Count() == arguments.Length &&
         Tool.Required.All(p => arguments.Any(a => a.Name == p)) &&
-        (!Tool.Scoped || arguments.Any(a => a.Name == ToolDefinition.ProjectParameter && a.Kind == TypeCode.String));
+        (!Tool.Scoped || arguments.Any(a => a.Name == ToolDefinition.ProjectParameter &&
+            a.Kind == TypeCode.String));
 
     /// <summary>
     /// Checks the project of a validated input.
@@ -104,8 +111,11 @@ public sealed class Grant
     /// <param name="arguments">
     /// The validated call.
     /// </param>
-    internal bool MatchesProject(Assignment assignment, ImmutableArray<Argument> arguments) =>
-        !Tool.Scoped || arguments.Any(a => a.Name == ToolDefinition.ProjectParameter && a.Value == assignment.Project.Value);
+    internal bool MatchesProject(
+        Assignment assignment,
+        ImmutableArray<Argument> arguments) =>
+        !Tool.Scoped || arguments.Any(a => a.Name == ToolDefinition.ProjectParameter &&
+            a.Value == assignment.Project.Value);
 
     /// <summary>
     /// Tests the non-project fields together against this grant.
@@ -114,7 +124,8 @@ public sealed class Grant
     /// The validated call.
     /// </param>
     internal bool MatchesValues(ImmutableArray<Argument> arguments) =>
-        arguments.All(a => a.Name == ToolDefinition.ProjectParameter || Rules.Any(r => r.Allows(a)));
+        arguments.All(a => a.Name == ToolDefinition.ProjectParameter ||
+            Rules.Any(r => r.Allows(a)));
 
     private static readonly ProjectId _global = new("global");
 

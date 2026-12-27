@@ -31,10 +31,13 @@ public sealed record PolicyRevision(
     /// <param name="keys">
     /// The selected keys in this revision.
     /// </param>
-    public ImmutableArray<PolicyEdit> Reverse(PolicyWorkspace live, ImmutableArray<string> keys)
+    public ImmutableArray<PolicyEdit> Reverse(
+        PolicyWorkspace live,
+        ImmutableArray<string> keys)
     {
         ArgumentNullException.ThrowIfNull(live);
-        if (keys.IsDefaultOrEmpty || keys.Length > PolicyDraft.MAX_EDITS || keys.Distinct().Count() != keys.Length)
+        if (keys.IsDefaultOrEmpty || keys.Length > PolicyDraft.MAX_EDITS ||
+            keys.Distinct().Count() != keys.Length)
             throw new ArgumentException("Select up to 32 targets.");
         var edits = ImmutableArray.CreateBuilder<PolicyEdit>();
         foreach (var key in keys)
@@ -43,8 +46,10 @@ public sealed record PolicyRevision(
                 ?? throw new ConflictException("No retained details for this target.");
             var edit = change.Before.Edit;
             if (!change.After.Matches(live.Capture(edit)))
-                throw new ConflictException($"Changed target · {edit.Target}. Review the current policy.");
-            if (edit.Enabled && (edit.Expires ?? edit.Assignment?.Expires) <= live.Directory.AsOf)
+                throw new ConflictException(
+                    $"Changed target · {edit.Target}. Review the current policy.");
+            if (edit.Enabled &&
+                (edit.Expires ?? edit.Assignment?.Expires) <= live.Directory.AsOf)
                 throw new ConflictException($"Expired permission · {edit.Target}.");
             edits.Add(edit);
         }

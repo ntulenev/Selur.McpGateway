@@ -32,5 +32,9 @@ public interface IGateway
     /// <param name="cancellationToken">
     /// Signals cancellation.
     /// </param>
-    Task<ToolReply> CallAsync(AgentId agent, string name, ImmutableArray<Argument> arguments, CancellationToken cancellationToken);
+    Task<ToolReply> CallAsync(
+        AgentId agent,
+        string name,
+        ImmutableArray<Argument> arguments,
+        CancellationToken cancellationToken);
 }

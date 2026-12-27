@@ -6,13 +6,16 @@ namespace Selur.McpGateway.Transport.Mcp;
 public sealed class ResponseLimitHandler : DelegatingHandler
 {
     /// <inheritdoc/>
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        var response = await base.SendAsync(request,
+            cancellationToken).ConfigureAwait(false);
         try
         {
-            await response.Content.LoadIntoBufferAsync(MAX_BODY_BYTES, cancellationToken).ConfigureAwait(false);
+            await response.Content.LoadIntoBufferAsync(MAX_BODY_BYTES,
+                cancellationToken).ConfigureAwait(false);
             return response;
         }
         catch

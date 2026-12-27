@@ -14,11 +14,14 @@ public sealed record ServiceEndpoint
     public ServiceEndpoint(Uri address)
     {
         ArgumentNullException.ThrowIfNull(address);
-        if (!address.IsAbsoluteUri || address.UserInfo.Length != 0 || address.Fragment.Length != 0 ||
+        if (!address.IsAbsoluteUri || address.UserInfo.Length != 0 ||
+            address.Fragment.Length != 0 ||
             address.Query.Length != 0 || !(address.Scheme == Uri.UriSchemeHttps ||
             address.Scheme == Uri.UriSchemeHttp && address.IsLoopback))
         {
-            throw new ArgumentException("Use HTTPS or loopback HTTP without credentials or query.", nameof(address));
+            throw new ArgumentException(
+                "Use HTTPS or loopback HTTP without credentials or query.",
+                nameof(address));
         }
 
         Address = address;

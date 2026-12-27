@@ -40,7 +40,11 @@ public interface IAdministration
     /// <param name="expires">
     /// The optional exclusive expiry.
     /// </param>
-    void Allow(RoleId role, ToolId tool, ImmutableArray<ParameterRule> rules, DateTimeOffset? expires = null);
+    void Allow(
+        RoleId role,
+        ToolId tool,
+        ImmutableArray<ParameterRule> rules,
+        DateTimeOffset? expires = null);
 
     /// <summary>
     /// Withdraws a tool permission.
@@ -65,7 +69,10 @@ public interface IAdministration
     /// <param name="projection">
     /// Approved response fields or a default array to keep existing settings.
     /// </param>
-    void Review(ToolId tool, bool required, ImmutableArray<ParameterName> projection = default);
+    void Review(
+        ToolId tool,
+        bool required,
+        ImmutableArray<ParameterName> projection = default);
 
     /// <summary>
     /// Lists the current revision of each policy test suite.

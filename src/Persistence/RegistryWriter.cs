@@ -38,8 +38,13 @@ public sealed class RegistryWriter : IRegistryWriter
     }
 
     /// <inheritdoc/>
-    public long Write(string action, string target, Action<SqliteTransaction> change,
-        ReviewEvidence? review = null, ImmutableArray<PolicyEdit> edits = default, ProposalReference? proposal = null)
+    public long Write(
+        string action,
+        string target,
+        Action<SqliteTransaction> change,
+        ReviewEvidence? review = null,
+        ImmutableArray<PolicyEdit> edits = default,
+        ProposalReference? proposal = null)
     {
         ArgumentNullException.ThrowIfNull(change);
         using var writer = _database.Writer.EnterScope();
@@ -47,7 +52,8 @@ public sealed class RegistryWriter : IRegistryWriter
         using var tx = connection.BeginTransaction();
         try
         {
-            var before = edits.IsDefaultOrEmpty ? null : SnapshotReader.Workspace(tx, _clock.GetUtcNow());
+            var before = edits.IsDefaultOrEmpty ? null :
+                SnapshotReader.Workspace(tx, _clock.GetUtcNow());
             change(tx);
             if (!edits.IsDefaultOrEmpty)
             {
@@ -55,21 +61,26 @@ public sealed class RegistryWriter : IRegistryWriter
                 foreach (var edit in edits)
                     edit.ValidateDeadline(now);
             }
-            tx.Execute("INSERT INTO changes(at,actor,action,target,review_evidence) VALUES ($p0,$p1,$p2,$p3,$p4)",
+            tx.Execute("INSERT INTO changes(at,actor,action,target,review_evidence) " +
+                "VALUES ($p0,$p1,$p2,$p3,$p4)",
                 _clock.GetUtcNow().ToString("O"), _actor.Name, action, target,
                 review == null ? null : PolicyJson.Serialize(review));
             var revision = tx.Revision();
             if (proposal?.Author != null)
                 tx.Execute("""
-                    INSERT INTO proposal_activity(proposal,version,author,actor,action,at,revision)
+                    INSERT INTO proposal_activity(proposal,version,
+                    author,actor,action,at,revision)
                     VALUES ($p0,$p1,$p2,$p3,'Published',$p4,$p5)
-                    """, proposal.Id.Value.ToString("N"), proposal.Version, proposal.Author, _actor.Name,
+                    """, proposal.Id.Value.ToString("N"),
+                    proposal.Version, proposal.Author, _actor.Name,
                     _clock.GetUtcNow().ToUnixTimeMilliseconds(), revision);
             if (before != null)
             {
                 foreach (var edit in edits)
-                    tx.Execute("INSERT OR REPLACE INTO target_revisions VALUES ($p0,$p1)", edit.Key, revision);
-                PolicyJournal.Record(tx, revision, before, SnapshotReader.Workspace(tx, _clock.GetUtcNow()), edits);
+                    tx.Execute("INSERT OR REPLACE INTO target_revisions VALUES ($p0,$p1)",
+                        edit.Key, revision);
+                PolicyJournal.Record(tx, revision, before,
+                    SnapshotReader.Workspace(tx, _clock.GetUtcNow()), edits);
             }
             tx.Commit();
             return revision;

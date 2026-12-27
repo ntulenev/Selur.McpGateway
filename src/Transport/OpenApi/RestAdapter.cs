@@ -27,7 +27,10 @@ public sealed class RestAdapter
     /// <param name="options">
     /// The validated downstream timeout.
     /// </param>
-    public RestAdapter(IHttpClientFactory clients, IToolCodec codec, IOptions<McpOptions> options)
+    public RestAdapter(
+        IHttpClientFactory clients,
+        IToolCodec codec,
+        IOptions<McpOptions> options)
     {
         _clients = clients ?? throw new ArgumentNullException(nameof(clients));
         _codec = codec ?? throw new ArgumentNullException(nameof(codec));
@@ -56,44 +59,59 @@ public sealed class RestAdapter
     /// <param name="correlation">
     /// The durable operation reference.
     /// </param>
-    public async Task<ToolReply> InvokeAsync(ServiceEndpoint endpoint, ServiceKey key, RestBinding binding,
-        ImmutableArray<Argument> arguments, string correlation, CancellationToken cancellationToken)
+    public async Task<ToolReply> InvokeAsync(
+        ServiceEndpoint endpoint,
+        ServiceKey key,
+        RestBinding binding,
+        ImmutableArray<Argument> arguments,
+        string correlation,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(endpoint);
         ArgumentNullException.ThrowIfNull(binding);
         ArgumentNullException.ThrowIfNull(key);
-        var project = new ProjectId(arguments.Single(a => a.Name == ToolDefinition.ProjectParameter).Value);
-        var path = binding.Route.Replace("{" + binding.Parameter + "}", Uri.EscapeDataString(project.Value));
-        using var request = new HttpRequestMessage(binding.Writes ? HttpMethod.Post : HttpMethod.Get, new Uri(endpoint.Address, path));
+        var project = new ProjectId(arguments.Single(a =>
+            a.Name == ToolDefinition.ProjectParameter).Value);
+        var path = binding.Route.Replace("{" + binding.Parameter + "}",
+            Uri.EscapeDataString(project.Value));
+        using var request = new HttpRequestMessage(binding.Writes ? HttpMethod.Post :
+            HttpMethod.Get, new Uri(endpoint.Address, path));
         if (binding.Writes)
         {
             var status = arguments.Single(a => a.Name.Value == "status").Value;
             request.Headers.Add("Idempotency-Key", correlation);
             request.Content = System.Net.Http.Json.JsonContent.Create(new { status });
         }
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key.Value);
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", key.Value);
+        using var deadline = CancellationTokenSource
+            .CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(_timeout);
         try
         {
             using var client = _clients.CreateClient(ToolServer.CLIENT);
-            using var response = await client.SendAsync(request, deadline.Token).ConfigureAwait(false);
+            using var response = await client.SendAsync(request,
+                deadline.Token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 if (binding.Writes && response.IsSuccessStatusCode)
                 {
-                    return new("Outcome unknown. Reconcile this write before retrying.", true)
+                    return new("Outcome unknown. Reconcile this write before retrying.",
+                        true)
                     {
                         Uncertain = true
                     };
                 }
                 return new("Tool execution failed.", true);
             }
-            using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false),
+            using var json = JsonDocument.Parse(await response.Content
+                .ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false),
                 new JsonDocumentOptions { AllowDuplicateProperties = false });
             var data = json.RootElement;
-            if (data.ValueKind != JsonValueKind.Object || data.TryGetProperty("project", out var returned)
-                && (returned.ValueKind != JsonValueKind.String || returned.GetString() != project.Value))
+            if (data.ValueKind != JsonValueKind.Object ||
+                data.TryGetProperty("project", out var returned)
+                && (returned.ValueKind != JsonValueKind.String ||
+                    returned.GetString() != project.Value))
             {
                 return Withheld();
             }
@@ -104,7 +122,8 @@ public sealed class RestAdapter
         {
             return Withheld();
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException)
+            when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -129,7 +148,11 @@ public sealed class RestAdapter
     /// <param name="token">
     /// Signals cancellation.
     /// </param>
-    internal async Task<string> LookupAsync(ServiceEndpoint endpoint, ServiceKey key, string correlation, CancellationToken token)
+    internal async Task<string> LookupAsync(
+        ServiceEndpoint endpoint,
+        ServiceKey key,
+        string correlation,
+        CancellationToken token)
     {
         if (!Guid.TryParseExact(correlation, "N", out _))
         {
@@ -139,20 +162,25 @@ public sealed class RestAdapter
         deadline.CancelAfter(_timeout);
         using var client = _clients.CreateClient(ToolServer.CLIENT);
         var path = RestBinding.OutcomePath.Replace("{reference}", correlation);
-        using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(endpoint.Address, path));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key.Value);
+        using var request = new HttpRequestMessage(HttpMethod.Get,
+            new Uri(endpoint.Address, path));
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", key.Value);
         try
         {
-            using var response = await client.SendAsync(request, deadline.Token).ConfigureAwait(false);
+            using var response = await client.SendAsync(request,
+                deadline.Token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
             {
                 return "Still unknown";
             }
-            using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false),
+            using var json = JsonDocument.Parse(await response.Content
+                .ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false),
                 new JsonDocumentOptions { AllowDuplicateProperties = false });
             var value = json.RootElement;
             if (value.GetProperty("reference").GetString() == correlation &&
-                value.GetProperty("outcome").GetString() is "Applied" or "Not applied" or "Still unknown")
+                value.GetProperty("outcome")
+                    .GetString() is "Applied" or "Not applied" or "Still unknown")
             {
                 return value.GetProperty("outcome").GetString()!;
             }
@@ -164,7 +192,8 @@ public sealed class RestAdapter
         return "Still unknown";
     }
 
-    private static ToolReply Withheld() => new("Service response withheld.", true) { Withheld = true };
+    private static ToolReply Withheld() =>
+        new("Service response withheld.", true) { Withheld = true };
 
     private readonly IHttpClientFactory _clients;
     private readonly IToolCodec _codec;

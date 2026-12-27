@@ -25,7 +25,8 @@ internal static class PolicyJson
     /// <param name="value">
     /// The captured policy.
     /// </param>
-    internal static string Serialize<T>(T value) => JsonSerializer.Serialize(value, _options);
+    internal static string Serialize<T>(T value) =>
+        JsonSerializer.Serialize(value, _options);
 
     /// <summary>
     /// Restores a policy record with validated identifiers.

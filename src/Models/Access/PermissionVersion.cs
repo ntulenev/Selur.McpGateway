@@ -15,7 +15,8 @@ public sealed record PermissionVersion
     {
         ArgumentNullException.ThrowIfNull(value);
         if (!Guid.TryParseExact(value, "N", out _) || value != value.Trim())
-            throw new ArgumentException("Expected a compact policy identifier.", nameof(value));
+            throw new ArgumentException("Expected a compact policy identifier.",
+                nameof(value));
         Value = value;
     }
 

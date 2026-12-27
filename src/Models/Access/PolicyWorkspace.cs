@@ -35,9 +35,11 @@ public sealed record PolicyWorkspace(
         var generation = Generations.GetValueOrDefault(target.Key);
         if (target.Assignment is { } member)
         {
-            var current = Directory.Assignments.SingleOrDefault(a => a.Agent == member.Agent &&
+            var current = Directory.Assignments
+                .SingleOrDefault(a => a.Agent == member.Agent &&
                 a.Role == member.Role && a.Project == member.Project);
-            var edit = new PolicyEdit(current ?? new(member.Agent, member.Role, member.Project),
+            var edit = new PolicyEdit(current ??
+                new(member.Agent, member.Role, member.Project),
                 null, null, [], null, current != null);
             var agent = Registrations.GetValueOrDefault("agent/" + member.Agent.Value);
             return new(edit, agent, current?.Version, generation, null);
@@ -49,8 +51,10 @@ public sealed record PolicyWorkspace(
         if (target.Role == null)
             return new(new(null, target.Tool, null, [], null, tool?.Review == true),
                 registration, VersionOf(controls?.Value), generation, controls);
-        var grant = Directory.Grants.SingleOrDefault(g => g.Role == target.Role && g.Tool.Id == target.Tool);
-        var permission = new PolicyEdit(null, target.Tool, target.Role, grant?.Rules ?? [],
+        var grant = Directory.Grants.SingleOrDefault(g =>
+            g.Role == target.Role && g.Tool.Id == target.Tool);
+        var permission = new PolicyEdit(null,
+            target.Tool, target.Role, grant?.Rules ?? [],
             grant?.Expires, grant != null)
         { Origin = grant?.Origin };
         return new(permission, registration, grant?.Version, generation, controls);

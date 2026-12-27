@@ -26,8 +26,11 @@ internal sealed class WebhookWorker : BackgroundService
     /// <param name="logger">
     /// Receives failures without addresses or request content.
     /// </param>
-    public WebhookWorker(INotificationQueue queue, IOptions<NotificationOptions> options,
-        IHttpClientFactory clients, ILogger<WebhookWorker> logger)
+    public WebhookWorker(
+        INotificationQueue queue,
+        IOptions<NotificationOptions> options,
+        IHttpClientFactory clients,
+        ILogger<WebhookWorker> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(options);
@@ -50,27 +53,33 @@ internal sealed class WebhookWorker : BackgroundService
                     continue;
                 }
             }
-            catch (Exception error) when (error is HttpRequestException or OperationCanceledException
+            catch (Exception error)
+                when (error is HttpRequestException or OperationCanceledException
                 or IOException or Microsoft.Data.Sqlite.SqliteException)
             {
                 if (stoppingToken.IsCancellationRequested)
                 {
                     return;
                 }
-                _logger.LogWarning("Notification delivery interrupted. Check receiver and queue availability.");
+                _logger.LogWarning(
+                    "Notification delivery interrupted." +
+                    " Check receiver and queue availability.");
             }
             await Task.Delay(_pollInterval, stoppingToken).ConfigureAwait(false);
         }
     }
 
-    private async Task DeliverAsync(OperatorNotification message, CancellationToken stoppingToken)
+    private async Task DeliverAsync(
+        OperatorNotification message,
+        CancellationToken stoppingToken)
     {
         using var client = _clients.CreateClient(CLIENT);
         using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint)
         {
             Content = JsonContent.Create(message)
         };
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+        using var response = await client.SendAsync(request,
+            HttpCompletionOption.ResponseHeadersRead,
             stoppingToken).ConfigureAwait(false);
         if (response.IsSuccessStatusCode)
         {
@@ -78,7 +87,8 @@ internal sealed class WebhookWorker : BackgroundService
         }
         else
         {
-            _logger.LogWarning("Notification receiver returned HTTP {Status}", (int)response.StatusCode);
+            _logger.LogWarning("Notification receiver returned HTTP {Status}",
+                (int)response.StatusCode);
         }
     }
 

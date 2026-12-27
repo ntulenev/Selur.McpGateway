@@ -54,14 +54,21 @@ public sealed record RoleBaseline(
     /// <param name="actor">
     /// The administrator pinning the role.
     /// </param>
-    public static RoleBaseline Pin(PolicyWorkspace workspace, string name, long version, RoleId role, string actor)
+    public static RoleBaseline Pin(
+        PolicyWorkspace workspace,
+        string name,
+        long version,
+        RoleId role,
+        string actor)
     {
         ArgumentNullException.ThrowIfNull(workspace);
         ArgumentNullException.ThrowIfNull(role);
         _ = new RoleId(name);
         var state = workspace.Directory;
-        var entries = state.Grants.Where(g => g.Role == role).Select(g => new BaselineEntry(
-            workspace.Capture(new(null, g.Tool.Id, role, [], null, true)), TemplateGrant.Capture(g))).ToImmutableArray();
+        var entries =
+            state.Grants.Where(g => g.Role == role).Select(g => new BaselineEntry(
+            workspace.Capture(new(null, g.Tool.Id, role, [], null, true)),
+            TemplateGrant.Capture(g))).ToImmutableArray();
         if (entries.IsEmpty || entries.Any(e => e.Point.Edit.Expires <= state.AsOf))
             throw new ConflictException("Pin a role with active grants only.");
         return new(name, version, role, state.Revision, actor, state.AsOf, entries);
@@ -81,7 +88,8 @@ public sealed record RoleBaseline(
         var tools = state.Tools.ToDictionary(t => t.Id);
         var current = state.Grants.Where(g => g.Role == Role).Select(g => g.Tool.Id);
         var changes = ImmutableArray.CreateBuilder<RoleDifference>();
-        foreach (var id in expected.Keys.Union(current).OrderBy(t => t.Qualified, StringComparer.Ordinal))
+        foreach (var id in expected.Keys.Union(current)
+            .OrderBy(t => t.Qualified, StringComparer.Ordinal))
         {
             var pinned = expected.GetValueOrDefault(id);
             var point = workspace.Capture(new(null, id, Role, [], null, false));
@@ -89,13 +97,19 @@ public sealed record RoleBaseline(
             var kind = Classify(pinned, point, tool, state.AsOf);
             if (kind == null)
                 continue;
-            var generation = Math.Max(point.Generation, workspace.Generations.GetValueOrDefault("control/review/" + id.Qualified));
-            changes.Add(new(kind, pinned, point, tool?.Review, [.. tool?.Projection.Select(p => p.Value) ?? []], generation));
+            var generation = Math.Max(point.Generation, workspace.Generations
+                .GetValueOrDefault("control/review/" + id.Qualified));
+            changes.Add(new(kind, pinned, point, tool?.Review,
+                [.. tool?.Projection.Select(p => p.Value) ?? []], generation));
         }
         return changes.ToImmutable();
     }
 
-    private static string? Classify(BaselineEntry? baseline, PolicyPoint current, ToolDefinition? tool, DateTimeOffset now)
+    private static string? Classify(
+        BaselineEntry? baseline,
+        PolicyPoint current,
+        ToolDefinition? tool,
+        DateTimeOffset now)
     {
         var live = current.Edit;
         if (tool == null || !tool.Supported || current.Registration == null)
@@ -104,8 +118,10 @@ public sealed record RoleBaseline(
             return live.Expires <= now ? "Expired" : "Added";
         var expected = baseline.Point.Edit;
         var contract = baseline.Contract;
-        if (baseline.Point.Registration != current.Registration || TemplateGrant.Fingerprint(tool) != contract.SchemaSha256 ||
-            contract.Review != tool.Review || !contract.Projection.SequenceEqual(tool.Projection.Select(f => f.Value)))
+        if (baseline.Point.Registration != current.Registration ||
+            TemplateGrant.Fingerprint(tool) != contract.SchemaSha256 ||
+            contract.Review != tool.Review ||
+                !contract.Projection.SequenceEqual(tool.Projection.Select(f => f.Value)))
             return "Incompatible";
         if (expected.Expires <= now || live.Expires <= now)
             return "Expired";
@@ -123,5 +139,6 @@ public sealed record RoleBaseline(
     }
 
     private static bool Covers(PolicyEdit left, PolicyEdit right) =>
-        (left.Expires == null || left.Expires >= right.Expires) && ParameterRule.Covers(left.Rules, right.Rules);
+        (left.Expires == null || left.Expires >= right.Expires) &&
+            ParameterRule.Covers(left.Rules, right.Rules);
 }

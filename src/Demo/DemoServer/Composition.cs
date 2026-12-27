@@ -26,12 +26,15 @@ public static class Composition
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
-        builder.Services.AddOptions<ServerOptions>().BindConfiguration(ServerOptions.SECTION)
-            .Validate(options => !string.IsNullOrWhiteSpace(options.Key), "Set DemoService__Key.")
+        builder.Services.AddOptions<ServerOptions>()
+            .BindConfiguration(ServerOptions.SECTION)
+            .Validate(options => !string.IsNullOrWhiteSpace(options.Key),
+                "Set DemoService__Key.")
             .ValidateOnStart();
 
         var reader = new ProjectReader(description, answer);
-        builder.Services.AddMcpServer().WithHttpTransport(options => options.Stateless = true)
+        builder.Services.AddMcpServer()
+            .WithHttpTransport(options => options.Stateless = true)
             .WithListToolsHandler(reader.ListAsync).WithCallToolHandler(reader.ReadAsync);
         await using var app = builder.Build();
         var key = app.Services.GetRequiredService<IOptions<ServerOptions>>().Value.Key;
@@ -48,7 +51,8 @@ public static class Composition
                 Interlocked.Increment(ref requests);
             await next();
         });
-        app.MapGet("/stats", () => new { Requests = Volatile.Read(ref requests), reader.Calls });
+        app.MapGet("/stats",
+            () => new { Requests = Volatile.Read(ref requests), reader.Calls });
         app.MapMcp("/mcp");
         await app.RunAsync();
     }

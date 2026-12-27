@@ -36,11 +36,14 @@ public sealed class AccessReportReader : IAccessReportReader
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        return tx.Query("SELECT at,actor,action,target,review_evidence FROM changes ORDER BY id DESC LIMIT 200",
-            r => new Change(DateTimeOffset.Parse((string)r["at"]), (string)r["actor"], (string)r["action"],
+        return tx.Query("SELECT at,actor,action,target,review_evidence " +
+            "FROM changes ORDER BY id DESC LIMIT 200",
+            r => new Change(DateTimeOffset.Parse((string)r["at"]),
+                (string)r["actor"], (string)r["action"],
                 (string)r["target"])
             {
-                Review = r["review_evidence"] is string json ? PolicyJson.Deserialize<ReviewEvidence>(json) : null
+                Review = r["review_evidence"] is string json
+                    ? PolicyJson.Deserialize<ReviewEvidence>(json) : null
             });
     }
 
@@ -60,16 +63,25 @@ public sealed class AccessReportReader : IAccessReportReader
             r => DateTimeOffset.FromUnixTimeMilliseconds(r.GetInt64(0))).Single();
         var rows = tx.Query("""
             WITH identifiers(version,started) AS (
-                SELECT assignment_version,started FROM calls WHERE allowed=1 AND started BETWEEN $p0 AND $p1
+                SELECT assignment_version,started FROM calls
+                WHERE allowed=1 AND started BETWEEN $p0 AND $p1
                 UNION ALL
-                SELECT grant_version,started FROM calls WHERE allowed=1 AND started BETWEEN $p0 AND $p1
+                SELECT grant_version,started FROM calls WHERE allowed=1
+                AND started BETWEEN $p0 AND $p1
             )
-            SELECT version,count(*) AS total,max(started) AS latest FROM identifiers GROUP BY version
-            """, r => (Version: r["version"] is string key ? new PermissionVersion(key) : null,
-                Usage: new AccessUse((long)r["total"], DateTimeOffset.Parse((string)r["latest"], CultureInfo.InvariantCulture))),
-            from.ToString("O", CultureInfo.InvariantCulture), state.AsOf.ToString("O", CultureInfo.InvariantCulture));
-        return AccessReport.Create(state, from, coverage, rows.Any(r => r.Version == null),
-            rows.Where(r => r.Version != null).ToDictionary(r => r.Version!, r => r.Usage));
+            SELECT version,count(*) AS total,max(started) AS latest
+            FROM identifiers GROUP BY version
+            """, r => (Version: r["version"] is string key
+                ? new PermissionVersion(key) : null,
+                Usage: new AccessUse((long)r["total"],
+                    DateTimeOffset.Parse((string)r["latest"],
+                        CultureInfo.InvariantCulture))),
+            from.ToString("O", CultureInfo.InvariantCulture),
+            state.AsOf.ToString("O", CultureInfo.InvariantCulture));
+        return AccessReport.Create(state, from,
+            coverage, rows.Any(r => r.Version == null),
+            rows.Where(r => r.Version != null)
+                .ToDictionary(r => r.Version!, r => r.Usage));
     }
 
     private readonly TimeProvider _clock;

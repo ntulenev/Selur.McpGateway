@@ -424,3 +424,27 @@ interfaces. The gateway distribution contains no client SDK.
 The [maintenance pilot](pilot.md#1156-maintenance-checks) verified upgrade and rollback
 against v1.15.1 and completed 100 mixed calls without errors. The standalone demo used
 offline model responses and two loopback MCP services.
+
+## 1.15.7 · Destination results and exact grant review
+
+REST summaries and write lookups now require HTTP 200 and a valid response body. A
+queued or partial lookup leaves the outcome unknown. Checking a destination never
+replays the write.
+
+The backoffice shows exact grant values as JSON arrays. For example, `["Open or Done"]`
+allows one literal, while `["Open", "Done"]` allows two choices. **Any scalar** means
+the rule has no value restriction. Editing a grant or assignment preserves milliseconds.
+Direct grants, drafts and role files reject empty strings, keep whitespace and case,
+and collapse exact duplicates. Reordering equivalent choices has no policy impact.
+
+Role files use one explicit versioned contract for export and import. The gateway rejects
+unknown fields, duplicate properties, nulls in required fields and incomplete controls.
+Existing SQLite data stays readable. Review any legacy empty-string restrictions before
+editing or transferring them. Replace them with explicit valid choices. An empty array
+would allow any otherwise valid scalar.
+
+No database migration or HTTP client update is required. In-process .NET consumers
+should use `DraftId`, `ProposalId` and `PermissionVersion` at the policy boundaries.
+The persistence adapters now share `IRegistryWriter` for audited changes.
+Roslyn checks cover local route delegates, nested response types and child contract
+namespaces. Regression coverage includes the previous storage representations.

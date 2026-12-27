@@ -30,7 +30,11 @@ public sealed class Gateway : IGateway
     /// <param name="audit">
     /// The durable call history.
     /// </param>
-    public Gateway(IRegistry registry, ISecretStore secrets, IToolServer servers, IAuditTrail audit)
+    public Gateway(
+        IRegistry registry,
+        ISecretStore secrets,
+        IToolServer servers,
+        IAuditTrail audit)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(secrets);
@@ -45,10 +49,14 @@ public sealed class Gateway : IGateway
     /// <inheritdoc/>
     public ImmutableArray<ToolDefinition> List(AgentId agent) =>
         [.. _registry.Read().Effective(agent).Select(pair => pair.Grant.Tool)
-            .DistinctBy(tool => tool.Id).OrderBy(tool => tool.Id.Qualified, StringComparer.Ordinal)];
+            .DistinctBy(tool => tool.Id).OrderBy(tool =>
+                tool.Id.Qualified, StringComparer.Ordinal)];
 
     /// <inheritdoc/>
-    public async Task<ToolReply> CallAsync(AgentId agent, string name, ImmutableArray<Argument> arguments,
+    public async Task<ToolReply> CallAsync(
+        AgentId agent,
+        string name,
+        ImmutableArray<Argument> arguments,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(agent);
@@ -58,7 +66,8 @@ public sealed class Gateway : IGateway
         var decision = directory.Evaluate(agent, name, arguments);
         var match = decision.Binding;
         var allowed = match.HasValue;
-        var entry = new CallRecord(directory.AsOf, agent, tool?.Id, allowed, allowed ? "Pending" : "Denied", timer.Elapsed)
+        var entry = new CallRecord(directory.AsOf, agent, tool?.Id,
+            allowed, allowed ? "Pending" : "Denied", timer.Elapsed)
         {
             Policy = new(directory.Revision, decision.Reason, match?.Grant.Role.Value,
                 match?.Assignment.Version, match?.Grant.Version)
@@ -69,11 +78,14 @@ public sealed class Gateway : IGateway
             return new("Access denied.", true);
         }
         var service = directory.Services.Single(s => s.Id == tool.Id.Source);
-        var ordered = arguments.OrderBy(a => a.Name.Value, StringComparer.Ordinal).ToArray();
-        var fingerprint = tool.Review ? Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+        var ordered = arguments.OrderBy(a => a.Name.Value,
+            StringComparer.Ordinal).ToArray();
+        var fingerprint = tool.Review ? Convert
+            .ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new { agent.Value, name, tool.Schema, directory.Revision, ordered }))) : null;
         var intent = new DispatchIntent(directory.Revision,
-            new[] { binding.Assignment.Expires, binding.Grant.Expires }.Min(), binding.Assignment.Project.Value,
+            new[] { binding.Assignment.Expires, binding.Grant.Expires }.Min(),
+            binding.Assignment.Project.Value,
             fingerprint, string.Join(", ", ordered.Select(a => a.Name.Value)))
         { RetentionHours = service.Binding?.RetentionHours ?? 0 };
         if (_audit.Reserve(entry, intent) is { } blocked)
@@ -84,7 +96,8 @@ public sealed class Gateway : IGateway
         try
         {
             var key = _secrets.Get(service);
-            var reply = await _servers.InvokeAsync(service, key, tool, arguments, entry.Correlation, cancellationToken)
+            var reply = await _servers.InvokeAsync(service, key,
+                tool, arguments, entry.Correlation, cancellationToken)
                 .ConfigureAwait(false);
             outcome = reply switch
             {
@@ -95,7 +108,8 @@ public sealed class Gateway : IGateway
             };
             return reply;
         }
-        catch (Exception exception) when (exception is ServiceException or CryptographicException)
+        catch (Exception exception)
+            when (exception is ServiceException or CryptographicException)
         {
             return new("Service unavailable.", true);
         }

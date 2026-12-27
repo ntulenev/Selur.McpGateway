@@ -47,7 +47,9 @@ public sealed record ProposalPlan(
         if (workspace.Directory.Revision != draft.Before.Revision)
             throw new ConflictException("Refresh the comparison before saving.");
         var review = draft.Preview.Review;
-        return new(draft.Before.Revision, [.. draft.Edits.Select(workspace.Capture)], draft.Edits, draft.Preview.Source,
-            review == null ? null : (review.Report.Through - review.Report.From).Days, review?.Until);
+        return new(draft.Before.Revision, [.. draft.Edits.Select(workspace.Capture)],
+            draft.Edits, draft.Preview.Source,
+            review == null ? null : (review.Report.Through - review.Report.From).Days,
+            review?.Until);
     }
 }

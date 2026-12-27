@@ -29,5 +29,6 @@ public sealed record ToolName
     /// </summary>
     public string Value { get; }
 
-    private static readonly Regex _format = new(@"\A[a-zA-Z0-9_.-]{1,96}\z", RegexOptions.CultureInvariant);
+    private static readonly Regex _format = new(@"\A[a-zA-Z0-9_.-]{1,96}\z",
+        RegexOptions.CultureInvariant);
 }

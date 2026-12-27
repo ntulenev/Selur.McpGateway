@@ -32,16 +32,23 @@ public sealed record RoleTemplate(
     /// <param name="tools">
     /// The selected qualified names.
     /// </param>
-    public static RoleTemplate Export(DirectorySnapshot state, RoleId role, ImmutableArray<string> tools)
+    public static RoleTemplate Export(
+        DirectorySnapshot state,
+        RoleId role,
+        ImmutableArray<string> tools)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(role);
         ValidateTargets(tools);
-        var grants = state.Grants.Where(g => g.Role == role && tools.Contains(g.Tool.Id.Qualified) &&
-            g.Tool.Supported && !(g.Expires <= state.AsOf) && state.Services.Any(s => s.Id == g.Tool.Id.Source && s.Binding == null));
-        var selected = grants.Select(TemplateGrant.Capture).OrderBy(g => g.Tool, StringComparer.Ordinal).ToImmutableArray();
+        var grants = state.Grants.Where(g =>
+            g.Role == role && tools.Contains(g.Tool.Id.Qualified) &&
+            g.Tool.Supported && !(g.Expires <= state.AsOf) &&
+                state.Services.Any(s => s.Id == g.Tool.Id.Source && s.Binding == null));
+        var selected = grants.Select(TemplateGrant.Capture).OrderBy(g => g.Tool,
+            StringComparer.Ordinal).ToImmutableArray();
         if (selected.Length != tools.Length)
-            throw new ConflictException("Select only existing, unexpired MCP grants from one role.");
+            throw new ConflictException(
+                "Select only existing, unexpired MCP grants from one role.");
         return new(FORMAT, role.Value, selected);
     }
 
@@ -60,18 +67,25 @@ public sealed record RoleTemplate(
     /// <param name="selected">
     /// Original qualified tool names to include.
     /// </param>
-    public ImmutableArray<PolicyEdit> Import(DirectorySnapshot state, RoleId role, ImmutableArray<SourceMapping> sources,
+    public ImmutableArray<PolicyEdit> Import(
+        DirectorySnapshot state,
+        RoleId role,
+        ImmutableArray<SourceMapping> sources,
         ImmutableArray<string> selected)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(role);
         _ = new RoleId(Role);
-        if (Version != FORMAT || Grants.IsDefaultOrEmpty || Grants.Any(g => g == null || g.Tool == null) ||
-            sources.IsDefaultOrEmpty || sources.Any(s => s == null) || sources.Select(s => s.From).Distinct().Count() != sources.Length)
-            throw new ArgumentException("Check the template version and source mappings.");
+        if (Version != FORMAT || Grants.IsDefaultOrEmpty ||
+            Grants.Any(g => g == null || g.Tool == null) ||
+            sources.IsDefaultOrEmpty || sources.Any(s => s == null) ||
+                sources.Select(s => s.From).Distinct().Count() != sources.Length)
+            throw new ArgumentException(
+                "Check the template version and source mappings.");
         ValidateTargets([.. Grants.Select(g => g.Tool)]);
         ValidateTargets(selected);
-        var map = sources.ToDictionary(s => new SourceId(s.From), s => new SourceId(s.To));
+        var map = sources.ToDictionary(s => new SourceId(s.From),
+            s => new SourceId(s.To));
         var seen = new HashSet<ToolId>();
         var used = new HashSet<SourceId>();
         var edits = ImmutableArray.CreateBuilder<PolicyEdit>();
@@ -83,16 +97,20 @@ public sealed record RoleTemplate(
                 throw new ArgumentException("Use qualified tool names.");
             var from = new SourceId(parts[0]);
             used.Add(from);
-            if (!map.TryGetValue(from, out var local) || !state.Services.Any(s => s.Id == local && s.Binding == null))
-                throw new ConflictException($"Map {from.Value} to a registered MCP service.");
+            if (!map.TryGetValue(from, out var local) ||
+                !state.Services.Any(s => s.Id == local && s.Binding == null))
+                throw new ConflictException(
+                    $"Map {from.Value} to a registered MCP service.");
             var id = new ToolId(local, new(parts[1]));
             if (!seen.Add(id))
                 throw new ConflictException($"Duplicate target {id.Qualified}.");
             var tool = state.Tools.SingleOrDefault(t => t.Id == id)
                 ?? throw new ConflictException($"Missing local tool {id.Qualified}.");
             var edit = grant.Resolve(role, tool, state.AsOf);
-            var prior = state.Grants.SingleOrDefault(g => g.Role == role && g.Tool.Id == id);
-            if (selected.Contains(grant.Tool) && (prior == null || prior.Expires != edit.Expires ||
+            var prior = state.Grants.SingleOrDefault(g =>
+                g.Role == role && g.Tool.Id == id);
+            if (selected.Contains(grant.Tool) &&
+                (prior == null || prior.Expires != edit.Expires ||
                 !ParameterRule.Equivalent(prior.Rules, edit.Rules)))
                 edits.Add(edit);
         }
@@ -103,7 +121,8 @@ public sealed record RoleTemplate(
 
     private static void ValidateTargets(ImmutableArray<string> tools)
     {
-        if (tools.IsDefaultOrEmpty || tools.Length > MAX_GRANTS || tools.Distinct().Count() != tools.Length)
+        if (tools.IsDefaultOrEmpty || tools.Length > MAX_GRANTS ||
+            tools.Distinct().Count() != tools.Length)
             throw new ArgumentException("Select between one and 32 distinct tools.");
     }
 

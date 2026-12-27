@@ -183,6 +183,10 @@ For MCP services, the console separates **Rediscover** from **Rotate key**. Both
 
 ### Temporary permissions and preview
 
+Review exact grant values as JSON arrays. `["Open or Done"]` allows one literal.
+`["Open", "Done"]` allows two choices. **Any scalar** means that the rule accepts
+every value permitted by the tool schema. Duplicate choices count once.
+
 Roles and tool grants accept independent UTC deadlines. At the deadline the permission expires, even in a
 connected session. Use **Access → Test access** to check an agent, tool and JSON arguments against the current
 rules without dispatch. The result names one complete matching role. Additional review and capacity limits
@@ -258,7 +262,7 @@ This release supports a single self-hosted instance, manually provisioned bearer
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
 including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot)
-and the [1.15.2 through 1.15.6 fixes](docs/releases-1.x.md#1152--grant-editing-and-write-reconciliation).
+and the [1.15.2 through 1.15.7 fixes](docs/releases-1.x.md#1152--grant-editing-and-write-reconciliation).
 When upgrading, replace the entire published folder so the backoffice loads all browser modules.
 Check the version in the sidebar or request `/version`.
 
@@ -290,7 +294,7 @@ dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
 ./build/Test-Clean.ps1
 npm ci
-./build/Test-Pilot.ps1 -FromVersion v1.15.1
+./build/Test-Pilot.ps1 -FromVersion v1.15.6
 ./demo/Start-Demo.ps1
 npm test
 npx playwright install chromium

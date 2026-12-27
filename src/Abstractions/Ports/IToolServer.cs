@@ -21,7 +21,10 @@ public interface IToolServer
     /// <param name="cancellationToken">
     /// Signals cancellation.
     /// </param>
-    Task<ImmutableArray<ToolDefinition>> DiscoverAsync(Service service, ServiceKey key, CancellationToken cancellationToken);
+    Task<ImmutableArray<ToolDefinition>> DiscoverAsync(
+        Service service,
+        ServiceKey key,
+        CancellationToken cancellationToken);
 
     /// <summary>
     /// Calls a tool on a registered server.
@@ -44,8 +47,12 @@ public interface IToolServer
     /// <param name="correlation">
     /// The persisted attempt identifier.
     /// </param>
-    Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolDefinition tool,
-        ImmutableArray<Argument> arguments, string correlation,
+    Task<ToolReply> InvokeAsync(
+        Service service,
+        ServiceKey key,
+        ToolDefinition tool,
+        ImmutableArray<Argument> arguments,
+        string correlation,
         CancellationToken cancellationToken);
 
     /// <summary>
@@ -63,5 +70,9 @@ public interface IToolServer
     /// <param name="token">
     /// Signals caller cancellation.
     /// </param>
-    Task<string> LookupAsync(Service service, ServiceKey key, string correlation, CancellationToken token);
+    Task<string> LookupAsync(
+        Service service,
+        ServiceKey key,
+        string correlation,
+        CancellationToken token);
 }

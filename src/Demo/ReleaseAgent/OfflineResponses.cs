@@ -10,22 +10,30 @@ namespace Selur.McpGateway.ReleaseAgent;
 internal sealed class OfflineResponses : HttpMessageHandler
 {
     /// <inheritdoc/>
-    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
         CancellationToken cancellationToken)
     {
-        var body = await request.Content!.ReadFromJsonAsync<JsonElement>(cancellationToken);
-        if (request.Headers.Authorization != null || body.GetProperty("store").GetBoolean())
-            throw new InvalidDataException("Offline requests must omit credentials and storage.");
+        var body = await request.Content!
+            .ReadFromJsonAsync<JsonElement>(cancellationToken);
+        if (request.Headers.Authorization != null ||
+            body.GetProperty("store").GetBoolean())
+            throw new InvalidDataException(
+                "Offline requests must omit credentials and storage.");
 
         var results = body.GetProperty("input").EnumerateArray()
-            .Where(item => item.TryGetProperty("type", out var type) && type.GetString() == "function_call_output")
-            .ToDictionary(item => item.GetProperty("call_id").GetString()!, item => item.GetProperty("output").GetString()!);
+            .Where(item => item.TryGetProperty("type", out var type) &&
+                type.GetString() == "function_call_output")
+            .ToDictionary(item => item.GetProperty("call_id").GetString()!,
+                item => item.GetProperty("output").GetString()!);
         if (body.TryGetProperty("tools", out var tools))
         {
             var name = results.Count == 0 ? "issues__read" : "releases__read";
-            var tool = tools.EnumerateArray().Single(entry => entry.GetProperty("name").GetString() == name);
+            var tool = tools.EnumerateArray().Single(entry =>
+                entry.GetProperty("name").GetString() == name);
             if (!tool.GetProperty("strict").GetBoolean() ||
-                tool.GetProperty("parameters").GetProperty("additionalProperties").GetBoolean())
+                tool.GetProperty("parameters")
+                    .GetProperty("additionalProperties").GetBoolean())
                 throw new InvalidDataException("Expected a strict project read.");
             return Reply(new
             {
@@ -37,18 +45,25 @@ internal sealed class OfflineResponses : HttpMessageHandler
         }
 
         if (!results["call_issues__read"].Contains("CORE-42", StringComparison.Ordinal) ||
-            !results["call_releases__read"].Contains("16:00 UTC", StringComparison.Ordinal))
-            throw new InvalidDataException("Both upstream results must reach the final request.");
+            !results["call_releases__read"].Contains("16:00 UTC",
+                StringComparison.Ordinal))
+            throw new InvalidDataException(
+                "Both upstream results must reach the final request.");
 
         return Reply(new
         {
             type = "message",
-            content = new[] { new { type = "output_text", text = "Hold the 14 May 16:00 UTC release until CORE-42 is resolved." } }
+            content = new[] { new { type = "output_text",
+                text = "Hold the 14 May 16:00 UTC release until CORE-42 is resolved." } }
         });
     }
 
     private static HttpResponseMessage Reply(object item) => new(HttpStatusCode.OK)
     {
-        Content = JsonContent.Create(new { status = "completed", output = new[] { item } })
+        Content = JsonContent.Create(new
+        {
+            status = "completed",
+            output = new[] { item }
+        })
     };
 }
