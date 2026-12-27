@@ -13,7 +13,7 @@ export function createProposals(workspace) {
     const list = node("div", null, "policy-list");
     fields.append(
       group(
-        button(inbox ? "Saved proposals" : "Change requests", () =>
+        button(inbox ? "View saved proposals" : "View change requests", () =>
           proposals(state, !inbox),
         ),
       ),

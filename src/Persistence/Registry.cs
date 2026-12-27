@@ -78,7 +78,7 @@ public sealed class Registry : IRegistry, ISecretStore
             var rules = JsonSerializer.Deserialize<StoredRule[]>((string)r["rules"])!;
             return new Grant(new((string)r["role"]), definitions[id],
                 rules.Select(p => new ParameterRule(new(p.Name), [.. p.Values])))
-            { Expires = Expiry(r), Version = r["version"] as string };
+            { Expires = Expiry(r), Version = r["version"] as string, Origin = r["origin"] as string };
         });
         var suspended = tx.Query("SELECT id FROM agents WHERE suspended=1", r => new AgentId(r.GetString(0)));
         var budgets = tx.Query("""
@@ -142,10 +142,10 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         var rules = grant.Rules.Select(r => new StoredRule(r.Name.Value, [.. r.Values]));
         var written = tx.Execute("""
-                INSERT OR REPLACE INTO grants SELECT $p0, source, name, $p3, $p5, lower(hex(randomblob(16))) FROM tools
+                INSERT OR REPLACE INTO grants SELECT $p0, source, name, $p3, $p5, lower(hex(randomblob(16))), $p6 FROM tools
                 WHERE source=$p1 AND name=$p2 AND schema=$p4
                 """, grant.Role.Value, grant.Tool.Id.Source.Value, grant.Tool.Id.Name.Value,
-                JsonSerializer.Serialize(rules), grant.Tool.Schema, grant.Expires?.ToUnixTimeMilliseconds());
+                JsonSerializer.Serialize(rules), grant.Tool.Schema, grant.Expires?.ToUnixTimeMilliseconds(), grant.Origin);
         if (written == 0)
         {
             throw new ConflictException("The tool changed. Review it again.");

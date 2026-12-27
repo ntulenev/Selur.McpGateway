@@ -255,6 +255,9 @@ public sealed class Database : IDatabase
         CREATE TABLE proposal_activity(id INTEGER PRIMARY KEY, proposal TEXT NOT NULL,version INTEGER NOT NULL,
             author TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, at INTEGER NOT NULL,revision INTEGER);
         CREATE INDEX request_status ON proposals(status,updated);
+        """,
+        """
+        ALTER TABLE grants ADD COLUMN origin TEXT;
         """
     ];
 }

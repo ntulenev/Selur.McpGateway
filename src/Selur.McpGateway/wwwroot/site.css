@@ -1193,7 +1193,28 @@ dialog:has(.policy-list) {
   margin-bottom: 8px;
 }
 
-.grant-options { display:grid;gap:8px;max-height:34vh;overflow:auto; }
-.grant-options label {display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;cursor:pointer}
-.grant-options input[type="checkbox"] { width:18px;height:18px;flex-shrink:0;min-height:0; }
-.template-json { white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:46vh; }
+.grant-options {
+  display: grid;
+  gap: 8px;
+  max-height: 34vh;
+  overflow: auto;
+}
+.grant-options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.grant-options input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  min-height: 0;
+}
+.template-json {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 46vh;
+}
