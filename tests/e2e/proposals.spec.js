@@ -87,7 +87,6 @@ test("named administrator saves and reopens a private change", async ({
   await expect(page.getByRole("dialog")).toContainText("Submitted");
   await page.reload();
   await login(peer);
-  await click("Proposals");
   await click("Change requests");
   await page.getByText("Peer test · v2").click();
   await click("Review policy");

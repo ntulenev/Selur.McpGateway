@@ -127,4 +127,9 @@ public sealed class Grant
     /// Gets the durable identifier of this saved permission version.
     /// </summary>
     public string? Version { get; init; }
+
+    /// <summary>
+    /// Gets the original qualified tool name for a mapped template.
+    /// </summary>
+    public string? Origin { get; init; }
 }

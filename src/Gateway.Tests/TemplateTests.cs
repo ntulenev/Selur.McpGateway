@@ -35,4 +35,67 @@ public sealed class TemplateTests
         Assert.Equal(revision, host.Admin.Read().Revision);
         Assert.Equal(requests, jira.Requests);
     }
+
+    [Fact]
+    public async Task MapsAcrossInstallationsAndPublishesOnlyOnceAfterIndependentReviewAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await using var local = new SyntheticService("issues") { Revision = "Incompatible" };
+        await jira.StartAsync();
+        await local.StartAsync();
+        await using var source = new GatewayHost();
+        await using var host = new GatewayHost();
+        await source.StartAsync();
+        await host.StartAsync();
+        await source.RegisterAsync(jira);
+        var original = source.Resolve<IPolicyEditor>().Export(new("reporting"), ["jira__read"]);
+        await host.Admin.ConnectAsync(new(new("issues"), new(local.Endpoint)), new(local.Key), default);
+        host.Admin.Create(new("local"));
+        host.Admin.Create(new("isolated"));
+        host.Admin.Assign(new(new("local"), new("reports"), new("APP")), true);
+        using var author = host.Client(host.Admin.Issue(new(new("author"), "Administrator")));
+        using var peer = host.Client(host.Admin.Issue(new(new("peer"), "Administrator")));
+        const string url = "/api/role-templates/import";
+        var data = new { template = original, role = "reports", sources = new[] { new SourceMapping("jira", "issues") }, selected = new[] { "jira__read" } };
+        var count = local.Requests;
+        var before = host.Admin.Read().Revision;
+        var failure = await author.PostAsJsonAsync(url, data);
+        Assert.Equal(HttpStatusCode.Conflict, failure.StatusCode);
+        Assert.Contains("schema mismatch", await failure.Content.ReadAsStringAsync());
+        Assert.Equal(before, host.Admin.Read().Revision);
+        Assert.Equal(count, local.Requests);
+        local.Revision = jira.Revision;
+        await host.Admin.RefreshAsync(new("issues"), null, default);
+        count = local.Requests;
+        var grant = original.Grants.Single();
+        foreach (var invalid in new[] {
+            original with { Version = 2 }, original with { Grants = [grant, grant] },
+            original with { Grants = [grant with { Review = true }] },
+            original with { Grants = [grant with { Projection = ["result"] }] },
+            original with { Grants = [grant with { Expires = DateTimeOffset.UtcNow.AddDays(-1) }] }
+        })
+            Assert.False((await author.PostAsJsonAsync(url, data with { template = invalid })).IsSuccessStatusCode);
+        var state = host.Admin.Read();
+        Assert.Empty(state.Grants);
+        var response = await author.PostAsJsonAsync(url, data);
+        var check = (await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<TemplatePreview>())!;
+        Assert.Contains("local / APP", check.Members);
+        var save = await author.PostAsJsonAsync("/api/proposals/save/" + check.Comparison!.Id, new { title = "Import" });
+        var item = (await save.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<Proposal>())!;
+        var path = "/api/proposals/" + item.Id;
+        (await author.PostAsync(path + "/1/submit", null)).EnsureSuccessStatusCode();
+        var result = await peer.PostAsync(path + "/2/review", null);
+        var preview = (await result.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreview>())!;
+        (await peer.PostAsync("/api/drafts/" + preview.Id + "/publish", null)).EnsureSuccessStatusCode();
+        var version = Assert.Single(host.Admin.Read().Grants).Version;
+        var retry = await author.PostAsJsonAsync(url, data);
+        Assert.Null((await retry.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<TemplatePreview>())!.Comparison);
+        var current = host.Admin.Read();
+        Assert.Equal(version, Assert.Single(current.Grants).Version);
+        Assert.Equal("jira__read", current.Grants.Single().Origin);
+        Assert.Equal(state.Revision + 1, current.Revision);
+        Assert.Single(current.Effective(new("local")));
+        Assert.Empty(current.Effective(new("isolated")));
+        Assert.Equal(count, local.Requests);
+    }
 }

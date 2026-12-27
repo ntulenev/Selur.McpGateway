@@ -312,3 +312,11 @@ The [example](examples/reporting-role.json) uses the synthetic reporting service
 approval and output settings, allowed fields and absolute UTC expiry. It leaves out endpoints,
 operator and agent identities, credentials, assignments and usage. POST the role and selected
 qualified names in `tools` to `/api/role-templates/export`.
+
+Choose **Import role** to map each file source to a registered MCP service, select grants
+and choose a local role. All contracts must match, even for omitted entries. Any difference in
+serialized schema, approval requirement or output projection blocks the file. No discovery or
+dispatch is performed. Inspect the destination memberships and checks before publishing, or
+save the comparison for peer review. Identical grants keep their versions. The import API takes
+`template`, `role`, `sources` (pairs of `from` and `to`) and `selected` qualified names at
+POST `/api/role-templates/import`. The request limit is 1 MiB. A null comparison means no edits.

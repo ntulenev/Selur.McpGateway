@@ -91,17 +91,18 @@ public sealed record PolicyEdit(
             {
                 Tools = state.Tools.Replace(tool, updated),
                 Grants = [.. state.Grants.Select(g => g.Tool.Id == tool.Id ?
-                    new Grant(g.Role, updated, g.Rules) { Expires = g.Expires } : g)]
+                    new Grant(g.Role, updated, g.Rules) { Expires = g.Expires, Origin = g.Origin } : g)]
             }, this with { Enabled = tool.Review });
         }
         var existing = state.Grants.SingleOrDefault(g => g.Role == Role && g.Tool.Id == Tool);
         var grants = state.Grants.Where(g => g != existing).ToImmutableArray();
         if (Enabled)
         {
-            grants = grants.Add(new Grant(Role, tool, Rules) { Expires = Expires });
+            grants = grants.Add(new Grant(Role, tool, Rules) { Expires = Expires, Origin = Origin });
         }
         return (state with { Grants = grants }, this with
         {
+            Origin = existing?.Origin,
             Rules = existing?.Rules ?? [],
             Expires = existing?.Expires,
             Enabled = existing != null && !(existing.Expires <= state.AsOf)
@@ -112,4 +113,9 @@ public sealed record PolicyEdit(
     /// Distinguishes approval settings from grants to a role named review.
     /// </summary>
     public string Key => (Assignment != null ? "membership/" : Role == null ? "control/" : "grant/") + Target;
+
+    /// <summary>
+    /// Gets the original qualified tool name for a mapped template.
+    /// </summary>
+    public string? Origin { get; init; }
 }

@@ -290,6 +290,26 @@ test("operator registers a client, connects a service, grants access and revokes
     await click("Compare reversal");
     await expect(history).toContainText("Review reverse draft");
     await click("Cancel");
+
+    await nav("Access");
+    await click("Role templates");
+    await click("Export role");
+    await page.locator("select[name=sourceRole]").selectOption("development");
+    await click("Select grants");
+    await click("Preview file");
+    await expect(page.locator("pre")).toContainText("schemaSha256");
+    const download = page.waitForEvent("download");
+    await click("Download JSON");
+    const path = await (await download).path();
+    await click("Role templates");
+    await click("Import role");
+    await page.locator("input[type=file]").setInputFiles(path);
+    await click("Map sources");
+    await page.locator("select[name=source0]").selectOption("jira");
+    await click("Compare role");
+    await expect(page.getByRole("dialog")).toContainText("No edits");
+    await click("Done");
+    await nav("Operators");
     await click("+ Add operator");
     await fill("Operator name", "auditor");
     await click("Issue token");

@@ -185,6 +185,17 @@ public sealed class PolicyEditor : IPolicyEditor
     /// <inheritdoc/>
     public RoleTemplate Export(RoleId role, ImmutableArray<string> tools) => RoleTemplate.Export(_registry.Read(), role, tools);
 
+    /// <inheritdoc/>
+    public TemplatePreview Import(RoleTemplate template, RoleId role, ImmutableArray<SourceMapping> sources, ImmutableArray<string> selected)
+    {
+        ArgumentNullException.ThrowIfNull(template);
+        var state = _registry.Read();
+        var edits = template.Import(state, role, sources, selected);
+        var members = state.Assignments.Where(a => a.Role == role).Select(a => $"{a.Agent.Value} / {a.Project.Value}" +
+            (a.Expires == null ? "" : $" until {a.Expires:O}") + (state.Suspended.Contains(a.Agent) ? " (suspended)" : ""));
+        return new([.. members], edits.IsEmpty ? null : StageCore(state, state.Revision, edits, null, null, $"Template {template.Role}"));
+    }
+
     private string OperatorKey => _actor.Registration is string id ? "named/" + id : _actor.Name;
 
     private PolicyDraft Get(Guid id)

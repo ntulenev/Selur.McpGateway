@@ -44,7 +44,7 @@ public sealed record PolicyWorkspace(
         if (target.Role == null)
             return new(new(null, target.Tool, null, [], null, tool?.Review == true), registration, controls, generation, controls);
         var grant = Directory.Grants.SingleOrDefault(g => g.Role == target.Role && g.Tool.Id == target.Tool);
-        return new(new(null, target.Tool, target.Role, grant?.Rules ?? [], grant?.Expires, grant != null),
+        return new(new(null, target.Tool, target.Role, grant?.Rules ?? [], grant?.Expires, grant != null) { Origin = grant?.Origin },
             registration, grant?.Version, generation, controls);
     }
 }

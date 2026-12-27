@@ -710,7 +710,7 @@ export function createEditor(document, view, send, copy, request) {
   };
   const history = createHistory(workspace);
   return {
-    templates: createTemplates({...workspace,role}),
+    templates: createTemplates({ ...workspace, role }),
     proposals: createProposals(workspace),
     named: () => document.querySelector("#console").dataset.named === "true",
     history,

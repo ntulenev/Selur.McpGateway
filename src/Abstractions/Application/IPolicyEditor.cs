@@ -212,4 +212,21 @@ public interface IPolicyEditor
     /// The selected qualified tool names.
     /// </param>
     RoleTemplate Export(RoleId role, ImmutableArray<string> tools);
+
+    /// <summary>
+    /// Compares selected MCP grants against a destination role.
+    /// </summary>
+    /// <param name="template">
+    /// The portable grants.
+    /// </param>
+    /// <param name="role">
+    /// The local role.
+    /// </param>
+    /// <param name="sources">
+    /// The source prefix mappings.
+    /// </param>
+    /// <param name="selected">
+    /// Selected qualified tool names.
+    /// </param>
+    TemplatePreview Import(RoleTemplate template, RoleId role, ImmutableArray<SourceMapping> sources, ImmutableArray<string> selected);
 }
