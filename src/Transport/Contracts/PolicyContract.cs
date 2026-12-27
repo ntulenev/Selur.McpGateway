@@ -1,0 +1,22 @@
+namespace Selur.McpGateway.Transport.Contracts;
+
+/// <summary>
+/// Represents one tool grant for a named role.
+/// </summary>
+/// <param name="Role">
+/// The access role.
+/// </param>
+/// <param name="Source">
+/// The service prefix.
+/// </param>
+/// <param name="Tool">
+/// The original tool name.
+/// </param>
+/// <param name="Rules">
+/// The permitted input fields.
+/// </param>
+public sealed record PolicyContract(
+    string Role,
+    string Source,
+    string Tool,
+    RuleContract[] Rules);

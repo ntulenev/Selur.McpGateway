@@ -1,0 +1,170 @@
+import { test, expect } from "@playwright/test";
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+const version =
+  "v" +
+  readFileSync("src/Directory.Build.props", "utf8").match(
+    /<Version>(.*?)<\/Version>/,
+  )[1];
+test("operator registers a client, connects a service, grants access and revokes it", async ({
+  page,
+  request,
+}) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const key = randomUUID();
+  const calls = [];
+  const server = createServer(async (req, res) => {
+    if (req.headers.authorization !== "Bearer " + key) {
+      res.writeHead(401).end();
+      return;
+    }
+    if (req.method !== "POST") {
+      res.writeHead(405).end();
+      return;
+    }
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const { id, method, params } = JSON.parse(body);
+    if (id == null) {
+      res.writeHead(202).end();
+      return;
+    }
+    let result;
+    if (method === "initialize")
+      result = {
+        protocolVersion: "2025-11-25",
+        capabilities: { tools: {} },
+        serverInfo: { name: "jira", version: "1.0.0" },
+      };
+    if (method === "tools/list")
+      result = {
+        tools: [
+          {
+            name: "transition",
+            description: "Update status",
+            inputSchema: {
+              type: "object",
+              properties: {
+                project: { type: "string" },
+                status: { type: "string" },
+              },
+              required: ["project", "status"],
+            },
+          },
+        ],
+      };
+    if (method === "tools/call") {
+      calls.push(params);
+      result = { content: [{ type: "text", text: "Done" }] };
+    }
+    res.writeHead(200, { "Content-Type": "application/json" }).end(
+      JSON.stringify(
+        result
+          ? { jsonrpc: "2.0", id, result }
+          : {
+              jsonrpc: "2.0",
+              id,
+              error: { code: -32601, message: "Method not found" },
+            },
+      ),
+    );
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    const fill = (name, value) =>
+      page.getByLabel(name).and(page.locator("input")).fill(value);
+    const nav = (name) => page.getByRole("link", { name, exact: true }).click();
+    await page.goto("/");
+    await expect(page.locator("#login .version")).toHaveText(version);
+    await fill("Operator token", "incorrect");
+    await page.getByRole("button", { name: /Open console/ }).click();
+    await expect(page.getByRole("alert")).toContainText("not accepted");
+    await fill("Operator token", process.env.SELUR_TEST_TOKEN);
+    await page.getByRole("button", { name: /Open console/ }).click();
+    await expect(page.locator("aside .version")).toHaveText(version);
+    await click("+ Register agent");
+    await fill("Agent name", "dev");
+    await click("Register");
+    const output = page.locator("output");
+    await expect(output).toHaveText(/^[0-9A-F]{64}$/);
+    const token = await output.innerText();
+    await click("Done");
+    await expect(output).toHaveCount(0);
+    await click("Assign role");
+    await fill("Role", "development");
+    await fill("Project", "CORE");
+    await click("Assign");
+    await expect(page.locator("tbody")).toContainText("development / CORE");
+    await nav("Services");
+    await click("+ Connect service");
+    await fill("Source prefix", "jira");
+    await fill(
+      "MCP endpoint",
+      "http://127.0.0.1:" + server.address().port + "/mcp",
+    );
+    await fill("Service bearer key", key);
+    await click("Connect");
+    await expect(page.getByText("Closed", { exact: true })).toBeVisible();
+    await click("Grant access");
+    await fill("Role", "development");
+    await fill("Allowed values for status", "Done");
+    await click("Save grant");
+    await expect(
+      page.getByRole("cell", { name: "development", exact: true }),
+    ).toBeVisible();
+    await nav("Access");
+    await expect(page.getByText("status = Done")).toBeVisible();
+    const call = async () => {
+      const response = await request.post("/mcp", {
+        headers: {
+          authorization: "Bearer " + token,
+          accept: "application/json, text/event-stream",
+          "MCP-Protocol-Version": "2025-11-25",
+        },
+        data: {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "jira__transition",
+            arguments: { project: "CORE", status: "Done" },
+          },
+        },
+      });
+      expect(response.status()).toBe(200);
+      return response.text();
+    };
+    expect(await call()).toContain("Done");
+    await page.screenshot({ path: "artifacts/access.png" });
+    await click("Revoke");
+    await page.locator("#submit").click();
+    await expect(page.getByText("No role assignments")).toBeVisible();
+    expect(await call()).toContain("Access denied.");
+    expect(calls).toHaveLength(1);
+    await nav("Audit log");
+    await expect(page.locator("tbody tr")).toHaveCount(2);
+    await expect(page.locator("tbody tr").first()).toContainText("Denied");
+    await expect(page.locator("tbody tr").last()).toContainText("Succeeded");
+    await expect(page.locator("body")).not.toContainText(key);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator("aside .version")).toBeVisible();
+    await expect(
+      page.getByText("Denied", { exact: true }).first(),
+    ).toBeInViewport();
+    await page.screenshot({
+      path: "artifacts/mobile.png",
+      animations: "disabled",
+    });
+    await click("Sign out");
+    await expect(page.getByLabel("Operator token")).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});

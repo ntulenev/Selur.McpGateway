@@ -55,10 +55,13 @@ public static class Composition
 
         var app = builder.Build();
         app.Use(RequestBoundary.HandleAsync);
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapGet("/health", () => Results.Ok());
         app.MapMcp("/mcp").RequireAuthorization(GatewayAuthentication.AGENT);
+        app.MapAdministration();
         return app;
     }
 }
