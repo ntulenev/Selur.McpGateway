@@ -257,7 +257,10 @@ See [backup, upgrade and recovery](docs/recovery.md) before changing versions or
 This release supports a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers, narrowly mapped REST services and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
-including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot).
+including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot)
+and the [1.15.2 through 1.15.6 fixes](docs/releases-1.x.md#1152--grant-editing-and-write-reconciliation).
+When upgrading, replace the entire published folder so the backoffice loads all browser modules.
+Check the version in the sidebar or request `/version`.
 
 ## Feature roadmap
 
@@ -287,7 +290,7 @@ dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
 ./build/Test-Clean.ps1
 npm ci
-./build/Test-Pilot.ps1 -FromVersion v1.15.0
+./build/Test-Pilot.ps1 -FromVersion v1.15.1
 ./demo/Start-Demo.ps1
 npm test
 npx playwright install chromium

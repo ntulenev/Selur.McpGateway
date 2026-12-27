@@ -414,3 +414,13 @@ interfaces. The gateway distribution contains no client SDK.
 - Distinguish registrations, permission versions and tool controls when comparing policy snapshots. Existing SQLite records keep their string identifiers. Code that constructs a policy point in process must now supply the matching value objects.
 - Share the field coverage rule across role comparison, template import and access review. Simplify the directory mapper and MCP dispatch.
 - Reject domain types in transport fields and properties (SEL008) and in typed route results or HTTP payloads (SEL009). Negative compiler probes exercise the production rules and test exemptions.
+
+## 1.15.6 · Backoffice modules and release checks
+
+- Split the directory into agent and service listings, permissions, audit and metrics, and operator reviews. Separate account, service and policy dialogs while keeping shared form handling in one place.
+- Keep the existing browser entry points, HTTP formats, version indicator and approval workflow. Deploy the complete application bundle including the new JavaScript files.
+- Upgrade from 1.15.1 using the usual offline backup and restore procedure. No new configuration or schema migration is required for these maintenance releases.
+
+The [maintenance pilot](pilot.md#1156-maintenance-checks) verified upgrade and rollback
+against v1.15.1 and completed 100 mixed calls without errors. The standalone demo used
+offline model responses and two loopback MCP services.

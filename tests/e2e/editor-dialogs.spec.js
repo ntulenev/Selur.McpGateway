@@ -1,0 +1,60 @@
+import { test, expect } from "@playwright/test";
+import { directory, operations } from "./guide-data.js";
+
+test("switching between account, service and policy dialogs clears prior values", async ({
+  page,
+}) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const headers = {
+    "X-Selur-Permission": "Administrator",
+    "X-Selur-Named": "true",
+  };
+  await page.route("**/api/state", (route) =>
+    route.fulfill({ json: directory, headers }),
+  );
+  await page.route("**/api/alerts", (route) =>
+    route.fulfill({ json: { pending: 0, expiring: 0, unresolved: 0 } }),
+  );
+  for (const key of ["operators", "changes"]) {
+    await page.route("**/api/" + key, (route) =>
+      route.fulfill({ json: operations[key] }),
+    );
+  }
+  await page.goto("/");
+  await page.getByLabel("Operator token").fill("example");
+  await page.getByRole("button", { name: /Open console/ }).click();
+  const dialog = page.getByRole("dialog");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const navigate = (name) =>
+    page.getByRole("link", { name, exact: true }).click();
+  const cancel = async () => {
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+
+  await page
+    .getByRole("button", { name: /^Budget/ })
+    .first()
+    .click();
+  await dialog.getByLabel("Calls per minute").fill("75");
+  await cancel();
+
+  await navigate("Services");
+  await button("Approval on").first().click();
+  await expect(dialog.getByLabel("Human approval")).toHaveValue("Required");
+  await expect(dialog.locator("[name=limit]")).toHaveCount(0);
+  await cancel();
+
+  await button("Grant access").first().click();
+  await expect(dialog.locator("[name=role]")).toBeVisible();
+  await expect(dialog.locator("[name=review]")).toHaveCount(0);
+  await cancel();
+
+  await navigate("Operators");
+  await button("+ Add operator").click();
+  await expect(dialog.getByLabel("Permission")).toHaveValue("ReadOnly");
+  await expect(dialog.locator("[name=role]")).toHaveCount(0);
+  await cancel();
+  expect(errors).toEqual([]);
+});

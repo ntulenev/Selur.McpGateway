@@ -107,6 +107,30 @@ finishes early and expects HTTP 401 on the next old-token request. Restart the C
 with the updated environment and reopen the connection in clients that cache the bearer token.
 The inspector test supplies the new token for each call. It does not exercise a running desktop UI.
 
+## 1.15.6 maintenance checks
+
+On 27 December 2026 the Windows reference host ran the Release build against synthetic
+loopback services. The portable pilot used the v1.15.1 source as its upgrade and rollback
+baseline. These measurements describe this run and include host scheduling delays.
+
+| Check | Result |
+| --- | ---: |
+| Direct SDK read p95, 200 pairs after 20 warm-ups | 3.849 ms |
+| Mediated SDK read p95 | 22.888 ms |
+| Paired overhead p95 | 20.255 ms |
+| Four workers, 100 mixed calls | 948 ms |
+| Mixed p95 | 55.17 ms |
+| Upgrade and authenticated read | 4,002 ms |
+| Restore and authenticated rollback read | 4,177 ms |
+| OpenAPI summary p95, 50 calls after 5 warm-ups | 17.896 ms |
+| OpenAPI transition p95, 50 calls after 5 warm-ups | 18.500 ms |
+
+All 100 calls reached the downstream service exactly once, with zero unexpected errors.
+The access report attributed 102 dispatches including the surrounding verification calls.
+The standalone agent used offline model responses with two local MCP servers. Both
+permitted calls reached their destinations. The wrong project and revoked assignment
+produced no downstream requests. This run used no live OpenAI requests or external clients.
+
 ## Production review
 
 Arrange an independent security review of the intended deployment before using real credentials or data.
