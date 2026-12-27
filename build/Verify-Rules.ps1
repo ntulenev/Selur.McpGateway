@@ -46,8 +46,13 @@ using Microsoft.AspNetCore.Builder;
 using Selur.McpGateway.Abstractions.Ports;
 internal static class LeakingRoute
 {
-    private static void Map(WebApplication app) =>
+    private static void Map(WebApplication app)
+    {
         app.MapGet("/probe", (IRegistry registry) => registry.Read());
+        app.MapGet("/many", ([Microsoft.AspNetCore.Mvc.FromServices] IEnumerable<IRegistry> repositories) => repositories.Count());
+        app.MapGet("/array", ([Microsoft.AspNetCore.Mvc.FromServices] IRegistry[] repositories) => repositories.Length);
+        app.MapGet("/nested", ([Microsoft.AspNetCore.Mvc.FromServices] IReadOnlyList<IRegistry[]> stores) => stores.Count);
+    }
 }
 "@
 foreach ($project in 'src/Selur.McpGateway', 'src/Gateway.Tests') {
@@ -67,7 +72,7 @@ internal class MisplacedConfiguration
         @{ Source = $missing; Rule = 'SEL001'; Count = 9 }
         @{ Source = $publicDocs; Rule = 'SEL001'; Count = 2 }
         @{ Source = $logger; Rule = 'SEL003'; Count = 2 }
-        @{ Source = $route; Rule = 'SEL007'; Count = 1 }
+        @{ Source = $route; Rule = 'SEL007'; Count = 4 }
         @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
         @{ Source = 'internal class Magic { private int Read() => 47; }'; Rule = 'SEL005'; Count = 1 }
         @{ Source = 'internal interface IFirst { } internal interface ISecond { }'; Rule = 'SEL006'; Count = 1 }
