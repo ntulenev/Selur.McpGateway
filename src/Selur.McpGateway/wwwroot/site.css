@@ -1071,3 +1071,20 @@ nav .urgent {
     margin-left: 4px;
   }
 }
+
+#fields textarea {
+  font:
+    13px/1.5 ui-monospace,
+    monospace;
+  resize: vertical;
+  min-width: 0;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--sea);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--mist);
+}
+#fields textarea:focus-visible {
+  outline: 2px solid var(--accent);
+}

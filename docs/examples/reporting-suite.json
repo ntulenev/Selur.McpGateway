@@ -1,0 +1,9 @@
+{
+  "name": "reporting",
+  "version": 0,
+  "required": true,
+  "cases": [
+    { "agent": "reports", "tool": "jira__read", "arguments": { "project": "CORE" }, "expected": "Allow" },
+    { "agent": "reports", "tool": "jira__read", "arguments": { "project": "OTHER" }, "expected": "Deny" }
+  ]
+}

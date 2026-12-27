@@ -190,6 +190,12 @@ public sealed class Database : IDatabase
         ALTER TABLE calls ADD COLUMN reservation TEXT;
         CREATE TABLE attribution_coverage(since INTEGER NOT NULL);
         INSERT INTO attribution_coverage VALUES(CAST(unixepoch('now','subsec')*1000 AS INTEGER));
+        """,
+        """
+        CREATE TABLE policy_suites(name TEXT, version INTEGER, required INTEGER NOT NULL, examples TEXT NOT NULL,
+            actor TEXT NOT NULL, saved INTEGER NOT NULL, PRIMARY KEY(name,version));
+        CREATE VIEW current_suites AS SELECT * FROM policy_suites s
+            WHERE version=(SELECT max(version) FROM policy_suites WHERE name=s.name);
         """
     ];
 }

@@ -248,6 +248,12 @@ public sealed class Administration : IAdministration, IAgentIdentity
     /// <inheritdoc/>
     public ImmutableArray<Approval> Waiting(bool expiring) => _registry.Waiting(expiring);
 
+    /// <inheritdoc/>
+    public ImmutableArray<PolicySuite> Suites() => _registry.Suites();
+
+    /// <inheritdoc/>
+    public PolicySuite SaveSuite(PolicySuite suite) => _registry.SaveSuite(suite);
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

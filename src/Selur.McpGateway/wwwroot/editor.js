@@ -1,3 +1,4 @@
+import { createSuites } from "./suites.js";
 import { createDrafts } from "./drafts.js";
 import { createTimeline } from "./timeline.js";
 import { createImport } from "./import.js";
@@ -539,6 +540,7 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
   return {
+    suites:createSuites({show,field,fields,view,dialog,request}),
     drafts: createDrafts({
       field,
       fields,
