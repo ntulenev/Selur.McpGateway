@@ -59,7 +59,9 @@ public sealed record PolicyDraft(
         var before = Access(state);
         var after = Access(next);
         var impacts = before.Keys.Union(after.Keys).Order(StringComparer.Ordinal)
-            .Where(k => before.GetValueOrDefault(k) != after.GetValueOrDefault(k))
+            .Where(k => !before.TryGetValue(k, out var prior) ||
+                !after.TryGetValue(k, out var nextAccess) ||
+                !Equivalent(prior, nextAccess))
             .Select(k => (!before.ContainsKey(k) ? "Gains" : !after.ContainsKey(k) ? "Loses" : "Changes") + " · " + k);
         var until = new[] { state, next }.SelectMany(d => d.Assignments.Select(a => a.Expires)
             .Concat(d.Grants.Select(g => g.Expires))).Concat(pending.Select(a => (DateTimeOffset?)a.Expires))
@@ -69,12 +71,16 @@ public sealed record PolicyDraft(
             [.. impacts], [.. pending.Select(p => p.Id)], until));
     }
 
-    private static Dictionary<string, string> Access(DirectorySnapshot state) =>
+    private static Dictionary<string, EffectiveBinding[]> Access(DirectorySnapshot state) =>
         state.Agents.SelectMany(agent => state.Effective(agent))
-            .GroupBy(pair => $"{pair.Assignment.Agent.Value} / {pair.Assignment.Project.Value} / {pair.Grant.Tool.Id.Qualified}")
-            .ToDictionary(g => g.Key, g => System.Text.Json.JsonSerializer.Serialize(g
-                .OrderBy(x => x.Grant.Role.Value, StringComparer.Ordinal)
-                .Select(x => new { x.Grant.Role, x.Grant.Rules, x.Grant.Tool.Review, x.Grant.Expires, End = x.Assignment.Expires })));
+            .Select(pair => new EffectiveBinding(pair.Assignment, pair.Grant))
+            .GroupBy(binding => binding.Scope)
+            .ToDictionary(group => group.Key, group => group
+                .OrderBy(item => item.Grant.Role.Value, StringComparer.Ordinal).ToArray());
+
+    private static bool Equivalent(EffectiveBinding[] before, EffectiveBinding[] after) =>
+        before.Length == after.Length &&
+        before.Zip(after).All(pair => pair.First.Matches(pair.Second));
 
     /// <summary>
     /// Limits the number of distinct targets per comparison.

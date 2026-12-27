@@ -79,9 +79,8 @@ public sealed record TemplateGrant(
         if (Expires <= now || Expires is { } end && (end.Offset != TimeSpan.Zero ||
             DateTimeOffset.FromUnixTimeMilliseconds(end.ToUnixTimeMilliseconds()) != end))
             throw new ConflictException("Use an unexpired UTC deadline with millisecond precision.");
-        if (Rules.IsDefault || Rules.Any(r => r == null || r.Values.IsDefault ||
-            r.Values.Any(v => v == null) || r.Values.Distinct().Count() != r.Values.Length))
-            throw new ArgumentException("Supply valid, distinct field values.");
+        if (Rules.IsDefault || Rules.Any(r => r == null))
+            throw new ArgumentException("Supply valid field restrictions.");
         var grant = new Grant(role, target, Rules.Select(r => new ParameterRule(new(r.Name), r.Values)));
         return new(null, target.Id, role, grant.Rules, Expires, true) { Origin = Tool };
     }

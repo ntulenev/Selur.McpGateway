@@ -7,7 +7,9 @@ export function restrictions(grant) {
     grant.rules
       .map(
         (rule) =>
-          rule.name + " = " + (rule.values.join(" or ") || "any scalar"),
+          rule.name +
+          " = " +
+          (rule.values.length ? JSON.stringify(rule.values) : "any scalar"),
       )
       .join(", ") || "No extra fields"
   );

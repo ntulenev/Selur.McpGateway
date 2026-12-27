@@ -40,7 +40,9 @@ public sealed record PolicyEdit(
         {
             var expiry = Assignment?.Expires ?? Expires;
             var details = Role == null ? "" : string.Join(", ", Rules.Select(rule =>
-                rule.Name.Value + " = " + (rule.Values.Length == 0 ? "any" : string.Join(" or ", rule.Values))));
+                rule.Name.Value + " = " + (rule.Values.IsEmpty
+                    ? "any scalar"
+                    : System.Text.Json.JsonSerializer.Serialize(rule.Values))));
             return (Enabled ? "Enable " : "Disable ") + Target +
                 (Enabled && expiry != null ? $" until {expiry:O}" : "") +
                 (Enabled && details.Length > 0 ? " · " + details : "");

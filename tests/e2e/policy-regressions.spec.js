@@ -1,8 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { directory, entries } from "./guide-data.js";
 
+const preciseDeadline = "2099-12-17T17:01:02.789Z";
+
 test.beforeEach(async ({ page }) => {
   const state = structuredClone(directory);
+  state.assignments[0].expires = preciseDeadline;
+  state.grants.find((g) => g.tool === "transition").expires = preciseDeadline;
   state.grants.find((g) => g.tool === "transition").rules[0].values = [
     "Waiting, pending",
     "   ",
@@ -29,6 +33,13 @@ test("expiry-only grant edits preserve literal strings and require explicit unre
 }) => {
   await page.route("**/api/grant", (route) => route.fulfill({ status: 204 }));
   await page.getByRole("link", { name: "Access", exact: true }).click();
+  const summary = page
+    .locator(".rule-summary")
+    .filter({ hasText: "Waiting, pending" });
+  await expect(summary).toHaveCSS("white-space", "break-spaces");
+  await expect(summary).toContainText(
+    '["Waiting, pending","   ","  Ready  ","line\\nbreak"]',
+  );
   const open = () =>
     page
       .getByRole("row")
@@ -54,6 +65,32 @@ test("expiry-only grant edits preserve literal strings and require explicit unre
   await page.getByLabel("Allow any scalar for status").check();
   expect(await save()).toEqual([]);
 });
+
+for (const form of [
+  { path: "assign", row: directory.assignments[0].agent, save: "Assign" },
+  { path: "grant", row: "jira__transition", save: "Save grant" },
+]) {
+  test(
+    "saving an unchanged " + form.path + " preserves milliseconds",
+    async ({ page }) => {
+      const route = "**/api/" + form.path;
+      await page.route(route, (r) => r.fulfill({ status: 204 }));
+      await page.getByRole("link", { name: "Access", exact: true }).click();
+      await page
+        .getByRole("row")
+        .filter({ hasText: form.row })
+        .first()
+        .getByRole("button", { name: "Edit" })
+        .click();
+      const result = page.waitForRequest(route);
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: form.save, exact: true })
+        .click();
+      expect((await result).postDataJSON().expires).toBe(preciseDeadline);
+    },
+  );
+}
 
 test("a late audit response cannot replace the selected scope", async ({
   page,

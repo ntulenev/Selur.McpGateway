@@ -5,16 +5,69 @@ namespace Selur.McpGateway.Models.Access;
 /// <summary>
 /// Permits a field with optional restrictions on its string values.
 /// </summary>
-/// <param name="Name">
-/// The permitted field.
-/// </param>
-/// <param name="Values">
-/// Exact strings, or an empty list for any scalar.
-/// </param>
-public sealed record ParameterRule(
-    ParameterName Name,
-    ImmutableArray<string> Values)
+public sealed record ParameterRule
 {
+    /// <summary>
+    /// Validates a new restriction without changing case or whitespace.
+    /// </summary>
+    /// <param name="name">
+    /// The permitted field.
+    /// </param>
+    /// <param name="values">
+    /// Exact strings, or an empty array for any scalar.
+    /// </param>
+    public ParameterRule(ParameterName name, ImmutableArray<string> values)
+        : this(name, values, fromStorage: false)
+    {
+    }
+
+    private ParameterRule(ParameterName name, ImmutableArray<string> values,
+        bool fromStorage)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (values.IsDefault || values.Any(value =>
+            value == null || (!fromStorage && value.Length == 0)))
+            throw new ArgumentException("Supply nonempty strings.", nameof(values));
+
+        Name = name;
+        Values = [.. values.Distinct(StringComparer.Ordinal)];
+    }
+
+    /// <summary>
+    /// Reads legacy rules without discarding an exact empty string.
+    /// </summary>
+    /// <param name="name">
+    /// The stored field.
+    /// </param>
+    /// <param name="values">
+    /// The stored list, which can contain legacy duplicates.
+    /// </param>
+    internal static ParameterRule Restore(ParameterName name,
+        ImmutableArray<string> values) => new(name, values, fromStorage: true);
+
+    /// <summary>
+    /// Gets the permitted field.
+    /// </summary>
+    public ParameterName Name { get; }
+
+    /// <summary>
+    /// Gets the distinct values, or an empty array for unrestricted access.
+    /// </summary>
+    public ImmutableArray<string> Values { get; }
+
+    /// <summary>
+    /// Checks whether two sets of restrictions permit the same inputs.
+    /// </summary>
+    /// <param name="left">
+    /// The first set of field rules.
+    /// </param>
+    /// <param name="right">
+    /// The second set of field rules.
+    /// </param>
+    public static bool Equivalent(ImmutableArray<ParameterRule> left,
+        ImmutableArray<ParameterRule> right) =>
+        Covers(left, right) && Covers(right, left);
+
     /// <summary>
     /// Checks a value without implicit conversions.
     /// </summary>

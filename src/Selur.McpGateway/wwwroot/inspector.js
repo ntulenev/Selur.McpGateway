@@ -28,7 +28,7 @@ export function createInspector(document, view) {
         const entry = node("div", null, "permission");
         entry.append(
           node("code", qualified(grant)),
-          node("p", restrictions(grant) + remaining(grant)),
+          node("p", restrictions(grant) + remaining(grant), "rule-summary"),
         );
         group.append(entry);
       }

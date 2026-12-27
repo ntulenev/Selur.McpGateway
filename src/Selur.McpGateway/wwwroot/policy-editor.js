@@ -33,14 +33,14 @@ export function createPolicyEditor({
 
   function expiry(existing) {
     const value = existing?.expires
-      ? new Date(existing.expires).toISOString().slice(0, 19)
+      ? new Date(existing.expires).toISOString().slice(0, -1)
       : "";
     const input = field("Expires (UTC)", "expires", {
       type: "datetime-local",
       value,
       help: "Leave blank for permanent access.",
     });
-    input.step = "1";
+    input.step = "0.001";
     input.required = false;
     if (existing)
       fields.append(
