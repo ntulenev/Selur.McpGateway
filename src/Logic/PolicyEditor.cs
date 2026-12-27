@@ -182,6 +182,9 @@ public sealed class PolicyEditor : IPolicyEditor
         return ResumeCore(comparison, comparison.Resolve(comparison.Revision, [], []));
     }
 
+    /// <inheritdoc/>
+    public RoleTemplate Export(RoleId role, ImmutableArray<string> tools) => RoleTemplate.Export(_registry.Read(), role, tools);
+
     private string OperatorKey => _actor.Registration is string id ? "named/" + id : _actor.Name;
 
     private PolicyDraft Get(Guid id)

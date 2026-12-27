@@ -201,4 +201,15 @@ public interface IPolicyEditor
     /// The submitted version.
     /// </param>
     PolicyPreview ReviewRequest(Guid id, long version);
+
+    /// <summary>
+    /// Exports a limited selection of MCP grants.
+    /// </summary>
+    /// <param name="role">
+    /// The source role.
+    /// </param>
+    /// <param name="tools">
+    /// The selected qualified tool names.
+    /// </param>
+    RoleTemplate Export(RoleId role, ImmutableArray<string> tools);
 }

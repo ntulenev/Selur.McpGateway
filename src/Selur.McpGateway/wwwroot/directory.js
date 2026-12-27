@@ -267,9 +267,10 @@ export function createDirectory(
   }
 
   function access(state) {
-    const actions = [button("Policy tests", editor.suites)];
+    const actions = [];
+const workspace = [button("Policy tests", editor.suites),button("Role templates",()=>editor.templates(state))];
     if (editor.named())
-      actions.push(button("Proposals", () => editor.proposals(state)));
+      workspace.push(button("Proposals", () => editor.proposals(state)),button("Change requests",()=>editor.proposals(state,true)));
     if (state.agents.length || state.tools.length)
       actions.push(button("Stage changes", () => editor.drafts(state)));
     if (state.agents.length && state.tools.length)
@@ -392,6 +393,7 @@ export function createDirectory(
     };
     return [
       header,
+      group(...workspace),
       ...(roles.length
         ? explore({
             key: "access",
