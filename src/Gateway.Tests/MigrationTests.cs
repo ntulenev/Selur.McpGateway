@@ -21,13 +21,13 @@ public sealed class MigrationTests
                 """);
             if (version > 0)
             {
-                Assert.Throws<InvalidOperationException>(() => new Database(options));
+                Assert.Throws<InvalidOperationException>(() => new Database(options, Options.Create(new NotificationOptions())));
                 Assert.Equal(0L, Execute(connection, "SELECT count(*) FROM sqlite_master WHERE name='services'"));
                 Assert.Equal((long)version, Execute(connection, "PRAGMA user_version"));
                 return;
             }
-            _ = new Database(options);
-            _ = new Database(options);
+            _ = new Database(options, Options.Create(new NotificationOptions()));
+            _ = new Database(options, Options.Create(new NotificationOptions()));
             Assert.Equal("test-hash", Execute(connection, "SELECT digest FROM agents"));
             Assert.True((long)Execute(connection, "PRAGMA user_version")! > 0);
         });
@@ -39,11 +39,11 @@ public sealed class MigrationTests
         WithDatabase((connection, options) =>
         {
             Execute(connection, "CREATE TABLE seed(id); CREATE INDEX calls ON seed(id)");
-            Assert.Throws<SqliteException>(() => new Database(options));
+            Assert.Throws<SqliteException>(() => new Database(options, Options.Create(new NotificationOptions())));
             Assert.Equal(0L, Execute(connection, "PRAGMA user_version"));
             Assert.Equal(0L, Execute(connection, "SELECT count(*) FROM sqlite_master WHERE name='agents'"));
             Execute(connection, "DROP INDEX calls");
-            _ = new Database(options);
+            _ = new Database(options, Options.Create(new NotificationOptions()));
         });
     }
 

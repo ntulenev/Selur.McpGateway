@@ -1,15 +1,12 @@
 # Selur feature roadmap after 1.0.0
 
-**Proposal** · Start with one read-only OpenAPI operation. A reporting agent should be able to read a
-project summary from a service that has no MCP server, using its existing Selur connection and role.
-Keep the first experiment small enough to discard if project boundaries cannot be enforced.
+**Delivered through 1.5.0** · [Release notes and verification](releases-1.x.md) describe the
+supported profiles, upgrade steps and pilot limits. The sections below preserve the original
+acceptance criteria for each branch. The [1.0.0 baseline](release-1.0.0.md) provided temporary
+grants, approvals, quotas and response filtering. Further work depends on
+[deployment evidence](#decisions-that-need-deployment-evidence).
 
-[1.0.0](release-1.0.0.md) already includes temporary grants, human approval, quotas and response
-filtering. The next releases reuse those controls. Version numbers indicate the proposed order.
-If the OpenAPI experiment stops, move call investigation forward. Notifications can ship as soon as
-the investigation workflow is available.
-
-| Target | Operator outcome | Decision before release |
+| Version | Operator outcome | Decision before release |
 | --- | --- | --- |
 | [1.1.0](#110-read-only-openapi-tools) | Connect a read-only REST operation from **Services** | Do REST tools enforce the same access rules as MCP tools? |
 | [1.2.0](#120-call-investigation-and-reconciliation) | Follow an approval through dispatch and resolve uncertain writes | Can an operator resolve an incident without replaying the call? |

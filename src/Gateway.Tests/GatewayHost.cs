@@ -17,6 +17,7 @@ internal sealed class GatewayHost : IAsyncDisposable
         _app = Composition.Build(["--Storage:ApplicationName=SelurRecoveryTests",
             $"--Storage:KeyRing={_directory.FullName}/keys","--urls=http://127.0.0.1:0",
             $"--Operator:Token={OperatorToken}", $"--Storage:Path={_directory.FullName}/state.db",
+            .. Webhook == null ? Array.Empty<string>() : new[] { $"--Notifications:Endpoint={Webhook}" },
             $"--Downstream:Timeout={Deadline:c}", "--Logging:LogLevel:Default=Warning",
             "--Logging:LogLevel:Microsoft.Hosting.Lifetime=Information"], Clock);
         _app.Services.GetRequiredService<ILoggerFactory>().AddProvider(Logs);
@@ -94,6 +95,7 @@ internal sealed class GatewayHost : IAsyncDisposable
 
     internal T Resolve<T>() where T : notnull => _app.Services.GetRequiredService<T>();
 
+    internal Uri? Webhook { get; set; }
     internal TimeSpan Deadline { get; init; } = TimeSpan.FromSeconds(15);
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
     internal IAdministration Admin => _app.Services.GetRequiredService<IAdministration>();

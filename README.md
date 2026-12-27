@@ -1,6 +1,6 @@
 # <img src="src/Selur.McpGateway/wwwroot/mark.svg" width="44" alt=""> Selur.McpGateway
 
-Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from multiple MCP servers at one Streamable HTTP endpoint. An operator connects services, grants tools to roles, assigns roles within projects, and reviews the outcome of each call.
+Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from multiple MCP servers and selected OpenAPI operations at one Streamable HTTP endpoint. An operator connects services, grants tools to roles, assigns roles within projects, and reviews the outcome of each call.
 
 - **Console** — `/`
 - **Agent endpoint** — `/mcp`
@@ -8,7 +8,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.0.0 release notes](docs/release-1.0.0.md) · [Feature roadmap](docs/roadmap-1.x.md)
+[Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-1.x.md)
 
 ## Backoffice
 
@@ -21,12 +21,12 @@ Open `/` and sign in with the operator token. The examples below use synthetic d
 | Screen | What you can manage |
 | --- | --- |
 | [![Effective access for release-bot in APP and CORE](docs/backoffice/effective-access.png)](docs/backoffice/effective-access.png) | **Effective access** shows which tools each role grants in each project and which argument values are allowed. For example, `release-bot` can change issue status in `APP` but can only read issues in `CORE`. [View the mobile layout](docs/backoffice/mobile-preview.png). |
-| [![Connected services and tool catalog with a closed publishing tool](docs/backoffice/services.png)](docs/backoffice/services.png) | **Services** lets you connect MCP servers, refresh their catalogs and rotate service keys. Filter by source or search descriptions and roles. A tool marked **Closed** has no grants. Select **Grant access** to approve it for a role. |
-| [![Development assignments and grants with permitted input values](docs/backoffice/access.png)](docs/backoffice/access.png) | **Access** lets you assign or revoke roles and edit or remove tool grants. Filter by role to review affected agents alongside their permissions. Here the `development` role can set `status` to `In progress` or `Done`. |
-| [![Audit log showing permitted calls, denials, failures and durations](docs/backoffice/audit.png)](docs/backoffice/audit.png) | **Audit log** opens on the newest 200 calls. Use **Full history** to search older pages and export redacted JSON. Search by agent or tool, filter by outcome, or sort by duration. **Denied** means Selur blocked the call locally. **Allowed** with **Failed** means the policy passed but execution failed. |
+| [![Connected services and tool catalog with a closed publishing tool](docs/backoffice/services.png)](docs/backoffice/services.png) | **Services** lets you connect MCP servers, refresh their catalogs and rotate service keys. Administrators can [import an OpenAPI operation](#import-an-openapi-operation) and preview affected grants. Filter by source or search descriptions and roles. A tool marked **Closed** has no grants. Select **Grant access** to approve it for a role. |
+| [![Development assignments and grants with permitted input values](docs/backoffice/access.png)](docs/backoffice/access.png) | **Access** lets you assign or revoke roles and edit or remove tool grants. Filter by role to review affected agents alongside their permissions. Use **Stage changes** to compare, test and publish edits together or review a reverse draft. |
+| [![Audit log showing permitted calls, denials, failures and durations](docs/backoffice/audit.png)](docs/backoffice/audit.png) | **Audit log** opens on the newest 200 calls. Use **Full history** to search older pages and export redacted JSON. Search by agent or tool, filter by outcome, or sort by duration. **Denied** means Selur blocked the call locally. **Unresolved** lists calls that need investigation. Open a timeline to trace the approval and record a finding without repeating the call. |
 | [![Named operators and changes](docs/backoffice/operators.png)](docs/backoffice/operators.png) | **Operators** lets administrators issue credentials, revoke access and see who changed a policy. |
-| [![Sensitive operations awaiting a decision](docs/backoffice/approvals.png)](docs/backoffice/approvals.png) | **Approvals** lets reviewers and administrators check a reference and record a reason for approval or rejection. |
-| [![Service failures and response times](docs/backoffice/metrics.png)](docs/backoffice/metrics.png) | **Metrics** compares dispatch counts, failure rates and average latency by service. |
+| [![Sensitive operations awaiting a decision](docs/backoffice/approvals.png)](docs/backoffice/approvals.png) | **Approvals** shows waiting requests and those due within two minutes. Reviewers and administrators can check a reference and record a reason for approval or rejection. |
+| [![Service failures and response times](docs/backoffice/metrics.png)](docs/backoffice/metrics.png) | **Metrics** compares dispatch counts, failure rates and average latency by service. It also shows [notification delivery](#operator-notifications) and exhausted retries. |
 
 Press `/` to focus the current search field. **Reset** clears the current view's filters. Searches and filters survive navigation and **Refresh** until you sign out or reload the page.
 
@@ -101,6 +101,12 @@ One imported source binds one operation. Use **Reimport** to review changes and 
 REST keys are used on dispatch. Import and rotation make no verification request to the destination.
 Check the [release notes](docs/releases-1.x.md) for the supported subset and operating limits.
 
+For writes, use only a [verified status transition](docs/examples/transition.json). The destination
+must enforce idempotency keys and return the effect of an earlier request through an independent
+lookup. Grant specific target values. Every write needs human approval. After a lost reply, use
+**Audit log → Unresolved → Check destination** before recording a finding. See the
+[write profile and recovery limits](docs/releases-1.x.md#140--approved-status-transitions).
+
 ## Access rules
 
 | Condition | Behavior |
@@ -117,7 +123,7 @@ Use **Services → Manage** to suspend, resume or permanently remove a service. 
 credential, definitions and grants. **Rediscover** previews catalog changes and affected roles. Applying
 fetches the catalog again and records the last successful discovery time.
 
-The console separates **Rediscover** from **Rotate key**. Both fetch the catalog before committing a change. Failed discovery leaves the previous registration intact. An unchanged schema keeps its grants. Agent tokens are independent of service key rotation. Refresh the catalog after upstream changes.
+For MCP services, the console separates **Rediscover** from **Rotate key**. Both fetch the catalog before committing a change. Failed discovery leaves the previous registration intact. An unchanged schema keeps its grants. Agent tokens are independent of service key rotation. Refresh the catalog after upstream changes.
 
 ### Temporary permissions and preview
 
@@ -127,6 +133,11 @@ rules without dispatch. The result names one complete matching role. Additional 
 apply at execution. The catalog flags unsupported schemas. Supported scalar constraints include exact type,
 enumerated values, numeric bounds and string length. Unsupported constraints keep a tool closed.
 
+For a coordinated change, use **Stage changes** to compare affected agents, tools, projects and
+outstanding reviews. Test examples against both policies before publishing. Comparisons are private
+to the administrator and expire within ten minutes or on restart. A reverse draft requires a new
+review. See [policy change review](docs/releases-1.x.md#130--policy-change-review).
+
 ### Human approval
 
 Enable **Services → Controls → Human approval** for a tool. An eligible call returns a reference without
@@ -135,6 +146,14 @@ requester using that reference. The inbox shows field names and project but hide
 decision and reason, then retry the exact call. Selur consumes approval once, before dispatch. The deadline
 is the earlier of ten minutes or permission expiry. Policy edits invalidate outstanding approvals. Rejected
 calls stay blocked until the review window ends. Check the audit record before considering a new write.
+
+### Operator notifications
+
+Navigation badges show waiting reviews and unresolved calls. To enable one optional webhook, set
+`Notifications__Endpoint` to a trusted HTTPS receiver and restart the host. Leave it unset to keep
+delivery off. The queue sends only an event ID, event type and reference. Opening the corresponding
+console link requires sign-in. Check **Metrics → Notification delivery** for failures. See the
+[receiver contract and retry policy](docs/releases-1.x.md#150--operator-notifications).
 
 ### Usage limits
 
@@ -179,9 +198,11 @@ See [backup, upgrade and recovery](docs/recovery.md) before changing versions or
 
 ## Scope of this release
 
-This release supports a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
+This release supports a single self-hosted instance, manually provisioned bearer credentials, trusted MCP servers, narrowly mapped REST services and flat scalar arguments. It forwards text results, with structured JSON rendered as text when no text block exists. It suppresses downstream error bodies and detects literal service-key echoes. It does not interpret project identifiers embedded in arbitrary queries or nested values. Only grant tools whose own project semantics match the gateway policy. Calls already dispatched may finish after a revocation.
 
-See the [release notes](docs/release-1.0.0.md) for upgrade instructions and the [1.0.0 checklist](docs/roadmap.md#100-release-checklist) for release evidence. The [feature roadmap](docs/roadmap-1.x.md) proposes a read-only OpenAPI pilot, call investigation and policy change review for upcoming releases.
+See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results.
+The [roadmap](docs/roadmap-1.x.md) tracks the work through 1.5.0. The [1.0.0 release](docs/release-1.0.0.md)
+and [original checklist](docs/roadmap.md#100-release-checklist) remain available for earlier installations.
 
 ## Development
 

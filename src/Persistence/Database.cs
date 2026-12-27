@@ -1,6 +1,8 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Options;
 
+using Selur.McpGateway.Models.Audit;
+
 namespace Selur.McpGateway.Persistence;
 
 /// <summary>
@@ -14,9 +16,14 @@ public sealed class Database : IDatabase
     /// <param name="options">
     /// The validated file location.
     /// </param>
-    public Database(IOptions<StorageOptions> options)
+    /// <param name="notifications">
+    /// The validated receiver configuration used during recovery.
+    /// </param>
+    public Database(IOptions<StorageOptions> options, IOptions<NotificationOptions> notifications)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(notifications);
+        var destination = notifications.Value.Destination;
         var path = Path.GetFullPath(options.Value.Path);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         _connectionString = new SqliteConnectionStringBuilder
@@ -39,6 +46,12 @@ public sealed class Database : IDatabase
                 tx.Execute(_upgrades[version]);
                 version++;
                 tx.Execute($"PRAGMA user_version = {version}");
+            }
+            tx.Execute("DELETE FROM notification_target");
+            if (destination != null)
+            {
+                tx.Execute("INSERT INTO notification_target VALUES ($p0,$p1)", destination,
+                    (long)OperatorAlerts.Reminder.TotalMilliseconds);
             }
             tx.Execute("UPDATE calls SET outcome='Outcome unknown' WHERE outcome='Pending'");
             tx.Commit();
@@ -132,6 +145,37 @@ public sealed class Database : IDatabase
         ALTER TABLE services ADD COLUMN binding_id TEXT;
         ALTER TABLE calls ADD COLUMN binding_id TEXT;
         ALTER TABLE calls ADD COLUMN lookup_until INTEGER;
+        """,
+        """
+        CREATE TABLE notification_target(destination TEXT PRIMARY KEY, reminder INTEGER NOT NULL);
+        CREATE TABLE notifications(
+            id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+            destination TEXT NOT NULL, kind TEXT NOT NULL, reference TEXT NOT NULL,
+            due INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+            UNIQUE(destination,kind,reference));
+        CREATE INDEX delivery_schedule ON notifications(destination,due);
+        CREATE INDEX delivery_reference ON notifications(reference);
+        CREATE TRIGGER review_notifications AFTER INSERT ON approvals WHEN NEW.status='Waiting'
+        BEGIN
+            INSERT INTO notifications(destination,kind,reference,due)
+                SELECT destination,'review.pending',NEW.id,0 FROM notification_target;
+            INSERT INTO notifications(destination,kind,reference,due)
+                SELECT destination,'review.expiring',NEW.id,NEW.expires-reminder FROM notification_target;
+        END;
+        CREATE TRIGGER call_notification AFTER UPDATE OF outcome ON calls
+        WHEN EXISTS(SELECT 1 FROM unresolved WHERE correlation=NEW.correlation)
+        BEGIN
+            INSERT INTO notifications(destination,kind,reference,due)
+                SELECT destination,'call.unresolved',NEW.correlation,0 FROM notification_target;
+        END;
+        CREATE TRIGGER close_review AFTER UPDATE OF status ON approvals WHEN NEW.status<>'Waiting'
+        BEGIN DELETE FROM notifications WHERE reference=NEW.id; END;
+        CREATE TRIGGER close_investigation AFTER UPDATE OF resolved ON calls WHEN NEW.resolved=1
+        BEGIN DELETE FROM notifications WHERE reference=NEW.correlation; END;
+        CREATE TRIGGER forget_review AFTER DELETE ON approvals
+        BEGIN DELETE FROM notifications WHERE reference=OLD.id; END;
+        CREATE TRIGGER forget_dispatch AFTER DELETE ON calls
+        BEGIN DELETE FROM notifications WHERE reference=OLD.correlation AND kind='call.unresolved'; END;
         """
     ];
 }

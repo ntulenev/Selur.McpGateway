@@ -18,7 +18,7 @@ public sealed class RegistryTests : ICurrentOperator
         var protection = new EphemeralDataProtectionProvider();
         try
         {
-            var database = new Database(options);
+            var database = new Database(options, Options.Create(new NotificationOptions()));
             var store = new Registry(database, protection, this, TimeProvider.System);
             var service = new Service(new("jira"), new(new Uri("http://localhost/mcp")));
             var tool = new ToolDefinition(new(service.Id, new("read")), "Read", "{}", [], []);
@@ -34,7 +34,7 @@ public sealed class RegistryTests : ICurrentOperator
             var clock = new TestClock();
             var expires = clock.Now.AddHours(1);
             store.Assign(assignment with { Expires = expires }, true);
-            var reopened = new Registry(new Database(options), protection, this, clock);
+            var reopened = new Registry(new Database(options, Options.Create(new NotificationOptions())), protection, this, clock);
             Assert.Single(reopened.Read().Effective(assignment.Agent));
             clock.Now = expires;
             Assert.Empty(reopened.Read().Effective(assignment.Agent));

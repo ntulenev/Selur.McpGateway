@@ -74,3 +74,72 @@ individual waiting request with `GET /api/approvals/{reference}` or record a dec
 Link to `/#approvals?reference=<id>` or `/#audit?reference=<id>` using a 32-character lowercase
 hexadecimal reference. The console requires sign-in. Opening a link makes no changes. The server
 checks permission and the current review again on submission.
+
+### Webhook receiver
+
+Delivery is off by default. Configure `Notifications__Endpoint` on the host and restart. Use a trusted,
+access-controlled HTTPS endpoint. HTTP is allowed only on loopback. URLs with credentials, queries
+or fragments are rejected. Selur sends unsigned JSON POST requests without authorization headers,
+cookies or redirects. Treat each notification as a prompt to inspect Selur. Never automate a decision
+from this payload.
+
+```json
+{
+  "eventId": "cd36f618280a4d6db601ff363fd883a7",
+  "type": "review.pending",
+  "reference": "607cc0f06a12404da2d892815bc04675"
+}
+```
+
+| Event | When queued | Console route |
+| --- | --- | --- |
+| `review.pending` | A new request awaits a decision | `/#approvals?reference=<reference>` |
+| `review.expiring` | Scheduled with the request, due two minutes before expiry | `/#approvals?reference=<reference>` |
+| `call.unresolved` | A permitted call needs investigation, including after interrupted dispatch | `/#audit?reference=<reference>` |
+
+Build links from the trusted console origin. A notification grants no access. Each event has its own
+ID across retries and restarts. Deduplicate by `eventId` and return a 2xx response after acceptance.
+Selur waits up to five seconds per attempt. It reserves at most five attempts with minimum intervals
+of 2, 4, 8 and 16 seconds between starts. A crash can consume an attempt without a delivery.
+A receiver outage cannot block dispatch on network I/O. Timely or exactly-once delivery is not guaranteed.
+
+Only new events generated while enabled enter the queue. Changing the endpoint isolates earlier events.
+Restoring the original endpoint resumes eligible retries. Expired, superseded or decided requests and
+closed investigations are skipped. The receiver can still see an event already in flight.
+**Metrics → Notification delivery** and `GET /api/deliveries` show scheduled, unconfirmed and exhausted
+events for the active receiver while the underlying item needs attention. Reservations count before the
+HTTP request, so a final attempt can appear exhausted until acknowledged. After five attempts, check
+the receiver and use the console queues directly. Restarting does not reset attempts.
+
+## Verification through 1.5.0
+
+The [Windows reference host](pilot.md) ran the synthetic pilot for each minor release. Each mixed
+workload issued 50 reads and 50 writes through four clients. Each upgrade and rollback included an
+authenticated read. The recovery column shows the longest observed time for either direction across
+the two baselines. All listed workloads completed without unexpected errors or extra dispatches.
+
+| Release | Mixed p95 from previous stable | Mixed p95 from 1.0.0 | Paired MCP overhead p95 | Longest recovery |
+| --- | ---: | ---: | ---: | ---: |
+| 1.1.0 | 32.23 ms | Same baseline | 10.437 ms | 1,497 ms |
+| 1.2.0 | 18.36 ms | 20.38 ms | 10.288 ms | 1,770 ms |
+| 1.3.0 | 24.33 ms | 25.69 ms | 11.102 ms | 1,322 ms |
+| 1.4.0 | 22.20 ms | 20.68 ms | 10.243 ms | 1,534 ms |
+| 1.5.0 | 95.47 ms | 33.63 ms | 16.470 ms | 3,802 ms |
+
+The 1.5.0 result from 1.4.0 approached the 100 ms mixed p95 budget. A repeat with the same binaries
+measured 35.41 ms p95 with zero errors and no extra calls. These are local observations with synthetic destinations and the webhook disabled.
+Use your own workload to size a deployment. The [client matrix](pilot.md#client-matrix) also checked
+Codex app-server and Selkie inspector discovery, execution and denial after revocation.
+
+Run `dotnet test src/Gateway.Tests -c Release --filter Category=Measurement --logger "console;verbosity=detailed"`
+to repeat the [latency tests](../src/Gateway.Tests/LatencyTests.cs). The MCP overhead is the p95
+of 200 paired differences after 20 warm-ups. On 1.5.0, separate loopback REST runs measured
+12.673 ms p95 for a summary and 11.818 ms p95 for an approved transition. Each used 50 serial
+dispatches after five warm-ups. Transition timing excludes the initial review request and decision.
+Each approved call produced one distinct effect at the synthetic destination.
+
+The [notification tests](../src/Gateway.Tests/NotificationTests.cs) disconnected a local HTTP receiver,
+continued an independent read, restarted the gateway and checked the same ID on redelivery.
+They also checked stale review rejection, destination isolation, payload fields and the retry ceiling.
+The [transition test](../src/Gateway.Tests/TransitionTests.cs) raced two retries against one approval
+and checked a lost response after restart. Verify real destination behavior before enabling these pilots.

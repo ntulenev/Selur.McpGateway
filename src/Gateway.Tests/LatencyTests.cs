@@ -1,6 +1,15 @@
 using System.Diagnostics;
 
+using System.Net.Http.Json;
+
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+
 using ModelContextProtocol.Client;
+
+using Selur.McpGateway.Transport.Contracts;
 
 using Xunit.Abstractions;
 
@@ -53,6 +62,80 @@ public sealed class LatencyTests
         var delta = mediated.Zip(baseline, (via, plain) => via - plain);
         _output.WriteLine($"Pairs {SAMPLES}, warmup {WARMUP}, p95 in ms");
         _output.WriteLine($"Direct {P95(baseline):F3}, gateway {P95(mediated):F3}, paired overhead {P95(delta):F3}");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    [Trait("Category", "Measurement")]
+    public async Task MeasureOpenApiDispatchesAsync(bool write)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Logging.ClearProviders();
+        await using var rest = builder.Build();
+        var key = Guid.NewGuid().ToString("N");
+        var effects = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
+        var requests = 0;
+        var operation = write ? "transition" : "summary";
+        rest.Run(async context =>
+        {
+            Interlocked.Increment(ref requests);
+            Assert.Equal("Bearer " + key, context.Request.Headers.Authorization.ToString());
+            Assert.Equal("/projects/CORE/" + operation, context.Request.Path);
+            Assert.Equal(write ? "POST" : "GET", context.Request.Method);
+            if (write)
+            {
+                var id = context.Request.Headers["Idempotency-Key"].ToString();
+                Assert.True(Guid.TryParseExact(id, "N", out _));
+                Assert.True(effects.TryAdd(id, true));
+                await context.Request.Body.CopyToAsync(Stream.Null);
+            }
+            await context.Response.WriteAsJsonAsync(new { project = "CORE", status = "Done", openCount = 5 });
+        });
+        await rest.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = host.Admin.Create(new("worker"));
+        using var op = host.Client(host.OperatorToken);
+        var fixture = write ? File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "transition.json")) : RestTests.Fixture;
+        var input = new ImportRequest(fixture, "tracker", rest.Urls.Single(), operation, "project",
+            write ? ["status"] : ["project", "openCount"], key, host.Admin.Read().Revision)
+        { ConfirmWrite = write };
+        using var import = await op.PostAsJsonAsync("/api/openapi", input);
+        import.EnsureSuccessStatusCode();
+        host.Admin.Allow(new("dev"), new(new("tracker"), new(operation)), write ? [new(new("status"), ["Done"])] : []);
+        host.Admin.Assign(new(new("worker"), new("dev"), new("CORE")), true);
+        await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
+        var arguments = new Dictionary<string, object?> { ["project"] = "CORE" };
+        if (write)
+        {
+            arguments.Add("status", "Done");
+        }
+        const int WARMUP = 5;
+        const int SAMPLES = 50;
+        var times = new List<double>();
+        var tool = "tracker__" + operation;
+        for (var index = -WARMUP; index < SAMPLES; index++)
+        {
+            if (write)
+            {
+                Assert.True((await client.CallToolAsync(tool, arguments)).IsError);
+                var approval = Assert.Single(host.Admin.Waiting(false));
+                host.Admin.Decide(Guid.Parse(approval.Id), true, "Verified");
+            }
+            var start = Stopwatch.GetTimestamp();
+            var response = await client.CallToolAsync(tool, arguments);
+            var elapsed = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            Assert.NotEqual(true, response.IsError);
+            if (index >= 0)
+            {
+                times.Add(elapsed);
+            }
+        }
+        Assert.Equal(SAMPLES + WARMUP, requests);
+        Assert.Equal(write ? requests : 0, effects.Count);
+        _output.WriteLine($"OpenAPI {operation}, {SAMPLES} dispatches, warmup {WARMUP}, p95 {P95(times):F3} ms");
     }
 
     private static double P95(IEnumerable<double> values)

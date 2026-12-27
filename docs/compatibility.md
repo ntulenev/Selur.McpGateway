@@ -48,9 +48,11 @@ The response to an invalid credential is HTTP 401. Insufficient permission retur
 | GET `/state` | Accounts, suspension, sources, tools, grants, assignments and usage |
 | GET `/audit?before=123&query=CORE` | Up to 200 rows, newest first. Both parameters are optional. Search agent, qualified tool or correlation ID. Use the last sequence as the exclusive next cursor. |
 | GET `/metrics`, `/operators`, `/changes`, `/approvals` | Service aggregates, named operators, recent changes and redacted review records |
+| GET `/audit?unresolved=true`, `/audit/{correlation}` | Open investigations and individual timelines |
+| GET `/alerts`, `/approvals?expiring=true`, `/deliveries` | Actionable counts, expiring requests and current webhook delivery status. Use `expiring=false` for all waiting requests. |
 | POST `/preview` | Supply agent, qualified tool and arguments. Only the access policy is simulated. |
 
-Reviewers and administrators can POST `/approvals/{id}` with an `approve` Boolean and a reason from
+Reviewers and administrators can GET a waiting request at `/approvals/{id}` and POST `/approvals/{id}` with an `approve` Boolean and a reason from
 `Verified`, `Scheduled change`, `Outside scope` or `Insufficient evidence`. The reference expires on
 policy change, permission expiry or the ten-minute deadline, whichever comes first.
 
@@ -63,6 +65,11 @@ The remaining routes require Administrator. See the [request types](../src/Trans
 | Agents | POST `/agents`, `/agents/{agent}/rotate`, `/agents/{agent}/suspension/{bool}`, `/agents/{agent}/budget/{limit}`. DELETE `/agents/{agent}`. |
 | Services | POST `/services`, `/refresh`, `/services/{source}/compare`, `/services/{source}/suspension/{bool}`, `/services/{source}/capacity/{limit}`. DELETE `/services/{source}`. |
 | Policy | POST `/assign`, `/revoke`, `/grant`, `/deny` or `/review`. Use an ISO 8601 UTC timestamp for optional `expires`. Assignment and grant updates replace the prior rule. |
+| OpenAPI | POST `/openapi/inspect`, `/openapi/preview` and `/openapi` for an explicitly selected operation. |
+| Drafts | POST `/drafts`, `/drafts/{id}/test`, `/drafts/{id}/publish` and `/drafts/{id}/reverse`. |
+| Investigations | POST `/audit/{correlation}/lookup` to check a transition or `/audit/{correlation}/findings` to append evidence. |
+
+The [minor release notes](releases-1.x.md) include sample payloads, required permissions and retry limits.
 
 Account creation and agent rotation return the token once. Keep tokens out of URLs and request logs.
 An operator cannot revoke their own named identity. Use the [bootstrap recovery procedure](../README.md#named-operators)

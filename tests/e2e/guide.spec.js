@@ -73,6 +73,10 @@ test("backoffice guide shows effective access and the difference between denials
   await page.setViewportSize({ width: 1360, height: 850 });
   for (const name of ["Operators", "Approvals", "Metrics"]) {
     await nav(name);
+    if (name === "Metrics")
+      await expect(
+        page.getByText("Operator webhook", { exact: true }),
+      ).toBeVisible();
     await capture(name.toLowerCase());
   }
   await nav("Audit log");

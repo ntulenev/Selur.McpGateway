@@ -45,6 +45,17 @@ public static class Composition
                 "Set Operator__Token to a random token of at least 32 printable characters.").ValidateOnStart();
         const int retentionLimit = 36500;
         services.AddHostedService<AuditMaintenance>();
+        services.AddOptions<NotificationOptions>().BindConfiguration(NotificationOptions.SECTION)
+            .Validate(o => o.IsValid(), "Use HTTPS or loopback HTTP without credentials, query or fragment.")
+            .ValidateOnStart();
+        services.AddSingleton<NotificationQueue>();
+        services.AddSingleton<INotificationQueue>(s => s.GetRequiredService<NotificationQueue>());
+        services.AddSingleton<IDeliveryMonitor>(s => s.GetRequiredService<NotificationQueue>());
+        const int webhookTimeoutSeconds = 5;
+        services.AddHttpClient(WebhookWorker.CLIENT, c => c.Timeout = TimeSpan.FromSeconds(webhookTimeoutSeconds))
+            .RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
+                () => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
+        services.AddHostedService<WebhookWorker>();
         services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SECTION)
             .Validate(o => o.RetentionDays is >= 0 and <= retentionLimit, "Invalid retention period.")
             .Validate(o => o.KeyRing == null || Path.IsPathFullyQualified(o.KeyRing), "Set an absolute key ring path.")

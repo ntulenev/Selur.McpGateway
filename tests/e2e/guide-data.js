@@ -111,6 +111,7 @@ export const operations = {
     ][index],
     expires: new Date(Date.UTC(2026, 11, 27, 9, 48 - index * 13)).toISOString(),
   })),
+  deliveries: { enabled: true, scheduled: 1, retrying: 1, exhausted: 0 },
   metrics: [
     { source: "git", calls: 165, failures: 1, averageMs: 41.78 },
     { source: "jira", calls: 480, failures: 6, averageMs: 18.37 },
