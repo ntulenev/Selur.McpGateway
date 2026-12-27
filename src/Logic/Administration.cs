@@ -168,6 +168,11 @@ public sealed class Administration : IAdministration, IAgentIdentity
             ?? throw new ConflictException("Unknown service.");
         var catalog = await _servers.DiscoverAsync(service, _secrets.Get(service), cancellationToken)
             .ConfigureAwait(false);
+        return Differences(current, source, catalog);
+    }
+
+    private static CatalogChange[] Differences(DirectorySnapshot current, SourceId source, ImmutableArray<ToolDefinition> catalog)
+    {
         var prior = current.Tools.Where(t => t.Id.Source == source).ToDictionary(t => t.Id);
         var result = new List<CatalogChange>();
         foreach (var item in catalog)
@@ -253,6 +258,42 @@ public sealed class Administration : IAdministration, IAgentIdentity
 
     /// <inheritdoc/>
     public PolicySuite SaveSuite(PolicySuite suite) => _registry.SaveSuite(suite);
+
+    /// <inheritdoc/>
+    public CatalogStatus Monitor(SourceId source) => _registry.Monitor(source);
+
+    /// <inheritdoc/>
+    public void Schedule(SourceId source, int minutes) => _registry.Schedule(source, minutes);
+
+    /// <inheritdoc/>
+    public async Task<bool> CheckNextAsync(CancellationToken token)
+    {
+        var job = _registry.ReserveComparison();
+        if (job == null)
+        {
+            return false;
+        }
+        CatalogChange[]? changes = null;
+        try
+        {
+            var state = Read();
+            if (state.Revision == job.Revision &&
+                state.Services.SingleOrDefault(s => s.Id == job.Source) is { Disabled: false, Binding: null } service)
+            {
+                var tools = await _servers.DiscoverAsync(service, _secrets.Get(service), token).ConfigureAwait(false);
+                changes = Differences(state, job.Source, tools);
+            }
+        }
+        catch (Exception error) when (error is ServiceException or CryptographicException or ConflictException)
+        {
+            // Preserve the last successful observation. No upstream text belongs in storage.
+        }
+        finally
+        {
+            _registry.FinishComparison(job, changes);
+        }
+        return true;
+    }
 
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));

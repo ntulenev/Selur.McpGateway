@@ -332,4 +332,31 @@ public interface IAdministration
     /// The proposed examples and observed revision.
     /// </param>
     PolicySuite SaveSuite(PolicySuite suite);
+
+    /// <summary>
+    /// Reads the latest scheduled discovery result.
+    /// </summary>
+    /// <param name="source">
+    /// The MCP source.
+    /// </param>
+    CatalogStatus Monitor(SourceId source);
+
+    /// <summary>
+    /// Sets or disables periodic comparison for a trusted MCP source.
+    /// </summary>
+    /// <param name="source">
+    /// The MCP source.
+    /// </param>
+    /// <param name="minutes">
+    /// The interval in minutes, or zero to stop.
+    /// </param>
+    void Schedule(SourceId source, int minutes);
+
+    /// <summary>
+    /// Compares one due source without changing the catalog.
+    /// </summary>
+    /// <param name="token">
+    /// Signals host shutdown.
+    /// </param>
+    Task<bool> CheckNextAsync(CancellationToken token);
 }

@@ -196,6 +196,12 @@ public sealed class Database : IDatabase
             actor TEXT NOT NULL, saved INTEGER NOT NULL, PRIMARY KEY(name,version));
         CREATE VIEW current_suites AS SELECT * FROM policy_suites s
             WHERE version=(SELECT max(version) FROM policy_suites WHERE name=s.name);
+        """,
+        """
+        CREATE TABLE catalog_checks(source TEXT PRIMARY KEY REFERENCES services(id) ON DELETE CASCADE,
+            minutes INTEGER NOT NULL, due INTEGER NOT NULL, ticket TEXT, attempted INTEGER, succeeded INTEGER,
+            failed INTEGER NOT NULL DEFAULT 0, differences TEXT, observed INTEGER, actor TEXT NOT NULL);
+        CREATE INDEX catalog_due ON catalog_checks(due);
         """
     ];
 }
