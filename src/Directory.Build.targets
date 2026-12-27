@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Analyzers'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Analyzers/Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <CompilerVisibleProperty Include="IsTestProject" />
+  </ItemGroup>
+</Project>
