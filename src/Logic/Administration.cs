@@ -98,7 +98,7 @@ public sealed class Administration : IAdministration, IAgentIdentity
     {
         var service = Read().Services.SingleOrDefault(s => s.Id == source)
             ?? throw new ConflictException("Unknown source.");
-        var key = replacement ?? _secrets.Get(source);
+        var key = replacement ?? _secrets.Get(service);
         var tools = await _servers.DiscoverAsync(service, key, cancellationToken).ConfigureAwait(false);
         _registry.Save(service, key, tools, true);
     }
@@ -166,7 +166,7 @@ public sealed class Administration : IAdministration, IAgentIdentity
         var current = Read();
         var service = current.Services.SingleOrDefault(s => s.Id == source)
             ?? throw new ConflictException("Unknown service.");
-        var catalog = await _servers.DiscoverAsync(service, _secrets.Get(service.Id), cancellationToken)
+        var catalog = await _servers.DiscoverAsync(service, _secrets.Get(service), cancellationToken)
             .ConfigureAwait(false);
         var prior = current.Tools.Where(t => t.Id.Source == source).ToDictionary(t => t.Id);
         var result = new List<CatalogChange>();

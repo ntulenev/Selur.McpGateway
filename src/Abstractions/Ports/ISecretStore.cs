@@ -10,8 +10,8 @@ public interface ISecretStore
     /// <summary>
     /// Retrieves the credential for one destination.
     /// </summary>
-    /// <param name="source">
+    /// <param name="service">
     /// The registered service.
     /// </param>
-    ServiceKey Get(SourceId source);
+    ServiceKey Get(Service service);
 }

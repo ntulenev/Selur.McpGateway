@@ -18,7 +18,7 @@ internal sealed class GatewayHost : IAsyncDisposable
             $"--Storage:KeyRing={_directory.FullName}/keys","--urls=http://127.0.0.1:0",
             $"--Operator:Token={OperatorToken}", $"--Storage:Path={_directory.FullName}/state.db",
             "--Downstream:Timeout=00:00:02", "--Logging:LogLevel:Default=Warning",
-            "--Logging:LogLevel:Microsoft.Hosting.Lifetime=Information"]);
+            "--Logging:LogLevel:Microsoft.Hosting.Lifetime=Information"], Clock);
         _app.Services.GetRequiredService<ILoggerFactory>().AddProvider(Logs);
         await _app.StartAsync();
     }
@@ -94,6 +94,7 @@ internal sealed class GatewayHost : IAsyncDisposable
 
     internal T Resolve<T>() where T : notnull => _app.Services.GetRequiredService<T>();
 
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
     internal IAdministration Admin => _app.Services.GetRequiredService<IAdministration>();
     internal Uri Endpoint => new(_app.Urls.Single() + "/mcp");
     internal string OperatorToken { get; } = Guid.NewGuid().ToString("N");

@@ -65,7 +65,6 @@ public sealed class Gateway : IGateway
             return new("Access denied.", true);
         }
         var service = directory.Services.Single(s => s.Id == tool.Id.Source);
-        var key = _secrets.Get(service.Id);
         var ordered = arguments.OrderBy(a => a.Name.Value, StringComparer.Ordinal).ToArray();
         var fingerprint = tool.Review ? Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new { agent.Value, name, tool.Schema, directory.Revision, ordered }))) : null;
@@ -79,12 +78,13 @@ public sealed class Gateway : IGateway
         var outcome = "Failed";
         try
         {
+            var key = _secrets.Get(service);
             var reply = await _servers.InvokeAsync(service, key, tool, arguments, cancellationToken)
                 .ConfigureAwait(false);
             outcome = reply.Withheld ? "Response withheld" : reply.Failed ? "Failed" : "Succeeded";
             return reply;
         }
-        catch (ServiceException)
+        catch (Exception exception) when (exception is ServiceException or CryptographicException)
         {
             return new("Service unavailable.", true);
         }

@@ -8,6 +8,43 @@ namespace Selur.McpGateway.Gateway.Tests;
 public sealed class ApprovalTests
 {
     [Fact]
+    public async Task ChangedArgumentsExpiryAndRediscoveryRequireNewApprovalAsync()
+    {
+        var clock = new TestClock();
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost { Clock = clock };
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        host.Admin.Allow(new("reporting"), new(new("jira"), new("transition")), [new(new("status"), [])]);
+        host.Admin.Review(new(new("jira"), new("transition")), true);
+        await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
+        var before = jira.Requests;
+        async Task AttemptAsync(string status)
+        {
+            var reply = await client.CallToolAsync("jira__transition",
+                new Dictionary<string, object?> { ["project"] = "CORE", ["status"] = status });
+            Assert.True(reply.IsError);
+        }
+
+        await AttemptAsync("private-write-marker");
+        var first = host.Admin.Approvals().Single();
+        host.Admin.Decide(Guid.Parse(first.Id), true, "Verified");
+        await AttemptAsync("Different");
+        Assert.Equal(2, host.Admin.Approvals().Length);
+        clock.Now = first.Expires;
+        await AttemptAsync("private-write-marker");
+        Assert.Equal(before, jira.Requests);
+        host.AssertNotPersisted("private-write-marker");
+        host.Admin.Decide(Guid.Parse(host.Admin.Approvals()[0].Id), true, "Verified");
+        jira.Revision = "New definition";
+        await host.Admin.RefreshAsync(new("jira"), null, default);
+        before = jira.Requests;
+        await AttemptAsync("private-write-marker");
+        Assert.Equal(before, jira.Requests);
+    }
+
+    [Fact]
     public async Task ReviewsOneExactCallAndInvalidatesStaleApprovalsAsync()
     {
         await using var jira = new SyntheticService("jira");

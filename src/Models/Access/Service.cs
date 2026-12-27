@@ -22,4 +22,9 @@ public sealed record Service(
     /// Gets the time of the last successful catalog update.
     /// </summary>
     public DateTimeOffset? Discovered { get; init; }
+
+    /// <summary>
+    /// Gets the observed policy revision for optimistic concurrency during discovery.
+    /// </summary>
+    public long? Revision { get; init; }
 }
