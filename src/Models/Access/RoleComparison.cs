@@ -37,15 +37,23 @@ public sealed record RoleComparison(
     {
         if (!Current || Revision != revision)
             throw new ConflictException("Compare the current baseline again.");
-        if (keys.IsDefaultOrEmpty || keys.Length > PolicyDraft.MAX_EDITS || keys.Distinct().Count() != keys.Length)
+        if (keys.IsDefaultOrEmpty || keys.Length > PolicyDraft.MAX_EDITS ||
+            keys.Distinct().Count() != keys.Length)
             throw new ArgumentException("Select up to 32 changes.");
         var edits = ImmutableArray.CreateBuilder<PolicyEdit>();
         foreach (var key in keys)
         {
-            var diff = Differences.SingleOrDefault(d => d.Observed.Edit.Key == key && d.CanCorrect)
-                ?? throw new ConflictException("A selected change is unavailable or requires manual review.");
-            var edit = diff.Expected?.Point.Edit ?? diff.Observed.Edit with { Enabled = false, Origin = null };
-            edits.Add(edit with { Correction = new(Baseline.Name, Baseline.Version, diff.Observed) });
+            var diff = Differences.SingleOrDefault(d =>
+                d.Observed.Edit.Key == key && d.CanCorrect)
+                ?? throw new ConflictException(
+                    "A selected change is unavailable or requires manual review.");
+            var edit = diff.Expected?.Point.Edit ??
+                diff.Observed.Edit with { Enabled = false, Origin = null };
+            edits.Add(edit with
+            {
+                Correction = new(Baseline.Name,
+                Baseline.Version, diff.Observed)
+            });
         }
         return edits.ToImmutable();
     }

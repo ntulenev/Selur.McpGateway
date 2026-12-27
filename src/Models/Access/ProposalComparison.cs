@@ -37,7 +37,8 @@ public sealed record ProposalComparison(
         ArgumentNullException.ThrowIfNull(proposal);
         ArgumentNullException.ThrowIfNull(workspace);
         var current = proposal.Plan.Edits.Select(workspace.Capture).ToImmutableArray();
-        var conflicts = proposal.Plan.Original.Where((p, index) => !p.Matches(current[index])).Select(p => p.Edit.Key);
+        var conflicts = proposal.Plan.Original.Where((p, index) =>
+            !p.Matches(current[index])).Select(p => p.Edit.Key);
         return new(proposal, workspace.Directory.Revision, current, [.. conflicts]);
     }
 
@@ -53,9 +54,13 @@ public sealed record ProposalComparison(
     /// <param name="omit">
     /// Targets the author wants to leave untouched.
     /// </param>
-    public ImmutableArray<PolicyEdit> Resolve(long revision, ImmutableArray<string> apply, ImmutableArray<string> omit)
+    public ImmutableArray<PolicyEdit> Resolve(
+        long revision,
+        ImmutableArray<string> apply,
+        ImmutableArray<string> omit)
     {
-        if (Revision != revision || apply.IsDefault || omit.IsDefault || apply.Intersect(omit).Any())
+        if (Revision != revision || apply.IsDefault ||
+            omit.IsDefault || apply.Intersect(omit).Any())
             throw new ConflictException("Refresh and compare the latest proposal.");
         var edits = ImmutableArray.CreateBuilder<PolicyEdit>();
         for (var index = 0; index < Current.Length; index++)
@@ -64,9 +69,12 @@ public sealed record ProposalComparison(
             if (omit.Contains(edit.Key))
                 continue;
             var original = Proposal.Plan.Original[index];
-            if (original.Registration != Current[index].Registration || Current[index].Registration == null ||
+            if (original.Registration != Current[index].Registration ||
+                Current[index].Registration == null ||
                 original.Controls != Current[index].Controls)
-                throw new ConflictException($"Registration or controls changed for {edit.Target}. Omit it and stage a new change.");
+                throw new ConflictException(
+                    $"Registration or controls changed for {edit.Target}." +
+                    " Omit it and stage a new change.");
             if (Conflicts.Contains(edit.Key) && !apply.Contains(edit.Key))
                 throw new ConflictException($"Resolve the change to {edit.Target}.");
             edits.Add(edit);

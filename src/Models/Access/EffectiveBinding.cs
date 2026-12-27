@@ -15,7 +15,8 @@ internal sealed record EffectiveBinding(Assignment Assignment, Grant Grant)
     /// Gets the access report label shared by overlapping roles.
     /// </summary>
     internal string Scope =>
-        $"{Assignment.Agent.Value} / {Assignment.Project.Value} / {Grant.Tool.Id.Qualified}";
+        $"{Assignment.Agent.Value} / {Assignment.Project.Value}" +
+        $" / {Grant.Tool.Id.Qualified}";
 
     /// <summary>
     /// Compares decisions within the same scope regardless of rule ordering.

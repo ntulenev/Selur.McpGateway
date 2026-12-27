@@ -35,7 +35,9 @@ public sealed record PolicyPoint(
     public bool Matches(PolicyPoint current)
     {
         ArgumentNullException.ThrowIfNull(current);
-        return Registration != null && Registration == current.Registration && Edit.Key == current.Edit.Key &&
-            Version == current.Version && Generation == current.Generation && Controls == current.Controls;
+        return Registration != null && Registration == current.Registration &&
+            Edit.Key == current.Edit.Key &&
+            Version == current.Version && Generation == current.Generation &&
+                Controls == current.Controls;
     }
 }

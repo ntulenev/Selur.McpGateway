@@ -45,7 +45,8 @@ public sealed class NotificationOptions
     /// Gets the opaque routing key used to isolate events across host changes.
     /// </summary>
     internal string? Destination => Endpoint == null ? null :
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(new Uri(Endpoint).AbsoluteUri)));
+        Convert.ToHexString(SHA256
+            .HashData(Encoding.UTF8.GetBytes(new Uri(Endpoint).AbsoluteUri)));
 
     /// <summary>
     /// Names the host settings section.

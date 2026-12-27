@@ -29,5 +29,6 @@ public sealed record SourceId
     /// </summary>
     public string Value { get; }
 
-    private static readonly Regex _format = new(@"\A[a-z][a-z0-9-]{0,30}\z", RegexOptions.CultureInvariant);
+    private static readonly Regex _format = new(@"\A[a-z][a-z0-9-]{0,30}\z",
+        RegexOptions.CultureInvariant);
 }

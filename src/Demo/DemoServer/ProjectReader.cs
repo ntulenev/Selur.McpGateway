@@ -25,7 +25,8 @@ internal sealed class ProjectReader(string description, string answer)
     /// <param name="cancellationToken">
     /// The caller's cancellation token.
     /// </param>
-    internal ValueTask<ListToolsResult> ListAsync(RequestContext<ListToolsRequestParams> request,
+    internal ValueTask<ListToolsResult> ListAsync(
+        RequestContext<ListToolsRequestParams> request,
         CancellationToken cancellationToken) =>
         ValueTask.FromResult(new ListToolsResult
         {
@@ -52,17 +53,20 @@ internal sealed class ProjectReader(string description, string answer)
     /// <param name="cancellationToken">
     /// The caller's cancellation token.
     /// </param>
-    internal ValueTask<CallToolResult> ReadAsync(RequestContext<CallToolRequestParams> request,
+    internal ValueTask<CallToolResult> ReadAsync(
+        RequestContext<CallToolRequestParams> request,
         CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _calls);
         var valid = request.Params is { Name: TOOL, Arguments: { Count: 1 } arguments } &&
-            arguments.TryGetValue("project", out var project) && project.ValueKind == JsonValueKind.String &&
+            arguments.TryGetValue("project", out var project) &&
+                project.ValueKind == JsonValueKind.String &&
             project.GetString() == "CORE";
         return ValueTask.FromResult(new CallToolResult
         {
             IsError = !valid,
-            Content = [new TextContentBlock { Text = valid ? answer : "Unknown project or tool." }]
+            Content = [new TextContentBlock { Text =
+                valid ? answer : "Unknown project or tool." }]
         });
     }
 

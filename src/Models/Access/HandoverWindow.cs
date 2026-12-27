@@ -17,7 +17,8 @@ public sealed record HandoverWindow(
     /// </param>
     public void Validate(DateTimeOffset now)
     {
-        if (Until.ToUnixTimeMilliseconds() <= now.ToUnixTimeMilliseconds() || Until > now.AddDays(1))
+        if (Until.ToUnixTimeMilliseconds() <= now.ToUnixTimeMilliseconds() ||
+            Until > now.AddDays(1))
         {
             throw new ArgumentException("Choose a future deadline within 24 hours.");
         }

@@ -52,7 +52,8 @@ public sealed class AccountStore : IAccountStore
         var now = _clock.GetUtcNow().ToUnixTimeMilliseconds();
         var match = tx.Query("""
             UPDATE agents SET last_used=CASE WHEN digest=$p0 THEN $p1 ELSE last_used END,
-                previous_used=CASE WHEN previous_digest=$p0 THEN $p1 ELSE previous_used END
+                previous_used=CASE
+                WHEN previous_digest=$p0 THEN $p1 ELSE previous_used END
             WHERE suspended=0 AND (digest=$p0 OR (previous_digest=$p0 AND retire_at>$p1))
             RETURNING id
             """, r => new AgentId(r.GetString(0)), digest, now).SingleOrDefault();
@@ -75,7 +76,8 @@ public sealed class AccountStore : IAccountStore
     public void Remove(AgentId agent)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _writer.Write("Remove agent", agent.Value, tx => tx.Execute("DELETE FROM agents WHERE id=$p0", agent.Value));
+        _writer.Write("Remove agent", agent.Value,
+            tx => tx.Execute("DELETE FROM agents WHERE id=$p0", agent.Value));
     }
 
     /// <inheritdoc/>
@@ -85,14 +87,17 @@ public sealed class AccountStore : IAccountStore
     /// <inheritdoc/>
     public void Rotate(AgentId agent, string digest) =>
         UpdateAgent(agent, """
-            UPDATE agents SET digest=$p1,credential=lower(hex(randomblob(16))),last_used=NULL,
-                previous_id=NULL,previous_digest=NULL,previous_used=NULL,retire_at=NULL WHERE id=$p0
+            UPDATE agents
+            SET digest=$p1,credential=lower(hex(randomblob(16))),last_used=NULL,
+                previous_id=NULL,previous_digest=NULL,previous_used=NULL,retire_at=NULL
+                WHERE id=$p0
             """, digest);
 
     private void UpdateAgent(AgentId agent, string statement, object value)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        var action = value is bool suspended ? suspended ? "Suspend agent" : "Resume agent" : "Rotate token";
+        var action = value is bool suspended ? suspended
+            ? "Suspend agent" : "Resume agent" : "Rotate token";
         _writer.Write(action, agent.Value, tx =>
         {
             if (tx.Execute(statement, agent.Value, value) == 0)
@@ -118,7 +123,8 @@ public sealed class AccountStore : IAccountStore
         ArgumentNullException.ThrowIfNull(id);
         _writer.Write("Revoke operator", id.Value, tx =>
     {
-        if (_actor.Name == id.Value || tx.Execute("DELETE FROM operators WHERE id=$p0", id.Value) == 0)
+        if (_actor.Name == id.Value ||
+            tx.Execute("DELETE FROM operators WHERE id=$p0", id.Value) == 0)
         {
             throw new ConflictException("Choose another active operator.");
         }
@@ -130,7 +136,9 @@ public sealed class AccountStore : IAccountStore
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        return tx.Query("SELECT id,permission,registration FROM operators WHERE digest=$p0", ReadOperator, digest).SingleOrDefault();
+        return tx.Query(
+            "SELECT id,permission,registration FROM operators WHERE digest=$p0",
+            ReadOperator, digest).SingleOrDefault();
     }
 
     /// <inheritdoc/>
@@ -138,17 +146,20 @@ public sealed class AccountStore : IAccountStore
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        return tx.Query("SELECT id,permission,registration FROM operators ORDER BY id", ReadOperator);
+        return tx.Query("SELECT id,permission,registration FROM operators ORDER BY id",
+            ReadOperator);
     }
 
-    private static OperatorAccount ReadOperator(SqliteDataReader row) => new(new(row.GetString(0)), row.GetString(1))
-    { Registration = (string)row["registration"] };
+    private static OperatorAccount ReadOperator(SqliteDataReader row) =>
+        new(new(row.GetString(0)), row.GetString(1))
+        { Registration = (string)row["registration"] };
 
     /// <inheritdoc/>
     public void Budget(AgentId agent, int limit)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _writer.SetLimit("Agent budget", agent.Value, limit, "UPDATE agents SET budget=$p0 WHERE id=$p1");
+        _writer.SetLimit("Agent budget", agent.Value, limit,
+            "UPDATE agents SET budget=$p0 WHERE id=$p1");
     }
 
     /// <inheritdoc/>
@@ -158,15 +169,18 @@ public sealed class AccountStore : IAccountStore
         ArgumentNullException.ThrowIfNull(window);
         ArgumentException.ThrowIfNullOrWhiteSpace(digest);
         var id = Guid.NewGuid().ToString("N");
-        _writer.Write("Start token handover", $"{agent.Value}/{id} until {window.Until:O}", tx =>
+        _writer.Write("Start token handover",
+            $"{agent.Value}/{id} until {window.Until:O}", tx =>
         {
             var now = _clock.GetUtcNow();
             window.Validate(now);
             if (tx.Execute("""
-                UPDATE agents SET previous_id=credential,previous_digest=digest,previous_used=last_used,
+                UPDATE agents SET previous_id=credential,
+                previous_digest=digest,previous_used=last_used,
                     retire_at=$p1,credential=$p2,digest=$p3,last_used=NULL
                 WHERE id=$p0 AND (retire_at IS NULL OR retire_at<=$p4)
-                """, agent.Value, window.Until.ToUnixTimeMilliseconds(), id, digest, now.ToUnixTimeMilliseconds()) != 1)
+                """, agent.Value, window.Until.ToUnixTimeMilliseconds(),
+                    id, digest, now.ToUnixTimeMilliseconds()) != 1)
             {
                 throw new ConflictException("Unknown agent or handover already active.");
             }
@@ -181,27 +195,34 @@ public sealed class AccountStore : IAccountStore
         using var tx = connection.BeginTransaction(deferred: true);
         var now = _clock.GetUtcNow().ToUnixTimeMilliseconds();
         return tx.Query("""
-            SELECT credential, last_used, previous_id, previous_used, retire_at FROM agents WHERE id=$p0
+            SELECT credential, last_used, previous_id, previous_used, retire_at
+            FROM agents WHERE id=$p0
             """, r => r["retire_at"] is long until && until > now
                 ? new CredentialActivity((string)r["credential"], r["last_used"] as long?,
                     (string)r["previous_id"], r["previous_used"] as long?, until)
-                : new CredentialActivity((string)r["credential"], r["last_used"] as long?, null, null, null),
-            agent.Value).SingleOrDefault() ?? throw new ConflictException("Unknown agent.");
+                : new CredentialActivity((string)r["credential"],
+                    r["last_used"] as long?, null, null, null),
+            agent.Value).SingleOrDefault() ??
+                throw new ConflictException("Unknown agent.");
     }
 
     /// <inheritdoc/>
     public void CloseHandover(AgentId agent, Guid current, bool cancel)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _writer.Write(cancel ? "Cancel token handover" : "Finish token handover", $"{agent.Value}/{current:N}", tx =>
+        _writer.Write(cancel ? "Cancel token handover" : "Finish token handover",
+            $"{agent.Value}/{current:N}", tx =>
         {
             if (tx.Execute("""
-                UPDATE agents SET credential=CASE WHEN $p3 THEN previous_id ELSE credential END,
+                UPDATE agents SET credential=CASE
+                WHEN $p3 THEN previous_id ELSE credential END,
                     digest=CASE WHEN $p3 THEN previous_digest ELSE digest END,
                     last_used=CASE WHEN $p3 THEN previous_used ELSE last_used END,
-                    previous_id=NULL,previous_digest=NULL,previous_used=NULL,retire_at=NULL
+                    previous_id=NULL,previous_digest=NULL,
+                    previous_used=NULL,retire_at=NULL
                 WHERE id=$p0 AND credential=$p1 AND retire_at>$p2
-                """, agent.Value, current.ToString("N"), _clock.GetUtcNow().ToUnixTimeMilliseconds(), cancel) != 1)
+                """, agent.Value, current.ToString("N"),
+                    _clock.GetUtcNow().ToUnixTimeMilliseconds(), cancel) != 1)
             {
                 throw new ConflictException("This handover is no longer active.");
             }

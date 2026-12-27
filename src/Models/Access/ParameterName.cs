@@ -29,5 +29,6 @@ public sealed record ParameterName
     /// </summary>
     public string Value { get; }
 
-    private static readonly Regex _format = new(@"\A[a-zA-Z0-9_][a-zA-Z0-9._-]{0,63}\z", RegexOptions.CultureInvariant);
+    private static readonly Regex _format = new(@"\A[a-zA-Z0-9_][a-zA-Z0-9._-]{0,63}\z",
+        RegexOptions.CultureInvariant);
 }

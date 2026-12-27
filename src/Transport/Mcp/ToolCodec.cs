@@ -23,21 +23,28 @@ public sealed class ToolCodec : IToolCodec
         var schema = tool.InputSchema;
         var description = tool.Description ?? string.Empty;
         if (tool.Name.Contains(key.Value, StringComparison.Ordinal) ||
-            description.Contains(key.Value, StringComparison.Ordinal) || ContainsSecret(schema, key.Value))
+            description.Contains(key.Value, StringComparison.Ordinal) ||
+                ContainsSecret(schema, key.Value))
         {
             throw new ServiceException();
         }
 
-        ImmutableArray<ParameterName> parameters = schema.TryGetProperty("properties", out var properties)
-            ? [.. properties.EnumerateObject().Select(p => new ParameterName(p.Name))] : [];
-        ImmutableArray<ParameterName> required = schema.TryGetProperty("required", out var fields)
-            ? [.. fields.EnumerateArray().Select(p => new ParameterName(p.GetString()!))] : [];
-        if (required.Except(parameters).Any() || parameters.Distinct().Count() != parameters.Length)
+        ImmutableArray<ParameterName> parameters =
+            schema.TryGetProperty("properties", out var properties)
+            ? [.. properties.EnumerateObject()
+                .Select(p => new ParameterName(p.Name))] : [];
+        ImmutableArray<ParameterName> required =
+            schema.TryGetProperty("required", out var fields)
+            ? [.. fields.EnumerateArray().Select(p =>
+                new ParameterName(p.GetString()!))] : [];
+        if (required.Except(parameters).Any() ||
+            parameters.Distinct().Count() != parameters.Length)
         {
             throw new ServiceException();
         }
 
-        return new(new(source, new(tool.Name)), description, schema.GetRawText(), parameters, required);
+        return new(new(source, new(tool.Name)), description,
+            schema.GetRawText(), parameters, required);
     }
 
     /// <inheritdoc/>
@@ -53,7 +60,8 @@ public sealed class ToolCodec : IToolCodec
     /// <param name="fields">
     /// The supplied fields.
     /// </param>
-    internal static ImmutableArray<Argument> ParseFields(IEnumerable<KeyValuePair<string, JsonElement>> fields)
+    internal static ImmutableArray<Argument> ParseFields(
+        IEnumerable<KeyValuePair<string, JsonElement>> fields)
     {
         var inputs = ImmutableArray.CreateBuilder<Argument>();
         try
@@ -99,19 +107,26 @@ public sealed class ToolCodec : IToolCodec
     }
 
     /// <inheritdoc/>
-    public CallToolRequestParams Request(ToolName name, ImmutableArray<Argument> arguments)
+    public CallToolRequestParams Request(
+        ToolName name,
+        ImmutableArray<Argument> arguments)
     {
         ArgumentNullException.ThrowIfNull(name);
         return new()
         {
             Name = name.Value,
-            Arguments = arguments.ToDictionary(a => a.Name.Value, a => a.Kind == TypeCode.String
-                ? JsonSerializer.SerializeToElement(a.Value) : JsonSerializer.Deserialize<JsonElement>(a.Value))
+            Arguments = arguments.ToDictionary(a => a.Name.Value,
+                a => a.Kind == TypeCode.String
+                ? JsonSerializer.SerializeToElement(a.Value) :
+                    JsonSerializer.Deserialize<JsonElement>(a.Value))
         };
     }
 
     /// <inheritdoc/>
-    public ToolReply Reply(CallToolResult result, ServiceKey key, ImmutableArray<ParameterName> projection)
+    public ToolReply Reply(
+        CallToolResult result,
+        ServiceKey key,
+        ImmutableArray<ParameterName> projection)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(key);
@@ -131,7 +146,8 @@ public sealed class ToolCodec : IToolCodec
             foreach (var field in projection)
             {
                 if (!data.TryGetProperty(field.Value, out var value) ||
-                    value.ValueKind is JsonValueKind.Array or JsonValueKind.Object or JsonValueKind.Null ||
+                    value.ValueKind is JsonValueKind.Array
+                        or JsonValueKind.Object or JsonValueKind.Null ||
                     ContainsSecret(value, key.Value))
                 {
                     return Withhold();
@@ -142,7 +158,8 @@ public sealed class ToolCodec : IToolCodec
         }
         else
         {
-            text = string.Join("\n", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+            text = string.Join("\n",
+                result.Content.OfType<TextContentBlock>().Select(block => block.Text));
             if (text.Length == 0 && result.StructuredContent is { } content)
             {
                 if (ContainsSecret(content, key.Value))
@@ -153,20 +170,27 @@ public sealed class ToolCodec : IToolCodec
             }
         }
 
-        return Encoding.UTF8.GetByteCount(text) > MAX_RESULT_BYTES || text.Contains(key.Value, StringComparison.Ordinal)
+        return Encoding.UTF8.GetByteCount(text) > MAX_RESULT_BYTES ||
+            text.Contains(key.Value, StringComparison.Ordinal)
             ? Withhold() : new(text, false);
     }
 
-    private static ToolReply Withhold() => new("Service response withheld.", true) { Withheld = true };
+    private static ToolReply Withhold() =>
+        new("Service response withheld.", true) { Withheld = true };
 
-    private static bool ContainsSecret(JsonElement element, string key) => element.ValueKind switch
-    {
-        JsonValueKind.Object => element.EnumerateObject().Any(p =>
-            p.Name.Contains(key, StringComparison.Ordinal) || ContainsSecret(p.Value, key)),
-        JsonValueKind.Array => element.EnumerateArray().Any(item => ContainsSecret(item, key)),
-        JsonValueKind.String => element.GetString()!.Contains(key, StringComparison.Ordinal),
-        _ => false
-    };
+    private static bool ContainsSecret(
+        JsonElement element,
+        string key) => element.ValueKind switch
+        {
+            JsonValueKind.Object => element.EnumerateObject().Any(p =>
+                p.Name.Contains(key, StringComparison.Ordinal) ||
+                    ContainsSecret(p.Value, key)),
+            JsonValueKind.Array =>
+                element.EnumerateArray().Any(item => ContainsSecret(item, key)),
+            JsonValueKind.String => element.GetString()!
+                .Contains(key, StringComparison.Ordinal),
+            _ => false
+        };
 
     private const int MAX_RESULT_BYTES = 64 * 1024;
 }

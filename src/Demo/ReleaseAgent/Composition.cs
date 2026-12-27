@@ -21,15 +21,18 @@ internal static class Composition
     {
         var builder = Host.CreateApplicationBuilder();
         builder.Logging.ClearProviders();
-        builder.Services.AddOptions<AgentOptions>().BindConfiguration(AgentOptions.SECTION)
-            .Configure(o => o.ApiKey = o.Live ? builder.Configuration["OPENAI_API_KEY"] ?? "" : "")
+        builder.Services.AddOptions<AgentOptions>()
+            .BindConfiguration(AgentOptions.SECTION)
+            .Configure(o =>
+                o.ApiKey = o.Live ? builder.Configuration["OPENAI_API_KEY"] ?? "" : "")
             .Validate(o => o.Endpoint is
             {
                 IsAbsoluteUri: true, Scheme: "http", Host: "127.0.0.1",
                 AbsolutePath: "/mcp", UserInfo: "", Query: "", Fragment: ""
             } && !string.IsNullOrWhiteSpace(o.Token),
                 "Supply a local Selur endpoint and an agent token.")
-            .Validate(o => !o.Live || !string.IsNullOrWhiteSpace(o.ApiKey) && !string.IsNullOrWhiteSpace(o.Model),
+            .Validate(o => !o.Live || !string.IsNullOrWhiteSpace(o.ApiKey) &&
+                !string.IsNullOrWhiteSpace(o.Model),
                 "Live mode requires OPENAI_API_KEY and a model.").ValidateOnStart();
 
         builder.Services.AddSingleton(services =>
@@ -38,9 +41,14 @@ internal static class Composition
             HttpMessageHandler handler = options.Live
                 ? new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false }
                 : new OfflineResponses();
-            var http = new HttpClient(handler) { BaseAddress = new Uri("https://api.openai.com/v1/") };
+            var http = new HttpClient(handler)
+            {
+                BaseAddress =
+                new Uri("https://api.openai.com/v1/")
+            };
             if (options.Live)
-                http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
+                http.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Bearer", options.ApiKey);
             return http;
         });
         builder.Services.AddSingleton<IReleaseModel, ResponsesModel>();
@@ -58,11 +66,15 @@ internal static class Composition
         }
         catch (HttpRequestException error) when (error.StatusCode.HasValue)
         {
-            Console.Error.WriteLine($"HTTP request failed ({(int)error.StatusCode}). Check credentials and model access.");
+            Console.Error.WriteLine(
+                $"HTTP request failed ({(int)error.StatusCode})." +
+                " Check credentials and model access.");
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine($"Release demo failed ({error.GetType().Name}). Check the local setup and response.");
+            Console.Error.WriteLine(
+                $"Release demo failed ({error.GetType().Name})." +
+                " Check the local setup and response.");
         }
         return 1;
     }

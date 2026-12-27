@@ -3,12 +3,11 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 
-using Selur.McpGateway.Persistence;
-
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
-using Selur.McpGateway.Transport.Contracts;
 using Selur.McpGateway.Models.Audit;
+using Selur.McpGateway.Persistence;
+using Selur.McpGateway.Transport.Contracts;
 
 namespace Selur.McpGateway.Gateway.Tests;
 

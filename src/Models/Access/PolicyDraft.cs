@@ -41,10 +41,14 @@ public sealed record PolicyDraft(
     /// <param name="pending">
     /// Pending or approved operations to invalidate.
     /// </param>
-    public static PolicyDraft Create(DirectorySnapshot state, ImmutableArray<PolicyEdit> edits, ImmutableArray<Approval> pending)
+    public static PolicyDraft Create(
+        DirectorySnapshot state,
+        ImmutableArray<PolicyEdit> edits,
+        ImmutableArray<Approval> pending)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (edits.IsDefaultOrEmpty || edits.Length > MAX_EDITS || edits.Select(e => e.Key).Distinct().Count() != edits.Length)
+        if (edits.IsDefaultOrEmpty || edits.Length > MAX_EDITS ||
+            edits.Select(e => e.Key).Distinct().Count() != edits.Length)
         {
             throw new ArgumentException("Stage up to 32 distinct policy targets.");
         }
@@ -62,21 +66,27 @@ public sealed record PolicyDraft(
             .Where(k => !before.TryGetValue(k, out var prior) ||
                 !after.TryGetValue(k, out var nextAccess) ||
                 !Equivalent(prior, nextAccess))
-            .Select(k => (!before.ContainsKey(k) ? "Gains" : !after.ContainsKey(k) ? "Loses" : "Changes") + " · " + k);
-        var until = new[] { state, next }.SelectMany(d => d.Assignments.Select(a => a.Expires)
-            .Concat(d.Grants.Select(g => g.Expires))).Concat(pending.Select(a => (DateTimeOffset?)a.Expires))
-            .Where(t => t > state.AsOf).Append(state.AsOf.AddMinutes(REVIEW_MINUTES)).Min()!.Value;
+            .Select(k => (!before.ContainsKey(k) ? "Gains" :
+                !after.ContainsKey(k) ? "Loses" : "Changes") + " · " + k);
+        var until = new[] { state, next }.SelectMany(d =>
+            d.Assignments.Select(a => a.Expires)
+            .Concat(d.Grants.Select(g => g.Expires)))
+                .Concat(pending.Select(a => (DateTimeOffset?)a.Expires))
+            .Where(t => t > state.AsOf).Append(state.AsOf
+                .AddMinutes(REVIEW_MINUTES)).Min()!.Value;
         return new(state, next, edits, inverse.ToImmutable(), new(new(Guid.NewGuid()),
             [.. edits.Select(e => e.Summary)],
             [.. impacts], [.. pending.Select(p => p.Id)], until));
     }
 
-    private static Dictionary<string, EffectiveBinding[]> Access(DirectorySnapshot state) =>
+    private static Dictionary<string, EffectiveBinding[]> Access(
+        DirectorySnapshot state) =>
         state.Agents.SelectMany(agent => state.Effective(agent))
             .Select(pair => new EffectiveBinding(pair.Assignment, pair.Grant))
             .GroupBy(binding => binding.Scope)
             .ToDictionary(group => group.Key, group => group
-                .OrderBy(item => item.Grant.Role.Value, StringComparer.Ordinal).ToArray());
+                .OrderBy(item => item.Grant.Role.Value,
+                    StringComparer.Ordinal).ToArray());
 
     private static bool Equivalent(EffectiveBinding[] before, EffectiveBinding[] after) =>
         before.Length == after.Length &&

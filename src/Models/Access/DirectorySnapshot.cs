@@ -65,7 +65,10 @@ public sealed record DirectorySnapshot(
     /// <param name="arguments">
     /// The typed arguments.
     /// </param>
-    public AccessDecision Evaluate(AgentId agent, string tool, ImmutableArray<Argument> arguments)
+    public AccessDecision Evaluate(
+        AgentId agent,
+        string tool,
+        ImmutableArray<Argument> arguments)
     {
         if (Suspended.Contains(agent))
         {
@@ -96,7 +99,8 @@ public sealed record DirectorySnapshot(
             return new("Invalid input");
         }
 
-        var active = candidates.Where(c => !(c.Assignment.Expires <= AsOf || c.Grant.Expires <= AsOf)).ToArray();
+        var active = candidates.Where(c => !(c.Assignment.Expires <= AsOf ||
+            c.Grant.Expires <= AsOf)).ToArray();
         var project = false;
         var values = false;
         foreach (var pair in active)
@@ -110,7 +114,8 @@ public sealed record DirectorySnapshot(
             project |= scoped;
             values |= permitted;
         }
-        if (active.Length == 0 || candidates.Any(c => c.Grant.Allows(c.Assignment, arguments)))
+        if (active.Length == 0 ||
+            candidates.Any(c => c.Grant.Allows(c.Assignment, arguments)))
         {
             return new("Access expired");
         }

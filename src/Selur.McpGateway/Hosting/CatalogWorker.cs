@@ -31,14 +31,16 @@ internal sealed class CatalogWorker : BackgroundService
             await Task.Delay(_interval, stoppingToken).ConfigureAwait(false);
             try
             {
-                while (!stoppingToken.IsCancellationRequested && await _admin.CheckNextAsync(stoppingToken).ConfigureAwait(false))
+                while (!stoppingToken.IsCancellationRequested &&
+                    await _admin.CheckNextAsync(stoppingToken).ConfigureAwait(false))
                 {
                     await Task.Delay(_spacing, stoppingToken).ConfigureAwait(false);
                 }
             }
             catch (Microsoft.Data.Sqlite.SqliteException)
             {
-                _logger.LogWarning("Catalog monitoring paused. Check database availability.");
+                _logger.LogWarning(
+                    "Catalog monitoring paused. Check database availability.");
             }
         }
     }

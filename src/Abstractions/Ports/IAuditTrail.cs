@@ -60,7 +60,10 @@ public interface IAuditTrail
     /// <param name="unresolved">
     /// Restrict the page to dispatches requiring investigation.
     /// </param>
-    ImmutableArray<CallRecord> Search(long? before, string? query, bool unresolved = false);
+    ImmutableArray<CallRecord> Search(
+        long? before,
+        string? query,
+        bool unresolved = false);
 
     /// <summary>
     /// Summarizes retained service dispatches.

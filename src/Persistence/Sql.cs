@@ -21,7 +21,10 @@ internal static class Sql
     /// <param name="values">
     /// Values in placeholder order.
     /// </param>
-    internal static int Execute(this SqliteTransaction transaction, string sql, params object?[] values)
+    internal static int Execute(
+        this SqliteTransaction transaction,
+        string sql,
+        params object?[] values)
     {
         using var command = Create(transaction, sql, values);
         return command.ExecuteNonQuery();
@@ -42,8 +45,11 @@ internal static class Sql
     /// <param name="values">
     /// Parameters in placeholder order.
     /// </param>
-    internal static ImmutableArray<T> Query<T>(this SqliteTransaction transaction, string sql,
-        Func<SqliteDataReader, T> read, params object?[] values)
+    internal static ImmutableArray<T> Query<T>(
+        this SqliteTransaction transaction,
+        string sql,
+        Func<SqliteDataReader, T> read,
+        params object?[] values)
     {
         using var command = Create(transaction, sql, values);
         using var reader = command.ExecuteReader();
@@ -56,7 +62,10 @@ internal static class Sql
         return rows.ToImmutable();
     }
 
-    private static SqliteCommand Create(SqliteTransaction transaction, string sql, object?[] values)
+    private static SqliteCommand Create(
+        SqliteTransaction transaction,
+        string sql,
+        object?[] values)
     {
         var command = transaction.Connection!.CreateCommand();
         command.Transaction = transaction;
@@ -76,5 +85,6 @@ internal static class Sql
     /// The current transaction.
     /// </param>
     internal static long Revision(this SqliteTransaction transaction) =>
-        transaction.Query("SELECT COALESCE(MAX(id),0) FROM changes", r => r.GetInt64(0)).Single();
+        transaction.Query("SELECT COALESCE(MAX(id),0) FROM changes",
+            r => r.GetInt64(0)).Single();
 }

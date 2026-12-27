@@ -32,10 +32,13 @@ public sealed record DraftEdit(
     /// </summary>
     public PolicyEdit ToEdit() => (Kind, Assignment, Grant, Review) switch
     {
-        ("assignment", { } member, null, null) => new(AdminMapper.Binding(member), null, null, [], null, Enabled),
-        ("grant", null, { } grant, null) => new(null, new(new(grant.Source), new(grant.Tool)),
+        ("assignment", { } member, null, null) =>
+            new(AdminMapper.Binding(member), null, null, [], null, Enabled),
+        ("grant", null, { } grant, null) => new(null,
+            new(new(grant.Source), new(grant.Tool)),
             new(grant.Role), AdminMapper.Rules(grant.Rules), grant.Expires, Enabled),
-        ("review", null, null, { Projection: null } review) when review.Review == Enabled =>
+        ("review", null, null,
+            { Projection: null } review) when review.Review == Enabled =>
             new(null, new(new(review.Source), new(review.Tool)), null, [], null, Enabled),
         _ => throw new ArgumentException("Choose a single policy target.")
     };

@@ -23,7 +23,10 @@ public sealed class NotificationQueue : INotificationQueue, IDeliveryMonitor
     /// <param name="options">
     /// The receiver settings for this host.
     /// </param>
-    public NotificationQueue(IDatabase database, TimeProvider clock, IOptions<NotificationOptions> options)
+    public NotificationQueue(
+        IDatabase database,
+        TimeProvider clock,
+        IOptions<NotificationOptions> options)
     {
         ArgumentNullException.ThrowIfNull(options);
         _database = database ?? throw new ArgumentNullException(nameof(database));
@@ -45,8 +48,10 @@ public sealed class NotificationQueue : INotificationQueue, IDeliveryMonitor
         var ready = tx.Query($"""
             SELECT id,kind,reference,attempts FROM notifications n WHERE {ACTIONABLE}
             AND due<=$p1 AND attempts<$p3 ORDER BY due,rowid LIMIT 1
-            """, r => (Message: new OperatorNotification(r.GetString(0), r.GetString(1), r.GetString(2)),
-            Attempts: r.GetInt32(3)), _destination, now.ToUnixTimeMilliseconds(), tx.Revision(), MAX_ATTEMPTS);
+            """, r => (Message: new OperatorNotification(r.GetString(0),
+                r.GetString(1), r.GetString(2)),
+            Attempts: r.GetInt32(3)), _destination,
+                now.ToUnixTimeMilliseconds(), tx.Revision(), MAX_ATTEMPTS);
         if (ready.IsEmpty)
         {
             return null;
@@ -66,7 +71,8 @@ public sealed class NotificationQueue : INotificationQueue, IDeliveryMonitor
         using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
-        tx.Execute("DELETE FROM notifications WHERE id=$p0 AND destination=$p1", eventId, _destination);
+        tx.Execute("DELETE FROM notifications WHERE id=$p0 AND destination=$p1",
+            eventId, _destination);
         tx.Commit();
     }
 
@@ -86,16 +92,19 @@ public sealed class NotificationQueue : INotificationQueue, IDeliveryMonitor
             FROM notifications n WHERE {ACTIONABLE}
             """, r => new DeliveryStatus(true, Convert.ToInt32(r["scheduled"]),
                 Convert.ToInt32(r["retrying"]), Convert.ToInt32(r["exhausted"])),
-            _destination, _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision(), MAX_ATTEMPTS).Single();
+            _destination, _clock.GetUtcNow().ToUnixTimeMilliseconds(),
+            tx.Revision(), MAX_ATTEMPTS).Single();
     }
 
     private const int MAX_ATTEMPTS = 5;
     private const int INITIAL_DELAY_SECONDS = 2;
     private const string ACTIONABLE = """
         n.destination=$p0 AND (
-            (n.kind='call.unresolved' AND EXISTS (SELECT 1 FROM unresolved WHERE correlation=n.reference))
+            (n.kind='call.unresolved' AND EXISTS (SELECT 1
+            FROM unresolved WHERE correlation=n.reference))
             OR (n.kind IN ('review.pending','review.expiring') AND EXISTS (
-                SELECT 1 FROM approvals WHERE id=n.reference AND expires>$p1 AND revision=$p2 AND status='Waiting')))
+                SELECT 1 FROM approvals WHERE id=n.reference AND expires>$p1
+                AND revision=$p2 AND status='Waiting')))
         """;
     private readonly IDatabase _database;
     private readonly TimeProvider _clock;

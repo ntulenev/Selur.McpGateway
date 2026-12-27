@@ -74,7 +74,8 @@ internal sealed class EditorCache<T> : IDisposable where T : class
     {
         lock (_gate)
         {
-            if (_items.TryGetValue(owner, out var item) && ReferenceEquals(item.Value, expected))
+            if (_items.TryGetValue(owner, out var item) &&
+                ReferenceEquals(item.Value, expected))
                 _items.Remove(owner);
         }
     }
@@ -108,7 +109,8 @@ internal sealed class EditorCache<T> : IDisposable where T : class
     /// </summary>
     internal const int CAPACITY = 128;
     private static readonly TimeSpan _interval = TimeSpan.FromMinutes(1);
-    private readonly Dictionary<string, (DateTimeOffset Until, T Value)> _items = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (DateTimeOffset Until,
+        T Value)> _items = new(StringComparer.Ordinal);
     private readonly Lock _gate = new();
     private readonly TimeProvider _clock;
     private readonly ITimer _timer;

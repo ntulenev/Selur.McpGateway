@@ -66,5 +66,8 @@ public interface IToolCodec
     /// <param name="projection">
     /// The exact fields permitted in structured responses.
     /// </param>
-    ToolReply Reply(CallToolResult result, ServiceKey key, ImmutableArray<ParameterName> projection);
+    ToolReply Reply(
+        CallToolResult result,
+        ServiceKey key,
+        ImmutableArray<ParameterName> projection);
 }

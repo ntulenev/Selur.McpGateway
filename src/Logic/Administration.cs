@@ -28,10 +28,16 @@ public sealed class Administration : IAdministration
     public DirectorySnapshot Read() => _registry.Read();
 
     /// <inheritdoc/>
-    public void Assign(Assignment assignment, bool enabled) => _registry.Assign(assignment, enabled);
+    public void Assign(
+        Assignment assignment,
+        bool enabled) => _registry.Assign(assignment, enabled);
 
     /// <inheritdoc/>
-    public void Allow(RoleId role, ToolId tool, ImmutableArray<ParameterRule> rules, DateTimeOffset? expires = null)
+    public void Allow(
+        RoleId role,
+        ToolId tool,
+        ImmutableArray<ParameterRule> rules,
+        DateTimeOffset? expires = null)
     {
         var definition = Read().Tools.SingleOrDefault(t => t.Id == tool)
             ?? throw new ConflictException("Unknown tool.");
@@ -46,7 +52,9 @@ public sealed class Administration : IAdministration
     public void Deny(RoleId role, ToolId tool) => _registry.Deny(role, tool);
 
     /// <inheritdoc/>
-    public void Review(ToolId tool, bool required,
+    public void Review(
+        ToolId tool,
+        bool required,
         ImmutableArray<ParameterName> projection = default) =>
         _registry.Review(tool, required, projection);
 

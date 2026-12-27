@@ -27,7 +27,11 @@ public interface ICatalogStore
     /// <param name="compared">
     /// The suite versions included in a confirmed comparison, when applicable.
     /// </param>
-    void Save(Service service, ServiceKey key, ImmutableArray<ToolDefinition> tools, bool replace,
+    void Save(
+        Service service,
+        ServiceKey key,
+        ImmutableArray<ToolDefinition> tools,
+        bool replace,
         ImmutableArray<PolicySuite> compared = default);
 
     /// <summary>

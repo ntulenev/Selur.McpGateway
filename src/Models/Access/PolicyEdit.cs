@@ -52,7 +52,8 @@ public sealed record PolicyEdit(
     /// <summary>
     /// Identifies the affected object without disclosing field values.
     /// </summary>
-    public string Target => Assignment is { } a ? $"{a.Agent.Value}/{a.Role.Value}/{a.Project.Value}" :
+    public string Target =>
+        Assignment is { } a ? $"{a.Agent.Value}/{a.Role.Value}/{a.Project.Value}" :
         Role == null ? $"review/{Tool!.Qualified}" : $"{Role.Value}/{Tool!.Qualified}";
 
     /// <summary>
@@ -61,7 +62,8 @@ public sealed record PolicyEdit(
     /// <param name="state">
     /// The current immutable directory.
     /// </param>
-    public (DirectorySnapshot Directory, PolicyEdit Reverse) Apply(DirectorySnapshot state)
+    public (DirectorySnapshot Directory,
+        PolicyEdit Reverse) Apply(DirectorySnapshot state)
     {
         ArgumentNullException.ThrowIfNull(state);
         ValidateDeadline(state.AsOf);
@@ -74,8 +76,16 @@ public sealed record PolicyEdit(
             var old = state.Assignments.SingleOrDefault(a => a.Agent == member.Agent &&
                 a.Role == member.Role && a.Project == member.Project);
             var remaining = state.Assignments.Where(a => a != old).ToImmutableArray();
-            return (state with { Assignments = Enabled ? remaining.Add(member) : remaining },
-                this with { Assignment = old ?? member, Enabled = old != null && !(old.Expires <= state.AsOf) });
+            return (state with
+            {
+                Assignments =
+                Enabled ? remaining.Add(member) : remaining
+            },
+                this with
+                {
+                    Assignment = old ?? member,
+                    Enabled = old != null && !(old.Expires <= state.AsOf)
+                });
         }
         var tool = state.Tools.SingleOrDefault(t => t.Id == Tool && t.Supported)
             ?? throw new ConflictException("Check the catalog.");
@@ -90,14 +100,18 @@ public sealed record PolicyEdit(
             {
                 Tools = state.Tools.Replace(tool, updated),
                 Grants = [.. state.Grants.Select(g => g.Tool.Id == tool.Id ?
-                    new Grant(g.Role, updated, g.Rules) { Expires = g.Expires, Origin = g.Origin } : g)]
+                    new Grant(g.Role, updated,
+                        g.Rules) { Expires = g.Expires, Origin = g.Origin } : g)]
             }, this with { Enabled = tool.Review });
         }
-        var existing = state.Grants.SingleOrDefault(g => g.Role == Role && g.Tool.Id == Tool);
+        var existing = state.Grants.SingleOrDefault(g =>
+            g.Role == Role && g.Tool.Id == Tool);
         var grants = state.Grants.Where(g => g != existing).ToImmutableArray();
         if (Enabled)
         {
-            grants = grants.Add(new Grant(Role, tool, Rules) { Expires = Expires, Origin = Origin });
+            grants = grants.Add(new Grant(Role, tool,
+                Rules)
+            { Expires = Expires, Origin = Origin });
         }
         return (state with { Grants = grants }, this with
         {
@@ -112,7 +126,8 @@ public sealed record PolicyEdit(
     /// <summary>
     /// Distinguishes approval settings from grants to a role named review.
     /// </summary>
-    public string Key => (Assignment != null ? "membership/" : Role == null ? "control/" : "grant/") + Target;
+    public string Key => (Assignment != null ? "membership/" :
+        Role == null ? "control/" : "grant/") + Target;
 
     /// <summary>
     /// Gets the original qualified tool name for a mapped template.

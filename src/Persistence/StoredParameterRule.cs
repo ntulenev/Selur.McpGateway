@@ -12,7 +12,9 @@ namespace Selur.McpGateway.Persistence;
 internal sealed class StoredParameterRule : JsonConverter<ParameterRule>
 {
     /// <inheritdoc/>
-    public override ParameterRule Read(ref Utf8JsonReader reader, Type typeToConvert,
+    public override ParameterRule Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
         JsonSerializerOptions options)
     {
         using var document = JsonDocument.ParseValue(ref reader);
@@ -25,7 +27,9 @@ internal sealed class StoredParameterRule : JsonConverter<ParameterRule>
     }
 
     /// <inheritdoc/>
-    public override void Write(Utf8JsonWriter writer, ParameterRule value,
+    public override void Write(
+        Utf8JsonWriter writer,
+        ParameterRule value,
         JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(value);

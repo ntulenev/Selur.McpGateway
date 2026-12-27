@@ -51,8 +51,11 @@ public sealed record CaseRequest(
     public static CaseRequest From(PolicyCase sample)
     {
         ArgumentNullException.ThrowIfNull(sample);
-        var values = sample.Arguments.ToDictionary(a => a.Name.Value, a => a.Kind == TypeCode.String
-            ? JsonSerializer.SerializeToElement(a.Value) : JsonSerializer.Deserialize<JsonElement>(a.Value));
-        return new(sample.Agent.Value, sample.Tool.Qualified, JsonSerializer.SerializeToElement(values), sample.Expected);
+        var values = sample.Arguments.ToDictionary(a => a.Name.Value,
+            a => a.Kind == TypeCode.String
+            ? JsonSerializer.SerializeToElement(a.Value) :
+                JsonSerializer.Deserialize<JsonElement>(a.Value));
+        return new(sample.Agent.Value, sample.Tool.Qualified,
+            JsonSerializer.SerializeToElement(values), sample.Expected);
     }
 }

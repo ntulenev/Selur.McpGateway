@@ -20,9 +20,11 @@ internal static class ScalarSchema
             using var document = JsonDocument.Parse(schema);
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object || !Unique(root) ||
-                root.EnumerateObject().Any(p => p.Name is not ("properties" or "type" or "required" or
+                root.EnumerateObject().Any(p =>
+                    p.Name is not ("properties" or "type" or "required" or
                     "title" or "description" or "$schema" or "additionalProperties")) ||
-                (root.TryGetProperty("type", out var type) && type.GetString() != "object") ||
+                (root.TryGetProperty("type", out var type) &&
+                    type.GetString() != "object") ||
                 (root.TryGetProperty("additionalProperties", out var extra) &&
                     extra.ValueKind is not (JsonValueKind.True or JsonValueKind.False)))
             {
@@ -39,7 +41,8 @@ internal static class ScalarSchema
 
     // Reject values that would round across a policy boundary during decimal conversion.
     private static bool ExactNumber(JsonElement value, out decimal number) =>
-        value.TryGetDecimal(out number) && JsonElement.DeepEquals(value, JsonSerializer.SerializeToElement(number));
+        value.TryGetDecimal(out number) &&
+            JsonElement.DeepEquals(value, JsonSerializer.SerializeToElement(number));
 
     private static bool Unique(JsonElement element)
     {
@@ -63,9 +66,12 @@ internal static class ScalarSchema
         return rule.EnumerateObject().All(p => p.Name switch
         {
             "type" or "description" or "title" or "default" or "examples" => true,
-            "enum" => p.Value.ValueKind == JsonValueKind.Array && p.Value.GetArrayLength() > 0,
-            "minimum" or "maximum" => kind is "number" or "integer" && ExactNumber(p.Value, out _),
-            "minLength" or "maxLength" => kind == "string" && p.Value.TryGetInt32(out var count) && count >= 0,
+            "enum" => p.Value.ValueKind == JsonValueKind.Array &&
+                p.Value.GetArrayLength() > 0,
+            "minimum" or "maximum" => kind is "number" or "integer" &&
+                ExactNumber(p.Value, out _),
+            "minLength" or "maxLength" => kind == "string" &&
+                p.Value.TryGetInt32(out var count) && count >= 0,
             _ => false
         });
     }
@@ -93,22 +99,29 @@ internal static class ScalarSchema
         var valid = type switch
         {
             "string" => value.Kind == TypeCode.String &&
-                (!field.TryGetProperty("minLength", out var min) || text.EnumerateRunes().Count() >= min.GetInt32()) &&
-                (!field.TryGetProperty("maxLength", out var max) || text.EnumerateRunes().Count() <= max.GetInt32()),
+                (!field.TryGetProperty("minLength", out var min) ||
+                    text.EnumerateRunes().Count() >= min.GetInt32()) &&
+                (!field.TryGetProperty("maxLength", out var max) ||
+                    text.EnumerateRunes().Count() <= max.GetInt32()),
             "boolean" => value.Kind == TypeCode.Boolean && text is "true" or "false",
             "integer" or "number" => value.Kind == TypeCode.Decimal &&
                 ExactNumber(JsonSerializer.Deserialize<JsonElement>(text), out number) &&
                 (type != "integer" || decimal.IsInteger(number)) &&
-                (!field.TryGetProperty("minimum", out var low) || number >= low.GetDecimal()) &&
-                (!field.TryGetProperty("maximum", out var high) || number <= high.GetDecimal()),
+                (!field.TryGetProperty("minimum", out var low) ||
+                    number >= low.GetDecimal()) &&
+                (!field.TryGetProperty("maximum", out var high) ||
+                    number <= high.GetDecimal()),
             _ => false
         };
-        return valid && (!field.TryGetProperty("enum", out var choices) || choices.EnumerateArray().Any(item =>
+        return valid && (!field.TryGetProperty("enum", out var choices) ||
+            choices.EnumerateArray().Any(item =>
             item.ValueKind switch
             {
                 JsonValueKind.String => type == "string" && item.GetString() == text,
-                JsonValueKind.Number => type is "integer" or "number" && ExactNumber(item, out var n) && n == number,
-                JsonValueKind.True or JsonValueKind.False => type == "boolean" && item.GetRawText() == text,
+                JsonValueKind.Number => type is "integer" or "number" &&
+                    ExactNumber(item, out var n) && n == number,
+                JsonValueKind.True or JsonValueKind.False =>
+                    type == "boolean" && item.GetRawText() == text,
                 _ => false
             }));
     }

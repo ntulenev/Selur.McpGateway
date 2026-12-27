@@ -43,11 +43,15 @@ public sealed record Submission(
     public void Verify(long revision, PolicyPreview preview, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(preview);
-        if (revision != Revision || now >= Until || !Impact.SequenceEqual(preview.Impact) ||
-            !Approvals.SequenceEqual(preview.Approvals) || Checks.Length != preview.Checks.Length ||
+        if (revision != Revision || now >= Until ||
+            !Impact.SequenceEqual(preview.Impact) ||
+            !Approvals.SequenceEqual(preview.Approvals) ||
+                Checks.Length != preview.Checks.Length ||
             Checks.Zip(preview.Checks).Any(pair => pair.First.Name != pair.Second.Name ||
-                pair.First.Version != pair.Second.Version || pair.First.Required != pair.Second.Required ||
+                pair.First.Version != pair.Second.Version ||
+                    pair.First.Required != pair.Second.Required ||
                 !pair.First.Results.SequenceEqual(pair.Second.Results)))
-            throw new ConflictException("The comparison changed or expired. Ask the author to resubmit.");
+            throw new ConflictException(
+                "The comparison changed or expired. Ask the author to resubmit.");
     }
 }

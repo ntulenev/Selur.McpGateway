@@ -26,7 +26,8 @@ public sealed class AccountAdministration : IAccountAdministration, IAgentIdenti
     }
 
     /// <inheritdoc/>
-    public AgentId? Authenticate(string token) => _registry.Find(CredentialDigest.Compute(token));
+    public AgentId? Authenticate(string token) =>
+        _registry.Find(CredentialDigest.Compute(token));
 
     /// <inheritdoc/>
     public string Create(AgentId agent)
@@ -40,7 +41,8 @@ public sealed class AccountAdministration : IAccountAdministration, IAgentIdenti
     public void Remove(AgentId agent) => _registry.Remove(agent);
 
     /// <inheritdoc/>
-    public void Suspend(AgentId agent, bool suspended) => _registry.Suspend(agent, suspended);
+    public void Suspend(AgentId agent, bool suspended) =>
+        _registry.Suspend(agent, suspended);
 
     /// <inheritdoc/>
     public string Rotate(AgentId agent)
@@ -51,7 +53,8 @@ public sealed class AccountAdministration : IAccountAdministration, IAgentIdenti
     }
 
     /// <inheritdoc/>
-    public OperatorAccount? AuthenticateOperator(string token) => _registry.FindOperator(CredentialDigest.Compute(token));
+    public OperatorAccount? AuthenticateOperator(string token) =>
+        _registry.FindOperator(CredentialDigest.Compute(token));
 
     /// <inheritdoc/>
     public ImmutableArray<OperatorAccount> Operators() => _registry.Operators();
@@ -63,7 +66,8 @@ public sealed class AccountAdministration : IAccountAdministration, IAgentIdenti
     public string Issue(OperatorAccount account)
     {
         ArgumentNullException.ThrowIfNull(account);
-        if (account.Permission is not (OperatorAccount.ADMIN or OperatorAccount.REVIEW or OperatorAccount.READ))
+        if (account.Permission is not (
+            OperatorAccount.ADMIN or OperatorAccount.REVIEW or OperatorAccount.READ))
         {
             throw new ArgumentException("Unknown permission.");
         }

@@ -21,14 +21,16 @@ internal static class McpHandlers
     /// <param name="cancellationToken">
     /// Signals cancellation.
     /// </param>
-    internal static ValueTask<ListToolsResult> ListAsync(RequestContext<ListToolsRequestParams> context,
+    internal static ValueTask<ListToolsResult> ListAsync(
+        RequestContext<ListToolsRequestParams> context,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var gateway = context.Services!.GetRequiredService<IGateway>();
         var codec = context.Services!.GetRequiredService<IToolCodec>();
         var tools = gateway.List(Caller(context));
-        return ValueTask.FromResult(new ListToolsResult { Tools = [.. tools.Select(codec.Encode)] });
+        return ValueTask
+            .FromResult(new ListToolsResult { Tools = [.. tools.Select(codec.Encode)] });
     }
 
     /// <summary>
@@ -40,13 +42,16 @@ internal static class McpHandlers
     /// <param name="cancellationToken">
     /// Signals cancellation.
     /// </param>
-    internal static async ValueTask<CallToolResult> CallAsync(RequestContext<CallToolRequestParams> context,
+    internal static async ValueTask<CallToolResult> CallAsync(
+        RequestContext<CallToolRequestParams> context,
         CancellationToken cancellationToken)
     {
         var gateway = context.Services!.GetRequiredService<IGateway>();
         var codec = context.Services!.GetRequiredService<IToolCodec>();
-        var request = context.Params ?? throw new ArgumentException("Missing tool request.");
-        var response = await gateway.CallAsync(Caller(context), request.Name, codec.Parse(request), cancellationToken);
+        var request = context.Params ??
+            throw new ArgumentException("Missing tool request.");
+        var response = await gateway.CallAsync(Caller(context),
+            request.Name, codec.Parse(request), cancellationToken);
         return new()
         {
             IsError = response.Failed,

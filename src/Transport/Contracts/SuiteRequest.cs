@@ -32,11 +32,13 @@ public sealed record SuiteRequest(
     {
         ArgumentNullException.ThrowIfNull(Cases);
         const int maxBytes = 64 * 1024;
-        if (JsonSerializer.SerializeToUtf8Bytes(this).Length > maxBytes || Cases.Any(c => c == null))
+        if (JsonSerializer.SerializeToUtf8Bytes(this).Length > maxBytes ||
+            Cases.Any(c => c == null))
         {
             throw new ArgumentException("Check suite size and cases.");
         }
-        var suite = new PolicySuite(Name, Version, Required, [.. Cases.Select(c => c.ToCase())]);
+        var suite = new PolicySuite(Name, Version,
+            Required, [.. Cases.Select(c => c.ToCase())]);
         suite.Validate();
         return suite;
     }
@@ -50,6 +52,7 @@ public sealed record SuiteRequest(
     public static SuiteRequest From(PolicySuite suite)
     {
         ArgumentNullException.ThrowIfNull(suite);
-        return new(suite.Name, suite.Version, suite.Required, [.. suite.Cases.Select(CaseRequest.From)]);
+        return new(suite.Name, suite.Version, suite.Required,
+            [.. suite.Cases.Select(CaseRequest.From)]);
     }
 }

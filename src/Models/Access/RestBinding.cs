@@ -29,8 +29,13 @@ public sealed class RestBinding
     /// <param name="retentionHours">
     /// The verified idempotency window, zero for a read.
     /// </param>
-    public RestBinding(string operation, string route, string parameter,
-        ImmutableArray<string> fields, string schema, int retentionHours = 0)
+    public RestBinding(
+        string operation,
+        string route,
+        string parameter,
+        ImmutableArray<string> fields,
+        string schema,
+        int retentionHours = 0)
     {
         const int maxHours = 8760;
         ArgumentOutOfRangeException.ThrowIfNegative(retentionHours);
@@ -42,12 +47,14 @@ public sealed class RestBinding
         if (route is null || !route.StartsWith('/') || route.Length > MAX_PATH ||
             route.Split('/').Skip(1).Count(s => s == placeholder) != 1 ||
             route.Split('/').Skip(1).Any(s => s != placeholder && !_segment.IsMatch(s)) ||
-            fields.IsDefaultOrEmpty || fields.Length > MAX_FIELDS || fields.Distinct().Count() != fields.Length ||
+            fields.IsDefaultOrEmpty || fields.Length > MAX_FIELDS ||
+                fields.Distinct().Count() != fields.Length ||
             !ScalarSchema.Supports(schema))
         {
             throw new ArgumentException("Invalid REST mapping.");
         }
-        Fields = [.. fields.Select(field => new ParameterName(field).Value).Order(StringComparer.Ordinal)];
+        Fields = [.. fields.Select(field => new ParameterName(field).Value)
+            .Order(StringComparer.Ordinal)];
         Route = route;
         Schema = schema;
     }
@@ -59,11 +66,13 @@ public sealed class RestBinding
     /// The immutable source prefix.
     /// </param>
     public ToolDefinition Definition(SourceId source) =>
-        new(new(source, new(Operation)), $"{(Writes ? "POST" : "GET")} {Route}", Schema, Inputs, Inputs)
+        new(new(source, new(Operation)),
+            $"{(Writes ? "POST" : "GET")} {Route}", Schema, Inputs, Inputs)
         { MandatoryReview = Writes, Review = Writes };
 
     private ImmutableArray<ParameterName> Inputs => Writes ?
-        [ToolDefinition.ProjectParameter, new("status")] : [ToolDefinition.ProjectParameter];
+        [ToolDefinition.ProjectParameter, new("status")] :
+            [ToolDefinition.ProjectParameter];
 
     /// <summary>
     /// Gets how long the service stores each operation reference.
@@ -112,10 +121,13 @@ public sealed class RestBinding
     /// The proposed mapping.
     /// </param>
     public bool Matches(RestBinding other) =>
-        other != null && Operation == other.Operation && Route == other.Route && Parameter == other.Parameter &&
-        RetentionHours == other.RetentionHours && Schema == other.Schema && Fields.SequenceEqual(other.Fields);
+        other != null && Operation == other.Operation &&
+            Route == other.Route && Parameter == other.Parameter &&
+        RetentionHours == other.RetentionHours && Schema == other.Schema &&
+            Fields.SequenceEqual(other.Fields);
 
     private const int MAX_PATH = 512;
     private const int MAX_FIELDS = 32;
-    private static readonly Regex _segment = new(@"\A[a-zA-Z0-9_-][a-zA-Z0-9._-]*\z", RegexOptions.CultureInvariant);
+    private static readonly Regex _segment = new(@"\A[a-zA-Z0-9_-][a-zA-Z0-9._-]*\z",
+        RegexOptions.CultureInvariant);
 }

@@ -73,7 +73,8 @@ public static class AdminMapper
     public static CallResponse Call(CallRecord entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return new(entry.Timestamp, entry.Agent.Value, entry.Tool?.Qualified ?? "Unknown tool",
+        return new(entry.Timestamp, entry.Agent.Value,
+            entry.Tool?.Qualified ?? "Unknown tool",
             entry.Allowed, entry.Outcome, entry.Duration.TotalMilliseconds)
         { Sequence = entry.Sequence, Correlation = entry.Correlation };
     }
@@ -87,7 +88,9 @@ public static class AdminMapper
     public static Assignment Binding(AssignmentRequest input)
     {
         ArgumentNullException.ThrowIfNull(input);
-        return new(new(input.Agent), new(input.Role), new(input.Project)) { Expires = input.Expires };
+        return new(new(input.Agent), new(input.Role),
+            new(input.Project))
+        { Expires = input.Expires };
     }
 
     /// <summary>
@@ -113,7 +116,8 @@ public static class AdminMapper
     /// <param name="arguments">
     /// The input object.
     /// </param>
-    public static ImmutableArray<Argument> Arguments(Dictionary<string, JsonElement> arguments)
+    public static ImmutableArray<Argument> Arguments(
+        Dictionary<string, JsonElement> arguments)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         return Mcp.ToolCodec.ParseFields(arguments);

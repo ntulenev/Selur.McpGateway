@@ -26,8 +26,13 @@ internal sealed class Reporter(IOptions<AgentOptions> options, IReleaseModel mod
     /// </param>
     internal async Task<string> RunAsync(CancellationToken cancellationToken)
     {
-        using var http = new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
-        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.Token);
+        using var http = new HttpClient(new SocketsHttpHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false
+        });
+        http.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", options.Value.Token);
         await using var transport = new HttpClientTransport(new()
         {
             Endpoint = options.Value.Endpoint!,
@@ -35,10 +40,12 @@ internal sealed class Reporter(IOptions<AgentOptions> options, IReleaseModel mod
             EnableStandaloneGetStream = false,
             MaxReconnectionAttempts = 0
         }, http);
-        await using var client = await McpClient.CreateAsync(transport, cancellationToken: cancellationToken);
+        await using var client = await McpClient.CreateAsync(transport,
+            cancellationToken: cancellationToken);
         var catalog = await client.ListToolsAsync(cancellationToken: cancellationToken);
         var tools = catalog.Select(entry => entry.ProtocolTool).ToArray();
-        if (!tools.Select(t => t.Name).Order(StringComparer.Ordinal).SequenceEqual(_expected))
+        if (!tools.Select(t => t.Name).Order(StringComparer.Ordinal)
+            .SequenceEqual(_expected))
             throw new InvalidDataException("Unexpected gateway catalog.");
 
         var pending = _expected.ToHashSet(StringComparer.Ordinal);
@@ -47,7 +54,8 @@ internal sealed class Reporter(IOptions<AgentOptions> options, IReleaseModel mod
             if (!pending.Remove(name))
                 throw new InvalidDataException("Unexpected or duplicate tool call.");
 
-            var result = await client.CallToolAsync(name, new Dictionary<string, object?> { ["project"] = PROJECT },
+            var result = await client.CallToolAsync(name,
+                new Dictionary<string, object?> { ["project"] = PROJECT },
                 cancellationToken: cancellationToken);
             if (result.IsError == true || result.Content is not [TextContentBlock text])
                 throw new InvalidDataException("Gateway read failed.");

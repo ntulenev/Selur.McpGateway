@@ -52,7 +52,8 @@ public sealed class ApprovalStore : IApprovalStore
             SELECT count(*) AS pending, count(*) FILTER(WHERE expires<=$p2) AS expiring,
                 (SELECT count(*) FROM unresolved) AS open
             FROM approvals WHERE status='Waiting' AND expires>$p0 AND revision=$p1
-            """, r => new OperatorAlerts(Convert.ToInt32(r["pending"]), Convert.ToInt32(r["expiring"]),
+            """, r => new OperatorAlerts(Convert.ToInt32(r["pending"]),
+            Convert.ToInt32(r["expiring"]),
             Convert.ToInt32(r["open"])), now.ToUnixTimeMilliseconds(), tx.Revision(),
             now.Add(OperatorAlerts.Reminder).ToUnixTimeMilliseconds()).Single();
     }
@@ -61,7 +62,8 @@ public sealed class ApprovalStore : IApprovalStore
     public ImmutableArray<Approval> Waiting(bool expiring)
     {
         var deadline = _clock.GetUtcNow().Add(OperatorAlerts.Reminder);
-        return [.. ActiveReviews().Where(a => a.Status == "Waiting" && (!expiring || a.Expires <= deadline))
+        return [.. ActiveReviews().Where(a => a.Status == "Waiting" &&
+            (!expiring || a.Expires <= deadline))
             .OrderBy(a => a.Expires)];
     }
 
@@ -70,12 +72,16 @@ public sealed class ApprovalStore : IApprovalStore
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
         return tx.Query("""
-            SELECT *, CASE WHEN status IN ('Approved','Waiting') AND (expires<=$p0 OR revision<>$p1)
+            SELECT *, CASE WHEN status IN ('Approved','Waiting')
+            AND (expires<=$p0 OR revision<>$p1)
                 THEN 'Expired' ELSE status END AS current_state
-            FROM approvals WHERE $p2=0 OR (revision=$p1 AND expires>$p0 AND status IN ('Approved','Waiting'))
+            FROM approvals WHERE $p2=0 OR (revision=$p1 AND expires>$p0
+            AND status IN ('Approved','Waiting'))
             ORDER BY rowid DESC LIMIT CASE WHEN $p2=0 THEN 200 ELSE -1 END
-            """, r => new Approval((string)r["id"], (string)r["agent"], (string)r["tool"], (string)r["project"],
-            (string)r["fields"], DateTimeOffset.FromUnixTimeMilliseconds((long)r["expires"]),
+            """, r => new Approval((string)r["id"], (string)r["agent"],
+            (string)r["tool"], (string)r["project"],
+            (string)r["fields"],
+            DateTimeOffset.FromUnixTimeMilliseconds((long)r["expires"]),
             (string)r["current_state"], r["reviewer"] as string, r["reason"] as string),
             _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision(), active);
     }
@@ -83,7 +89,8 @@ public sealed class ApprovalStore : IApprovalStore
     /// <inheritdoc/>
     public void Decide(Guid id, bool approve, string reason)
     {
-        if (reason is not ("Verified" or "Scheduled change" or "Outside scope" or "Insufficient evidence"))
+        if (reason is not ("Verified" or "Scheduled change"
+            or "Outside scope" or "Insufficient evidence"))
         {
             throw new ArgumentException("Select a review reason.");
         }
@@ -93,7 +100,8 @@ public sealed class ApprovalStore : IApprovalStore
         if (tx.Execute("""
             UPDATE approvals SET status=$p0,reviewer=$p1,reason=$p2,decided=$p3
             WHERE id=$p4 AND status='Waiting' AND expires>$p3 AND revision=$p5
-            """, approve ? "Approved" : "Rejected", _actor.Name, reason, _clock.GetUtcNow().ToUnixTimeMilliseconds(),
+            """, approve ? "Approved" : "Rejected", _actor.Name,
+            reason, _clock.GetUtcNow().ToUnixTimeMilliseconds(),
             id.ToString("N"), tx.Revision()) != 1)
         {
             throw new ConflictException("This request is no longer waiting.");

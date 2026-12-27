@@ -40,8 +40,16 @@ singleton instances as the corresponding administration routes.
 
 `AccountStore`, `CatalogStore`, `ApprovalStore` and `AccessReportReader` own their SQL and map
 database rows to domain values. `SnapshotReader` materializes the directory at one instant.
-`Registry` coordinates writes that must share a transaction with the change journal, policy history
-and proposal consumption. All adapters use the same `IDatabase` instance and writer lock.
+`IRegistryWriter` coordinates audited account, catalog and policy changes. It runs the
+mutation, change journal, history capture and proposal consumption in one transaction.
+The access report reads a snapshot and usage in the same read transaction. All adapters
+share one `IDatabase` instance and writer lock.
+
+`DraftId` identifies a preview and `ProposalId` identifies a saved proposal. The host
+maps route GUIDs to these types. Assignments, grants, audit evidence and access reports
+share `PermissionVersion`. The persistence converters retain the existing textual IDs.
+Role import reads the same versioned file contract used for export, then maps the
+declared controls to domain values before comparing them with local tools.
 
 ## How a call reaches a service
 
@@ -107,9 +115,9 @@ interruption can cause duplicate delivery with the same event ID. See the
 | SEL004 | Configuration reads confined to composition and DI registration |
 | SEL005 | Named nontrivial numeric literals outside test data |
 | SEL006 | One handwritten type per file, including tests |
-| SEL007 | Handler dependencies are application interfaces or transport contracts, including array and generic elements |
-| SEL008 | Public transport contract properties and fields cannot contain domain types, including collections |
-| SEL009 | Check typed route results and the payload of ASP.NET Core result factories for domain types |
+| SEL007 | Handler dependencies are application interfaces or transport contracts, including local delegates, arrays and generics |
+| SEL008 | Public transport contract properties and fields cannot contain domain types, including nested records, collections and child namespaces |
+| SEL009 | Check delegate results, named payloads and ASP.NET Core result factories for domain types |
 
 The response check follows type arguments, arrays and anonymous object members. A value
 already erased to `object` or returned by a custom untyped result implementation still

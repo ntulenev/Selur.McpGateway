@@ -56,7 +56,10 @@ public sealed class AuditAdministration : IAuditAdministration
     public ImmutableArray<Change> Changes() => _reports.Changes();
 
     /// <inheritdoc/>
-    public ImmutableArray<CallRecord> Search(long? before, string? query, bool unresolved = false) =>
+    public ImmutableArray<CallRecord> Search(
+        long? before,
+        string? query,
+        bool unresolved = false) =>
         _audit.Search(before, query, unresolved);
 
     /// <inheritdoc/>
@@ -75,7 +78,8 @@ public sealed class AuditAdministration : IAuditAdministration
         var binding = _audit.LookupBinding(correlation);
         var service = _directory.Read().Services.SingleOrDefault(s =>
             s.BindingId == binding && !s.Disabled && s.Binding?.Writes == true)
-            ?? throw new ConflictException("Original mapping unavailable. Investigate directly at the destination.");
+            ?? throw new ConflictException(
+                "Original mapping unavailable. Investigate directly at the destination.");
         return _servers.LookupAsync(service, _secrets.Get(service), correlation, token);
     }
 

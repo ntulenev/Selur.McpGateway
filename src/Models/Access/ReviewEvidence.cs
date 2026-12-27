@@ -35,7 +35,10 @@ public sealed record ReviewEvidence(
     /// <param name="until">
     /// The proposed deadline, or null for withdrawal.
     /// </param>
-    public static ReviewEvidence Compare(PolicyDraft draft, AccessReport selection, DateTimeOffset? until)
+    public static ReviewEvidence Compare(
+        PolicyDraft draft,
+        AccessReport selection,
+        DateTimeOffset? until)
     {
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(selection);
@@ -46,18 +49,22 @@ public sealed record ReviewEvidence(
             var surviving = draft.After.Effective(agent).ToArray();
             foreach (var (member, grant) in draft.Before.Effective(agent))
             {
-                if (!selected.Contains(member.Version!) && !selected.Contains(grant.Version!))
+                if (!selected.Contains(member.Version!) &&
+                    !selected.Contains(grant.Version!))
                     continue;
                 foreach (var (other, substitute) in surviving)
                 {
                     if (other.Project != member.Project || other.Role == member.Role ||
-                        substitute.Tool.Id != grant.Tool.Id || !ParameterRule.Covers(substitute.Rules, grant.Rules))
+                        substitute.Tool.Id != grant.Tool.Id ||
+                            !ParameterRule.Covers(substitute.Rules, grant.Rules))
                         continue;
                     var end = new[] { other.Expires, substitute.Expires }.Min();
                     if (end <= until)
                         continue;
-                    var scope = $"{agent.Value}/{other.Project.Value}/{grant.Tool.Id.Qualified}";
-                    alternatives.Add($"{scope} via {other.Role.Value}" + (end == null ? "" : $" until {end:O}"));
+                    var scope =
+                        $"{agent.Value}/{other.Project.Value}/{grant.Tool.Id.Qualified}";
+                    alternatives.Add($"{scope} via {other.Role.Value}" +
+                        (end == null ? "" : $" until {end:O}"));
                 }
             }
         }

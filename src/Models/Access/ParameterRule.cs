@@ -21,7 +21,9 @@ public sealed record ParameterRule
     {
     }
 
-    private ParameterRule(ParameterName name, ImmutableArray<string> values,
+    private ParameterRule(
+        ParameterName name,
+        ImmutableArray<string> values,
         bool fromStorage)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -42,7 +44,8 @@ public sealed record ParameterRule
     /// <param name="values">
     /// The stored list, which can contain legacy duplicates.
     /// </param>
-    internal static ParameterRule Restore(ParameterName name,
+    internal static ParameterRule Restore(
+        ParameterName name,
         ImmutableArray<string> values) => new(name, values, fromStorage: true);
 
     /// <summary>
@@ -64,7 +67,8 @@ public sealed record ParameterRule
     /// <param name="right">
     /// The second set of field rules.
     /// </param>
-    public static bool Equivalent(ImmutableArray<ParameterRule> left,
+    public static bool Equivalent(
+        ImmutableArray<ParameterRule> left,
         ImmutableArray<ParameterRule> right) =>
         Covers(left, right) && Covers(right, left);
 
@@ -90,7 +94,10 @@ public sealed record ParameterRule
     /// <param name="expected">
     /// The rules to cover.
     /// </param>
-    public static bool Covers(ImmutableArray<ParameterRule> candidate, ImmutableArray<ParameterRule> expected) =>
+    public static bool Covers(
+        ImmutableArray<ParameterRule> candidate,
+        ImmutableArray<ParameterRule> expected) =>
         expected.All(rule => candidate.Any(other => other.Name == rule.Name &&
-            (other.Values.IsEmpty || (!rule.Values.IsEmpty && rule.Values.All(other.Values.Contains)))));
+            (other.Values.IsEmpty || (!rule.Values.IsEmpty &&
+                rule.Values.All(other.Values.Contains)))));
 }
