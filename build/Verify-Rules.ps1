@@ -2,8 +2,7 @@ param([string]$MSBuild)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $missing = @"
-/// <summary>Inline type.</summary>
-public sealed class MissingDocs
+internal sealed class MissingDocs
 {
     internal MissingDocs() { }
     public string Name => string.Empty;
@@ -24,6 +23,33 @@ public sealed class MissingDocs
     public void Layout() { }
 }
 "@
+$publicDocs = @"
+/// <summary>Inline type.</summary>
+public sealed class PublicProbe
+{
+    /// <summary>
+    /// Accepts a documented value.
+    /// </summary>
+    /// <param name="value">Inline parameter.</param>
+    public void Execute(string value) { }
+}
+"@
+$logger = @"
+using Microsoft.Extensions.Logging;
+internal sealed class Unguarded
+{
+    internal Unguarded(ILogger<Unguarded>? logger = null) { }
+}
+"@
+$route = @"
+using Microsoft.AspNetCore.Builder;
+using Selur.McpGateway.Abstractions.Ports;
+internal static class LeakingRoute
+{
+    private static void Map(WebApplication app) =>
+        app.MapGet("/probe", (IRegistry registry) => registry.Read());
+}
+"@
 foreach ($project in 'src/Selur.McpGateway', 'src/Gateway.Tests') {
     $directory = Join-Path $root $project
     $path = Join-Path $directory "Probe_$([guid]::NewGuid().ToString('N')).cs"
@@ -39,6 +65,11 @@ internal class MisplacedConfiguration
     foreach ($sample in @(
         @{ Source = $configuration; Rule = 'SEL004'; Count = 1 }
         @{ Source = $missing; Rule = 'SEL001'; Count = 9 }
+        @{ Source = $publicDocs; Rule = 'SEL001'; Count = 2 }
+        @{ Source = $logger; Rule = 'SEL003'; Count = 2 }
+        @{ Source = $route; Rule = 'SEL007'; Count = 1 }
+        @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
+        @{ Source = 'internal class Magic { private int Read() => 47; }'; Rule = 'SEL005'; Count = 1 }
         @{ Source = 'internal interface IFirst { } internal interface ISecond { }'; Rule = 'SEL006'; Count = 1 }
         @{ Source = 'internal class Outer { private class Inner { } }'; Rule = 'SEL006'; Count = 1 }
     )) {
@@ -51,7 +82,7 @@ internal class MisplacedConfiguration
                 $result = dotnet build $directory --no-restore -m:1 -v:q 2>&1
             }
             $status = $LASTEXITCODE
-            if ($project.EndsWith('.Tests') -and $sample.Rule -in 'SEL001', 'SEL004') {
+            if ($project.EndsWith('.Tests') -and $sample.Rule -in 'SEL001', 'SEL004', 'SEL005', 'SEL007') {
                 if ($status -ne 0) { throw "Test exemption failed. $result" }
             } else {
                 $diagnostics = @($result -match "error $($sample.Rule)" | Sort-Object -Unique)

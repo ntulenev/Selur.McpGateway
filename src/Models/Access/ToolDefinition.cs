@@ -35,5 +35,5 @@ public sealed record ToolDefinition(
     /// <summary>
     /// Identifies the argument reserved for project checks.
     /// </summary>
-    public static readonly ParameterName ProjectParameter = new("project");
+    public static ParameterName ProjectParameter { get; } = new("project");
 }

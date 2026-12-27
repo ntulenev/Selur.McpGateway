@@ -1,7 +1,11 @@
 using System.Collections.Immutable;
 using System.Net.Http.Headers;
+
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+
 using ModelContextProtocol.Client;
+
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
 
@@ -24,14 +28,20 @@ public sealed class ToolServer : IToolServer
     /// <param name="options">
     /// Downstream deadlines.
     /// </param>
-    public ToolServer(IHttpClientFactory clients, IToolCodec codec, IOptions<McpOptions> options)
+    /// <param name="logger">
+    /// Records failure categories without request or response content.
+    /// </param>
+    public ToolServer(IHttpClientFactory clients, IToolCodec codec, IOptions<McpOptions> options,
+        ILogger<ToolServer> logger)
     {
+        ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(clients);
         ArgumentNullException.ThrowIfNull(codec);
         ArgumentNullException.ThrowIfNull(options);
         _clients = clients;
         _codec = codec;
         _timeout = options.Value.Timeout;
+        _logger = logger;
     }
 
     /// <inheritdoc/>
@@ -86,6 +96,8 @@ public sealed class ToolServer : IToolServer
         catch (Exception)
         {
             // SDK, HTTP and parsing exceptions can include upstream response bodies.
+            _logger.LogWarning("MCP exchange failed for source {Source}. Deadline expired: {Expired}",
+                service.Id.Value, deadline.IsCancellationRequested);
             throw new ServiceException();
         }
     }
@@ -98,4 +110,5 @@ public sealed class ToolServer : IToolServer
     private readonly IHttpClientFactory _clients;
     private readonly IToolCodec _codec;
     private readonly TimeSpan _timeout;
+    private readonly ILogger<ToolServer> _logger;
 }
