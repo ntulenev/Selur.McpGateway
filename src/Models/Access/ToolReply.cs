@@ -11,4 +11,10 @@ namespace Selur.McpGateway.Models.Access;
 /// </param>
 public sealed record ToolReply(
     string Text,
-    bool Failed);
+    bool Failed)
+{
+    /// <summary>
+    /// Indicates that dispatch occurred but the response failed release checks.
+    /// </summary>
+    public bool Withheld { get; init; }
+}

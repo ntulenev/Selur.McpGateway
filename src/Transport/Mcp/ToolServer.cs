@@ -59,12 +59,12 @@ public sealed class ToolServer : IToolServer
     }, cancellationToken);
 
     /// <inheritdoc/>
-    public Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolName tool,
+    public Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolDefinition tool,
         ImmutableArray<Argument> arguments, CancellationToken cancellationToken) =>
         ExchangeAsync(service, key, async (client, token) =>
         {
-            var result = await client.CallToolAsync(_codec.Request(tool, arguments), token).ConfigureAwait(false);
-            return _codec.Reply(result, key);
+            var result = await client.CallToolAsync(_codec.Request(tool.Id.Name, arguments), token).ConfigureAwait(false);
+            return _codec.Reply(result, key, tool.Projection);
         }, cancellationToken);
 
     private async Task<T> ExchangeAsync<T>(Service service, ServiceKey key,

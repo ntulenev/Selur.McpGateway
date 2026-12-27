@@ -65,7 +65,9 @@ public static class Composition
         services.AddSingleton<IGateway, Gateway>();
         services.AddSingleton<IToolCodec, ToolCodec>();
         services.AddSingleton<IToolServer, ToolServer>();
-        services.AddHttpClient(ToolServer.CLIENT).RemoveAllLoggers().ConfigurePrimaryHttpMessageHandler(
+        services.AddTransient<ResponseLimitHandler>();
+        services.AddHttpClient(ToolServer.CLIENT).RemoveAllLoggers().AddHttpMessageHandler<ResponseLimitHandler>()
+            .ConfigurePrimaryHttpMessageHandler(
             () => new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false });
         services.AddAuthentication(GatewayAuthentication.BEARER)
             .AddScheme<AuthenticationSchemeOptions, GatewayAuthentication>(GatewayAuthentication.BEARER, null);

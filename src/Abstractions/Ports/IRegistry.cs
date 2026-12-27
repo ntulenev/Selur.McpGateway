@@ -162,7 +162,10 @@ public interface IRegistry
     /// <param name="required">
     /// Whether review is required.
     /// </param>
-    void Review(ToolId tool, bool required);
+    /// <param name="projection">
+    /// Approved response fields or a default array to keep existing settings.
+    /// </param>
+    void Review(ToolId tool, bool required, ImmutableArray<ParameterName> projection = default);
 
     /// <summary>
     /// Decides an active review request.

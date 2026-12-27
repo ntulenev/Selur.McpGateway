@@ -34,4 +34,9 @@ public sealed record ToolResponse(
     /// Gets whether a reviewer must authorize dispatch.
     /// </summary>
     public bool Review { get; init; }
+
+    /// <summary>
+    /// Gets the approved structured result fields.
+    /// </summary>
+    public string[] Projection { get; init; } = [];
 }

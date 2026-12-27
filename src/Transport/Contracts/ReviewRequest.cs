@@ -15,4 +15,10 @@ namespace Selur.McpGateway.Transport.Contracts;
 public sealed record ReviewRequest(
     string Source,
     string Tool,
-    bool Review);
+    bool Review)
+{
+    /// <summary>
+    /// Gets the permitted structured fields, empty to allow text.
+    /// </summary>
+    public string[]? Projection { get; init; }
+}

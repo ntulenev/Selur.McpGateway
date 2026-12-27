@@ -33,7 +33,7 @@ public interface IToolServer
     /// The server credential.
     /// </param>
     /// <param name="tool">
-    /// The original unqualified tool name.
+    /// The tool definition including its approved response fields.
     /// </param>
     /// <param name="arguments">
     /// The authorized argument set.
@@ -41,5 +41,5 @@ public interface IToolServer
     /// <param name="cancellationToken">
     /// Signals cancellation.
     /// </param>
-    Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolName tool, ImmutableArray<Argument> arguments, CancellationToken cancellationToken);
+    Task<ToolReply> InvokeAsync(Service service, ServiceKey key, ToolDefinition tool, ImmutableArray<Argument> arguments, CancellationToken cancellationToken);
 }

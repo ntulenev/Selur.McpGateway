@@ -79,9 +79,9 @@ public sealed class Gateway : IGateway
         var outcome = "Failed";
         try
         {
-            var reply = await _servers.InvokeAsync(service, key, tool.Id.Name, arguments, cancellationToken)
+            var reply = await _servers.InvokeAsync(service, key, tool, arguments, cancellationToken)
                 .ConfigureAwait(false);
-            outcome = reply.Failed ? "Failed" : "Succeeded";
+            outcome = reply.Withheld ? "Response withheld" : reply.Failed ? "Failed" : "Succeeded";
             return reply;
         }
         catch (ServiceException)

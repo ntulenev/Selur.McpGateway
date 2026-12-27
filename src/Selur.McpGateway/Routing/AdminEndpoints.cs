@@ -71,7 +71,8 @@ internal static class AdminEndpoints
         }).RequireAuthorization(OperatorAccount.REVIEW);
         api.MapPost("/review", (ReviewRequest input, IAdministration admin) =>
         {
-            admin.Review(new(new(input.Source), new(input.Tool)), input.Review);
+            admin.Review(new(new(input.Source), new(input.Tool)), input.Review,
+                input.Projection == null ? default : [.. input.Projection.Distinct().Select(field => new ParameterName(field))]);
             return Results.NoContent();
         });
         api.MapPost("/agents/{agent}/budget/{limit:int}", (string agent, int limit, IAdministration admin) =>
