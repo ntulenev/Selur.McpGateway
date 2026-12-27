@@ -1,0 +1,14 @@
+namespace Selur.McpGateway.Models.Access;
+
+/// <summary>
+/// Carries the safe text result of a tool call.
+/// </summary>
+/// <param name="Text">
+/// The text for the client.
+/// </param>
+/// <param name="Failed">
+/// Whether the operation failed.
+/// </param>
+public sealed record ToolReply(
+    string Text,
+    bool Failed);

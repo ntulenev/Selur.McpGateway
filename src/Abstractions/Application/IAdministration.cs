@@ -1,0 +1,101 @@
+using System.Collections.Immutable;
+using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
+
+namespace Selur.McpGateway.Abstractions.Application;
+
+/// <summary>
+/// Manages access to gateway services.
+/// </summary>
+public interface IAdministration
+{
+    /// <summary>
+    /// Reads the current registrations and policy.
+    /// </summary>
+    DirectorySnapshot Read();
+
+    /// <summary>
+    /// Registers an account and returns its token once.
+    /// </summary>
+    /// <param name="agent">
+    /// The new account name.
+    /// </param>
+    string Create(AgentId agent);
+
+    /// <summary>
+    /// Removes an account and all role bindings.
+    /// </summary>
+    /// <param name="agent">
+    /// The account to revoke.
+    /// </param>
+    void Remove(AgentId agent);
+
+    /// <summary>
+    /// Adds or revokes one role binding.
+    /// </summary>
+    /// <param name="assignment">
+    /// The complete binding.
+    /// </param>
+    /// <param name="enabled">
+    /// Whether access should be enabled.
+    /// </param>
+    void Assign(Assignment assignment, bool enabled);
+
+    /// <summary>
+    /// Approves one tool for a role.
+    /// </summary>
+    /// <param name="role">
+    /// The role to grant.
+    /// </param>
+    /// <param name="tool">
+    /// The tool to expose.
+    /// </param>
+    /// <param name="rules">
+    /// Permitted argument values.
+    /// </param>
+    void Allow(RoleId role, ToolId tool, ImmutableArray<ParameterRule> rules);
+
+    /// <summary>
+    /// Withdraws a tool permission.
+    /// </summary>
+    /// <param name="role">
+    /// The affected role.
+    /// </param>
+    /// <param name="tool">
+    /// The qualified tool.
+    /// </param>
+    void Deny(RoleId role, ToolId tool);
+
+    /// <summary>
+    /// Discovers and registers a service.
+    /// </summary>
+    /// <param name="service">
+    /// The new source.
+    /// </param>
+    /// <param name="key">
+    /// The service credential.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Signals cancellation.
+    /// </param>
+    Task ConnectAsync(Service service, ServiceKey key, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Refreshes discovery, optionally replacing the key.
+    /// </summary>
+    /// <param name="source">
+    /// The existing source.
+    /// </param>
+    /// <param name="replacement">
+    /// A new key or null to reuse the current key.
+    /// </param>
+    /// <param name="cancellationToken">
+    /// Signals cancellation.
+    /// </param>
+    Task RefreshAsync(SourceId source, ServiceKey? replacement, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads recent calls in reverse chronological order.
+    /// </summary>
+    ImmutableArray<CallRecord> History();
+}

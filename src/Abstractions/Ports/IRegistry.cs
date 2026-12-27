@@ -1,0 +1,89 @@
+using System.Collections.Immutable;
+using Selur.McpGateway.Models.Access;
+
+namespace Selur.McpGateway.Abstractions.Ports;
+
+/// <summary>
+/// Stores accounts, service catalogs and access policies.
+/// </summary>
+public interface IRegistry
+{
+    /// <summary>
+    /// Reads the current registrations and policy.
+    /// </summary>
+    DirectorySnapshot Read();
+
+    /// <summary>
+    /// Looks up a bearer token without persisting the token.
+    /// </summary>
+    /// <param name="digest">
+    /// The digest of the submitted token.
+    /// </param>
+    AgentId? Find(string digest);
+
+    /// <summary>
+    /// Creates an account and its token verifier.
+    /// </summary>
+    /// <param name="agent">
+    /// The account name.
+    /// </param>
+    /// <param name="digest">
+    /// The token digest.
+    /// </param>
+    void Register(AgentId agent, string digest);
+
+    /// <summary>
+    /// Removes an account and all role bindings.
+    /// </summary>
+    /// <param name="agent">
+    /// The account to revoke.
+    /// </param>
+    void Remove(AgentId agent);
+
+    /// <summary>
+    /// Adds or revokes one role binding.
+    /// </summary>
+    /// <param name="assignment">
+    /// The complete binding.
+    /// </param>
+    /// <param name="enabled">
+    /// Whether access should be enabled.
+    /// </param>
+    void Assign(Assignment assignment, bool enabled);
+
+    /// <summary>
+    /// Saves an approved tool policy.
+    /// </summary>
+    /// <param name="grant">
+    /// The validated permission.
+    /// </param>
+    void Permit(Grant grant);
+
+    /// <summary>
+    /// Withdraws a tool permission.
+    /// </summary>
+    /// <param name="role">
+    /// The affected role.
+    /// </param>
+    /// <param name="tool">
+    /// The qualified tool.
+    /// </param>
+    void Deny(RoleId role, ToolId tool);
+
+    /// <summary>
+    /// Commits discovery and credentials together.
+    /// </summary>
+    /// <param name="service">
+    /// The fixed service destination.
+    /// </param>
+    /// <param name="key">
+    /// The verified credential.
+    /// </param>
+    /// <param name="tools">
+    /// The latest set of advertised tools.
+    /// </param>
+    /// <param name="replace">
+    /// Whether to refresh an existing registration.
+    /// </param>
+    void Save(Service service, ServiceKey key, ImmutableArray<ToolDefinition> tools, bool replace);
+}

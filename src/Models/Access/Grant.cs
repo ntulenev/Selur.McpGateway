@@ -1,0 +1,96 @@
+using System.Collections.Immutable;
+
+namespace Selur.McpGateway.Models.Access;
+
+/// <summary>
+/// Allows one role to invoke a tool with a closed set of input fields.
+/// </summary>
+public sealed class Grant
+{
+    /// <summary>
+    /// Checks a proposed policy against the discovered input schema.
+    /// </summary>
+    /// <param name="role">
+    /// The role receiving access.
+    /// </param>
+    /// <param name="tool">
+    /// The approved tool definition.
+    /// </param>
+    /// <param name="rules">
+    /// The allowed fields other than project.
+    /// </param>
+    public Grant(RoleId role, ToolDefinition tool, IEnumerable<ParameterRule> rules)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        ArgumentNullException.ThrowIfNull(tool);
+        ArgumentNullException.ThrowIfNull(rules);
+        Role = role;
+        Tool = tool;
+        Rules = [.. rules];
+
+        var fields = Rules.Select(r => r.Name).ToHashSet();
+        if (fields.Count != Rules.Length || fields.Contains(ToolDefinition.ProjectParameter) ||
+            fields.Except(tool.Parameters).Any() ||
+            tool.Required.Any(p => p != ToolDefinition.ProjectParameter && !fields.Contains(p)))
+        {
+            throw new ArgumentException("Check the required and permitted fields.", nameof(rules));
+        }
+    }
+
+    /// <summary>
+    /// Gets the role that may use this grant.
+    /// </summary>
+    public RoleId Role { get; }
+
+    /// <summary>
+    /// Gets the approved tool.
+    /// </summary>
+    public ToolDefinition Tool { get; }
+
+    /// <summary>
+    /// Gets an immutable snapshot of the permitted parameters.
+    /// </summary>
+    public ImmutableArray<ParameterRule> Rules { get; }
+
+    /// <summary>
+    /// Tests access to the tool before disclosing its existence.
+    /// </summary>
+    /// <param name="assignment">
+    /// The agent's project membership.
+    /// </param>
+    public bool VisibleTo(Assignment assignment)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+        return assignment.Role == Role && Tool.Scoped != (assignment.Project == _global);
+    }
+
+    /// <summary>
+    /// Checks all arguments against one complete grant and assignment.
+    /// </summary>
+    /// <param name="assignment">
+    /// The role and project being evaluated.
+    /// </param>
+    /// <param name="arguments">
+    /// The exact arguments that will be forwarded.
+    /// </param>
+    public bool Allows(Assignment assignment, ImmutableArray<Argument> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(assignment);
+        if (!VisibleTo(assignment) || arguments.IsDefault ||
+            arguments.Select(a => a.Name).Distinct().Count() != arguments.Length ||
+            Tool.Required.Any(p => !arguments.Any(a => a.Name == p)))
+        {
+            return false;
+        }
+
+        var project = arguments.SingleOrDefault(a => a.Name == ToolDefinition.ProjectParameter);
+        if (Tool.Scoped && (project?.Kind != TypeCode.String || project.Value != assignment.Project.Value))
+        {
+            return false;
+        }
+
+        return arguments.All(a => a == project || Rules.Any(r => r.Allows(a)));
+    }
+
+    private static readonly ProjectId _global = new("global");
+}

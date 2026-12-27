@@ -1,0 +1,109 @@
+using System.Collections.Immutable;
+using System.Security.Cryptography;
+using System.Text;
+using Selur.McpGateway.Abstractions.Application;
+using Selur.McpGateway.Abstractions.Ports;
+using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
+
+namespace Selur.McpGateway.Logic;
+
+/// <summary>
+/// Coordinates registration, token issuance and policy changes.
+/// </summary>
+public sealed class Administration : IAdministration, IAgentIdentity
+{
+    /// <summary>
+    /// Connects account management to storage and service discovery.
+    /// </summary>
+    /// <param name="registry">
+    /// The durable registry.
+    /// </param>
+    /// <param name="secrets">
+    /// Protected service credentials.
+    /// </param>
+    /// <param name="servers">
+    /// The discovery client.
+    /// </param>
+    /// <param name="audit">
+    /// The call history.
+    /// </param>
+    public Administration(IRegistry registry, ISecretStore secrets, IToolServer servers, IAuditTrail audit)
+    {
+        ArgumentNullException.ThrowIfNull(registry);
+        ArgumentNullException.ThrowIfNull(secrets);
+        ArgumentNullException.ThrowIfNull(servers);
+        ArgumentNullException.ThrowIfNull(audit);
+        _registry = registry;
+        _secrets = secrets;
+        _servers = servers;
+        _audit = audit;
+    }
+
+    /// <inheritdoc/>
+    public DirectorySnapshot Read() => _registry.Read();
+
+    /// <inheritdoc/>
+    public ImmutableArray<CallRecord> History() => _audit.History();
+
+    /// <inheritdoc/>
+    public AgentId? Authenticate(string token) => _registry.Find(Digest(token));
+
+    /// <inheritdoc/>
+    public string Create(AgentId agent)
+    {
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(TOKEN_BYTES));
+        _registry.Register(agent, Digest(token));
+        return token;
+    }
+
+    /// <inheritdoc/>
+    public void Remove(AgentId agent) => _registry.Remove(agent);
+
+    /// <inheritdoc/>
+    public void Assign(Assignment assignment, bool enabled) => _registry.Assign(assignment, enabled);
+
+    /// <inheritdoc/>
+    public void Allow(RoleId role, ToolId tool, ImmutableArray<ParameterRule> rules)
+    {
+        var definition = Read().Tools.SingleOrDefault(t => t.Id == tool)
+            ?? throw new ConflictException("Unknown tool.");
+        _registry.Permit(new Grant(role, definition, rules));
+    }
+
+    /// <inheritdoc/>
+    public void Deny(RoleId role, ToolId tool) => _registry.Deny(role, tool);
+
+    /// <inheritdoc/>
+    public async Task ConnectAsync(Service service, ServiceKey key, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(key);
+        if (Read().Services.Any(s => s.Id == service.Id))
+        {
+            throw new ConflictException("Source already registered.");
+        }
+
+        var tools = await _servers.DiscoverAsync(service, key, cancellationToken).ConfigureAwait(false);
+        _registry.Save(service, key, tools, false);
+    }
+
+    /// <inheritdoc/>
+    public async Task RefreshAsync(SourceId source, ServiceKey? replacement, CancellationToken cancellationToken)
+    {
+        var service = Read().Services.SingleOrDefault(s => s.Id == source)
+            ?? throw new ConflictException("Unknown source.");
+        var key = replacement ?? _secrets.Get(source);
+        var tools = await _servers.DiscoverAsync(service, key, cancellationToken).ConfigureAwait(false);
+        _registry.Save(service, key, tools, true);
+    }
+
+    private static string Digest(string token) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    private const int TOKEN_BYTES = 32;
+    private readonly IRegistry _registry;
+    private readonly ISecretStore _secrets;
+    private readonly IToolServer _servers;
+    private readonly IAuditTrail _audit;
+}
