@@ -1,0 +1,80 @@
+using System.Net.Http.Headers;
+
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+
+using Selur.McpGateway.Abstractions.Application;
+using Selur.McpGateway.Hosting;
+using Selur.McpGateway.Models.Access;
+
+namespace Selur.McpGateway.Gateway.Tests;
+
+internal sealed class GatewayHost : IAsyncDisposable
+{
+    internal async Task StartAsync()
+    {
+        _app = Composition.Build(["--urls=http://127.0.0.1:0",
+            $"--Operator:Token={OperatorToken}", $"--Storage:Path={_directory.FullName}/state.db",
+            "--Downstream:Timeout=00:00:02", "--Logging:LogLevel:Default=Warning",
+            "--Logging:LogLevel:Microsoft.Hosting.Lifetime=Information"]);
+        _app.Services.GetRequiredService<ILoggerFactory>().AddProvider(Logs);
+        await _app.StartAsync();
+    }
+
+    internal async Task RestartAsync()
+    {
+        await _app.StopAsync();
+        await _app.DisposeAsync();
+        await StartAsync();
+    }
+
+    internal async Task<string> RegisterAsync(SyntheticService jira)
+    {
+        var assignment = new Assignment(new("reports"), new("reporting"), new("CORE"));
+        var credential = Admin.Create(assignment.Agent);
+        await Admin.ConnectAsync(new(new(jira.Name), new(jira.Endpoint)), new(jira.Key), default);
+        Admin.Allow(assignment.Role, new(new(jira.Name), new("read")), []);
+        Admin.Assign(assignment, true);
+        return credential;
+    }
+
+    internal HttpClient Client(string token)
+    {
+        var client = new HttpClient { BaseAddress = Endpoint };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return client;
+    }
+
+    internal void AssertNotPersisted(string secret)
+    {
+        var value = System.Text.Encoding.UTF8.GetBytes(secret);
+        foreach (var file in _directory.EnumerateFiles())
+        {
+            using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var snapshot = new MemoryStream();
+            stream.CopyTo(snapshot);
+            Assert.Equal(-1, snapshot.ToArray().AsSpan().IndexOf(value));
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_app != null)
+        {
+            await _app.StopAsync();
+            await _app.DisposeAsync();
+        }
+
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        _directory.Delete(true);
+    }
+
+    internal IAdministration Admin => _app.Services.GetRequiredService<IAdministration>();
+    internal Uri Endpoint => new(_app.Urls.Single() + "/mcp");
+    internal string OperatorToken { get; } = Guid.NewGuid().ToString("N");
+    internal LogCapture Logs { get; } = new();
+
+    private WebApplication _app = null!;
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("selur-");
+}

@@ -6,7 +6,6 @@
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
   </PropertyGroup>
   <ItemGroup>
-    <AdditionalFiles Include="AnalyzerReleases.*.md" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all" />
   </ItemGroup>
   <!-- The analyzer can check its own sources only after the first compilation. -->

@@ -1,0 +1,52 @@
+# Gateway architecture
+
+Selur runs as a single ASP.NET Core process. Kestrel serves the operator console, the administration API and the Streamable HTTP MCP endpoint. SDK-specific types stop at the transport boundary.
+
+| Project | Responsibility | Dependencies within the solution |
+| --- | --- | --- |
+| Models | Account and project identifiers, tool definitions, grant invariants, audit events | None |
+| Abstractions | Application operations and infrastructure ports | Models |
+| Logic | Account issuance, service registration, catalog filtering, dispatch and audit | Abstractions, Models |
+| Persistence | SQLite transactions, token lookup, protected service secrets, audit storage | Abstractions, Models |
+| Transport | Administration contracts, MCP wire conversion and downstream SDK client | Abstractions, Models |
+| Selur.McpGateway | Authentication, options validation, DI composition, routes, static browser modules | All runtime projects |
+| Analyzers | Error-level source rules for the compiler and IDE | Roslyn only |
+| Gateway.Tests | Domain, storage, loopback HTTP and latency checks | Gateway host and runtime projects |
+
+## How a call reaches a service
+
+1. The host checks transport and browser origin. Authentication compares an operator credential or resolves an agent token digest. Policies admit only agent identities to MCP and only the operator to the administration API.
+2. The SDK request handler reads the caller from the authenticated identity. The codec creates immutable scalar arguments. Invalid fields and unsupported shapes yield a denied invocation.
+3. The application reads a consistent snapshot of service definitions, grants and assignments. Discovery uses only this local catalog. Dispatch resolves a qualified tool name and asks the domain to validate the entire argument set against one matching assignment.
+4. Only a permitted invocation retrieves the protected key. The adapter opens an isolated SDK session with pooled HTTP connections, sends the unqualified tool name and approved fields, and projects the result into text. It never forwards the inbound authorization header or arbitrary client metadata.
+5. The gateway appends a result to the audit store on completion, denial, timeout or cancellation. The timer covers policy evaluation and service execution. The benchmark separately measures full client round trips, including the audit write.
+
+A revocation takes effect for later policy reads. An update does not cancel an in-flight call. Execution and audit are separate operations. A process crash or database failure after a remote write can leave an incomplete audit trail. The gateway does not automatically retry writes.
+
+## Durable state and trust
+
+The SQLite schema is initialized idempotently at first use. Unique keys distinguish accounts, assignments, grants and source-local tool names. Deleting an agent cascades to its assignments. Losing a tool definition cascades to its grants. Updating a grant verifies the current schema in the same transaction. Credentials and catalog changes commit together after successful discovery.
+
+Service credentials live in a dedicated table as ASP.NET Core Data Protection ciphertext bound to the source ID. The key ring is outside the database. Its protection and lifetime are deployment responsibilities. The administrator chooses trusted downstream destinations. Restrict network egress and protect console access accordingly.
+
+Only the source, local name, description, schema and input field names are cached from discovery. No scheduled rediscovery runs. Refresh a service after upstream changes. Granting a tool assumes that its implementation respects the declared scope. Operators should avoid unrestricted query parameters for scoped roles.
+
+## Build and verification
+
+`src/Directory.Build.props` centralizes the target, version, nullability, warnings and XML documentation. `Directory.Packages.props` pins package versions. `Directory.Build.targets` attaches a netstandard2.0 Roslyn analyzer, exposes the evaluated test flag and clears documentation output for test projects. The analyzer also compiles its own sources through the rule set.
+
+| Error | Enforced boundary |
+| --- | --- |
+| SEL001 | XML documentation, layout, summary or inherited contract and exact parameter coverage |
+| SEL002 | Constructors and methods precede fields |
+| SEL003 | Required logger parameters, null guards and rejection of null logger substitutes |
+| SEL004 | Configuration reads confined to composition and DI registration |
+| SEL005 | Named nontrivial numeric literals outside test data |
+| SEL006 | One handwritten type per file, including tests |
+| SEL007 | Minimal API handlers receive application interfaces and transport contracts |
+
+`build/Verify-Rules.ps1` inserts temporary source files and checks compiler diagnostics. Run it separately from normal compilation. Supply `-MSBuild` with the full path to Visual Studio MSBuild to repeat the checks there.
+
+## Releases
+
+Update the single `Version` property in `src/Directory.Build.props` for each release. Build from the tested merge commit and tag it with `v` followed by that version. The host reads assembly informational version, omits build metadata and exposes the tag through `/version`. The console reads that endpoint. The browser test checks the displayed value against the build property.

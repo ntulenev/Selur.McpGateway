@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+
 using Microsoft.Data.Sqlite;
 
 namespace Selur.McpGateway.Persistence;

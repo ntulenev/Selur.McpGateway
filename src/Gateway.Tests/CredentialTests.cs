@@ -1,0 +1,117 @@
+using System.Net;
+using System.Net.Http.Json;
+
+using Microsoft.Extensions.Options;
+
+using Selur.McpGateway.Hosting;
+
+namespace Selur.McpGateway.Gateway.Tests;
+
+public sealed class CredentialTests
+{
+    [Fact]
+    public async Task RotatesInPlaceWithNoCredentialsInResponsesAuditLogsOrDatabaseAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var original = jira.Key;
+        var token = await host.RegisterAsync(jira);
+        using var admin = host.Client(host.OperatorToken);
+        await using var agent = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(agent, "jira"));
+
+        var invalid = Guid.NewGuid().ToString("N");
+        using var rejected = await admin.PostAsJsonAsync("/api/refresh", new { source = "jira", key = invalid });
+        Assert.Equal(HttpStatusCode.BadGateway, rejected.StatusCode);
+        var rejectedBody = await rejected.Content.ReadAsStringAsync();
+        Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(agent, "jira"));
+
+        jira.Key = Guid.NewGuid().ToString("N");
+        using var accepted = await admin.PostAsJsonAsync("/api/refresh", new { source = "jira", key = jira.Key });
+        Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
+        Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(agent, "jira"));
+        jira.EchoSecret = true;
+        Assert.Equal("Service response withheld.", await GatewayTests.ReadAsync(agent, "jira"));
+        jira.Fail = true;
+        Assert.Equal("Tool execution failed.", await GatewayTests.ReadAsync(agent, "jira"));
+        var marker = Guid.NewGuid().ToString("N");
+        var denied = await agent.CallToolAsync("jira__read",
+            new Dictionary<string, object?> { ["project"] = "CORE", ["private"] = marker });
+        Assert.True(denied.IsError);
+        var state = await admin.GetStringAsync("/api/state");
+        var audit = await admin.GetStringAsync("/api/audit");
+        Assert.Equal(6, host.Admin.History().Length);
+        Assert.NotEmpty(host.Logs.Entries);
+        foreach (var value in new[] { original, invalid, jira.Key, token, host.OperatorToken, marker })
+        {
+            Assert.DoesNotContain(value, state + audit + host.Logs.Entries + rejectedBody);
+            host.AssertNotPersisted(value);
+        }
+
+        jira.EchoSecret = jira.Fail = false;
+        await host.RestartAsync();
+        Assert.Equal(6, host.Admin.History().Length);
+        await using var reconnected = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(reconnected, "jira"));
+    }
+
+    [Fact]
+    public async Task AuthenticatesEveryRequestAndSeparatesOperatorPrivilegeAsync()
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = host.Admin.Create(new("agent"));
+        using var agent = host.Client(token);
+        using var admin = host.Client(host.OperatorToken);
+        Assert.Contains("Operator sign in", await admin.GetStringAsync("/"));
+        Assert.Contains("/version", await admin.GetStringAsync("/console.js"));
+        using var denied = await agent.GetAsync("/api/state");
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using var forbidden = await admin.PostAsync("/mcp", null);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var conflict = await admin.PostAsJsonAsync("/api/agents", new { agent = "agent" });
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        using var invalid = await admin.PostAsJsonAsync("/api/agents", new { agent = "name with spaces" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        host.Admin.Remove(new("agent"));
+        using var removed = await agent.PostAsync("/mcp", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, removed.StatusCode);
+        admin.DefaultRequestHeaders.Add("Origin", "https://other.invalid");
+        using var crossOrigin = await admin.GetAsync("/api/state");
+        Assert.Equal(HttpStatusCode.Forbidden, crossOrigin.StatusCode);
+    }
+
+    [Fact]
+    public async Task TimeoutAndOfflineServerReturnSafeAuditedFailuresAsync()
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        string token;
+        await using (var jira = new SyntheticService("jira"))
+        {
+            await jira.StartAsync();
+            token = await host.RegisterAsync(jira);
+            jira.Delay = TimeSpan.FromSeconds(8);
+            await using var slow = await GatewayTests.ClientAsync(host.Endpoint, token);
+            Assert.Equal("Service unavailable.", await GatewayTests.ReadAsync(slow, "jira"));
+        }
+
+        await using var offline = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Equal("Service unavailable.", await GatewayTests.ReadAsync(offline, "jira"));
+        Assert.Equal(2, host.Admin.History().Length);
+        Assert.All(host.Admin.History(), entry =>
+        {
+            Assert.Equal("Failed", entry.Outcome);
+            Assert.True(entry.Allowed);
+        });
+    }
+
+    [Fact]
+    public async Task RejectsMissingOperatorCredentialOnStartupAsync()
+    {
+        await using var app = Composition.Build(["--Operator:Token=", "--Logging:LogLevel:Default=None"]);
+        await Assert.ThrowsAsync<OptionsValidationException>(() => app.StartAsync());
+    }
+}

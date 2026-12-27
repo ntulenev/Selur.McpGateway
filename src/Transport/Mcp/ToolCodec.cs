@@ -1,7 +1,10 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+
 using ModelContextProtocol.Protocol;
+
 using Selur.McpGateway.Models.Access;
+
 using Argument = Selur.McpGateway.Models.Access.Argument;
 
 namespace Selur.McpGateway.Transport.Mcp;

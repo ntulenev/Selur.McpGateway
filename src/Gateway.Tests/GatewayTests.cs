@@ -1,9 +1,8 @@
 using System.Net;
-using Microsoft.Extensions.DependencyInjection;
+
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
-using Selur.McpGateway.Abstractions.Application;
-using Selur.McpGateway.Hosting;
+
 using Selur.McpGateway.Models.Access;
 
 namespace Selur.McpGateway.Gateway.Tests;
@@ -11,71 +10,83 @@ namespace Selur.McpGateway.Gateway.Tests;
 public sealed class GatewayTests
 {
     [Fact]
+    public async Task DeniesMalformedArgumentsAndUnknownNamesWithoutRecordingInputAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        await using var client = await ClientAsync(host.Endpoint, token);
+        var before = jira.Requests;
+        var hidden = Guid.NewGuid().ToString("N");
+        var unknown = await client.CallToolAsync(hidden, new Dictionary<string, object?> { ["project"] = "CORE" });
+        Assert.True(unknown.IsError);
+        var malformed = await client.CallToolAsync("jira__read",
+            new Dictionary<string, object?> { ["project"] = new { key = "CORE" } });
+        Assert.True(malformed.IsError);
+        Assert.Equal(before, jira.Requests);
+        var audit = host.Admin.History();
+        Assert.Equal(2, audit.Length);
+        Assert.Null(audit[1].Tool);
+        Assert.All(audit, row => Assert.False(row.Allowed));
+        host.AssertNotPersisted(hidden);
+    }
+
+    [Fact]
     public async Task DeniedCallsNeverContactEitherServiceAsync()
     {
         await using var jira = new SyntheticService("jira");
         await using var wiki = new SyntheticService("wiki");
         await jira.StartAsync();
         await wiki.StartAsync();
-        var directory = Directory.CreateTempSubdirectory("selur-");
-        try
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var admin = host.Admin;
+        foreach (var server in new[] { jira, wiki })
         {
-            await using var app = Composition.Build(["--urls=http://127.0.0.1:0",
-                $"--Operator:Token={Guid.NewGuid():N}", $"--Storage:Path={directory.FullName}/state.db",
-                "--Logging:LogLevel:Default=Warning"]);
-            await app.StartAsync();
-            var admin = app.Services.GetRequiredService<IAdministration>();
-            foreach (var server in new[] { jira, wiki })
-            {
-                await admin.ConnectAsync(new(new(server.Name), new(server.Endpoint)), new(server.Key), default);
-            }
-
-            var reporting = new Assignment(new("reports"), new("reporting"), new("CORE"));
-            var development = new Assignment(new("dev"), new("development"), new("CORE"));
-            var url = new Uri(app.Urls.Single() + "/mcp");
-            using var anonymous = new HttpClient();
-            using var unauthenticated = await anonymous.PostAsync(url, null);
-            Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
-            await using var reporter = await ClientAsync(url, admin.Create(reporting.Agent));
-            await using var developer = await ClientAsync(url, admin.Create(development.Agent));
-            admin.Assign(reporting, true);
-            admin.Assign(development, true);
-            Assert.Empty(await developer.ListToolsAsync());
-            foreach (var read in admin.Read().Tools.Where(t => t.Id.Name.Value == "read"))
-            {
-                admin.Allow(reporting.Role, read.Id, []);
-                admin.Allow(development.Role, read.Id, []);
-            }
-
-            admin.Allow(development.Role, new(new("jira"), new("transition")), [new(new("status"), ["Done"])]);
-            Assert.Equal(["jira__read", "wiki__read"], (await reporter.ListToolsAsync()).Select(t => t.Name));
-            Assert.Equal(["jira__read", "jira__transition", "wiki__read"],
-                (await developer.ListToolsAsync()).Select(t => t.Name));
-            Assert.Equal("wiki CORE Open", await ReadAsync(reporter, "wiki"));
-            Assert.Equal("jira CORE Open", await ReadAsync(reporter, "jira"));
-
-            var before = (jira.Requests, wiki.Requests);
-            Assert.True((await ChangeAsync(reporter)).IsError);
-            Assert.True((await ChangeAsync(developer, "OTHER")).IsError);
-            Assert.True((await ChangeAsync(developer, status: "Closed")).IsError);
-            Assert.Equal(before, (jira.Requests, wiki.Requests));
-            Assert.Equal("Open", jira.Status);
-            Assert.False((await ChangeAsync(developer)).IsError);
-            Assert.Equal("Done", jira.Status);
-            admin.Assign(development, false);
-            before = (jira.Requests, wiki.Requests);
-            Assert.True((await ChangeAsync(developer)).IsError);
-            Assert.Empty(await developer.ListToolsAsync());
-            Assert.Equal(before, (jira.Requests, wiki.Requests));
-            Assert.Equal(4, admin.History().Count(e => !e.Allowed));
-            Assert.Equal("Denied", admin.History()[0].Outcome);
-            await app.StopAsync();
+            await admin.ConnectAsync(new(new(server.Name), new(server.Endpoint)), new(server.Key), default);
         }
-        finally
+
+        var reporting = new Assignment(new("reports"), new("reporting"), new("CORE"));
+        var development = new Assignment(new("dev"), new("development"), new("CORE"));
+        var url = host.Endpoint;
+        using var anonymous = new HttpClient();
+        using var unauthenticated = await anonymous.PostAsync(url, null);
+        Assert.Equal(HttpStatusCode.Unauthorized, unauthenticated.StatusCode);
+        await using var reporter = await ClientAsync(url, admin.Create(reporting.Agent));
+        await using var developer = await ClientAsync(url, admin.Create(development.Agent));
+        admin.Assign(reporting, true);
+        admin.Assign(development, true);
+        Assert.Empty(await developer.ListToolsAsync());
+        foreach (var read in admin.Read().Tools.Where(t => t.Id.Name.Value == "read"))
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-            directory.Delete(true);
+            admin.Allow(reporting.Role, read.Id, []);
+            admin.Allow(development.Role, read.Id, []);
         }
+
+        admin.Allow(development.Role, new(new("jira"), new("transition")), [new(new("status"), ["Done"])]);
+        Assert.Equal(["jira__read", "wiki__read"], (await reporter.ListToolsAsync()).Select(t => t.Name));
+        Assert.Equal(["jira__read", "jira__transition", "wiki__read"],
+            (await developer.ListToolsAsync()).Select(t => t.Name));
+        Assert.Equal("wiki CORE Open", await ReadAsync(reporter, "wiki"));
+        Assert.Equal("jira CORE Open", await ReadAsync(reporter, "jira"));
+
+        var before = (jira.Requests, wiki.Requests);
+        Assert.True((await ChangeAsync(reporter)).IsError);
+        Assert.True((await ChangeAsync(developer, "OTHER")).IsError);
+        Assert.True((await ChangeAsync(developer, status: "Closed")).IsError);
+        Assert.Equal(before, (jira.Requests, wiki.Requests));
+        Assert.Equal("Open", jira.Status);
+        Assert.False((await ChangeAsync(developer)).IsError);
+        Assert.Equal("Done", jira.Status);
+        admin.Assign(development, false);
+        before = (jira.Requests, wiki.Requests);
+        Assert.True((await ChangeAsync(developer)).IsError);
+        Assert.Empty(await developer.ListToolsAsync());
+        Assert.Equal(before, (jira.Requests, wiki.Requests));
+        Assert.Equal(4, admin.History().Count(e => !e.Allowed));
+        Assert.Equal("Denied", admin.History()[0].Outcome);
     }
 
     internal static Task<McpClient> ClientAsync(Uri url, string token) =>

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+
 using Selur.McpGateway.Models.Access;
 
 namespace Selur.McpGateway.Abstractions.Application;

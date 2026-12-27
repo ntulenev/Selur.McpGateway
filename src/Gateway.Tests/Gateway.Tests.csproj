@@ -6,6 +6,8 @@
   <ItemGroup>
     <Using Include="Xunit" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Content Include="../Selur.McpGateway/wwwroot/**" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../Selur.McpGateway/Selur.McpGateway.csproj" />
