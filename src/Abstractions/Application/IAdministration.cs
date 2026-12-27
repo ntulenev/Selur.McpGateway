@@ -373,4 +373,15 @@ public interface IAdministration
     /// Signals caller cancellation.
     /// </param>
     Task<CatalogReview> ReviewCatalogAsync(SourceId source, string? confirmation, CancellationToken token);
+
+    /// <summary>
+    /// Issues a replacement while the original remains temporarily valid.
+    /// </summary>
+    /// <param name="agent">
+    /// The existing agent.
+    /// </param>
+    /// <param name="window">
+    /// The bounded overlap.
+    /// </param>
+    string StartHandover(AgentId agent, HandoverWindow window);
 }

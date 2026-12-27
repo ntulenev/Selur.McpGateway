@@ -299,4 +299,18 @@ public interface IRegistry
     /// The observed differences or null on failure.
     /// </param>
     void FinishComparison(CatalogJob job, CatalogChange[]? changes);
+
+    /// <summary>
+    /// Atomically moves the current credential into a bounded overlap.
+    /// </summary>
+    /// <param name="agent">
+    /// The existing agent.
+    /// </param>
+    /// <param name="window">
+    /// The bounded overlap.
+    /// </param>
+    /// <param name="digest">
+    /// The verifier for the new credential.
+    /// </param>
+    void StartHandover(AgentId agent, HandoverWindow window, string digest);
 }

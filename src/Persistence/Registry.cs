@@ -92,15 +92,17 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        return tx.Query("SELECT id FROM agents WHERE digest=$p0 AND suspended=0",
-            r => new AgentId(r.GetString(0)), digest).SingleOrDefault();
+        return tx.Query("""
+            SELECT id FROM agents WHERE suspended=0 AND
+                (digest=$p0 OR (previous_digest=$p0 AND retire_at>$p1))
+            """, r => new AgentId(r.GetString(0)), digest, _clock.GetUtcNow().ToUnixTimeMilliseconds()).SingleOrDefault();
     }
 
     /// <inheritdoc/>
     public void Register(AgentId agent, string digest)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        Write("Register agent", agent.Value, tx => tx.Execute("INSERT INTO agents(id,digest) VALUES ($p0,$p1)", agent.Value, digest));
+        Write("Register agent", agent.Value, tx => tx.Execute("INSERT INTO agents(id,digest,credential) VALUES ($p0,$p1,lower(hex(randomblob(16))))", agent.Value, digest));
     }
 
     /// <inheritdoc/>
@@ -252,7 +254,10 @@ public sealed class Registry : IRegistry, ISecretStore
 
     /// <inheritdoc/>
     public void Rotate(AgentId agent, string digest) =>
-        UpdateAgent(agent, "UPDATE agents SET digest=$p1 WHERE id=$p0", digest);
+        UpdateAgent(agent, """
+            UPDATE agents SET digest=$p1,credential=lower(hex(randomblob(16))),last_used=NULL,
+                previous_id=NULL,previous_digest=NULL,previous_used=NULL,retire_at=NULL WHERE id=$p0
+            """, digest);
 
     private void UpdateAgent(AgentId agent, string statement, object value)
     {
@@ -630,6 +635,28 @@ public sealed class Registry : IRegistry, ISecretStore
                 """, job.Source.Value, job.Ticket, _clock.GetUtcNow().ToUnixTimeMilliseconds(), json, job.Revision);
         }
         tx.Commit();
+    }
+
+    /// <inheritdoc/>
+    public void StartHandover(AgentId agent, HandoverWindow window, string digest)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(window);
+        ArgumentException.ThrowIfNullOrWhiteSpace(digest);
+        var id = Guid.NewGuid().ToString("N");
+        Write("Start token handover", $"{agent.Value}/{id} until {window.Until:O}", tx =>
+        {
+            var now = _clock.GetUtcNow();
+            window.Validate(now);
+            if (tx.Execute("""
+                UPDATE agents SET previous_id=credential,previous_digest=digest,previous_used=last_used,
+                    retire_at=$p1,credential=$p2,digest=$p3,last_used=NULL
+                WHERE id=$p0 AND (retire_at IS NULL OR retire_at<=$p4)
+                """, agent.Value, window.Until.ToUnixTimeMilliseconds(), id, digest, now.ToUnixTimeMilliseconds()) != 1)
+            {
+                throw new ConflictException("Unknown agent or handover already active.");
+            }
+        });
     }
 
     private long Write(string action, string target, Action<SqliteTransaction> change)

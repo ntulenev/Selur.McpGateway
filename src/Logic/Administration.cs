@@ -333,6 +333,14 @@ public sealed class Administration : IAdministration, IAgentIdentity
         return new(fingerprint, state.Revision, changes, references);
     }
 
+    /// <inheritdoc/>
+    public string StartHandover(AgentId agent, HandoverWindow window)
+    {
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(TOKEN_BYTES));
+        _registry.StartHandover(agent, window, Digest(token));
+        return token;
+    }
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
