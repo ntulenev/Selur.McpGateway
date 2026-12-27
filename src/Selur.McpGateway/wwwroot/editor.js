@@ -2,7 +2,7 @@ import { qualified, parseValues } from "./policy.js";
 
 export function createEditor(document, view, send, copy) {
   const { node } = view;
-  const dialog = document.querySelector("dialog");
+  const dialog = document.querySelector("#changes");
   const fields = document.querySelector("#fields");
   const form = document.querySelector("#editor");
   const error = form.querySelector(".error");

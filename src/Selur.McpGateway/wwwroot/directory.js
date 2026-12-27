@@ -1,0 +1,430 @@
+import { agentAccess, auditRows, qualified, restrictions } from "./policy.js";
+
+export function createDirectory(
+  view,
+  editor,
+  explorer,
+  inspector,
+  send,
+  notify,
+) {
+  const { node, button, group, title, section, table } = view;
+  const { explore } = explorer;
+  const code = (text) => node("code", text);
+  const fields = (items, label) => ({
+    label,
+    items: [
+      ["", "All " + label.toLowerCase()],
+      ...items.map((value) => [value, value]),
+    ],
+  });
+  const summary = (count, total, what) =>
+    (count === total ? "" : count + " of ") + total + " " + what;
+  const nothing = [
+    "No matches",
+    "Try a different search or reset the filters.",
+  ];
+  function agentLabel(name) {
+    const label = node("div", null, "identity");
+    const initials = name
+      .split(/[._-]/)
+      .filter(Boolean)
+      .map((part) => part[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase();
+    const avatar = node("span", initials, "avatar");
+    avatar.setAttribute("aria-hidden", "true");
+    label.append(avatar, node("strong", name));
+    return label;
+  }
+
+  function agents(state) {
+    const accounts = state.agents.map((name) => ({
+      name,
+      ...agentAccess(state, name),
+    }));
+    const header = title(
+      "Agents",
+      "Register MCP clients and inspect their access by project.",
+      button("+ Register agent", editor.newAgent, "primary"),
+    );
+    const columns = ["Agent", "Role / project", "Tool access", ""];
+    if (!accounts.length)
+      return [
+        header,
+        table(
+          columns,
+          [],
+          "No agents registered",
+          "Register an agent to issue its bearer token. New accounts start without tool access.",
+        ),
+      ];
+    return [
+      header,
+      ...explore({
+        key: "agents",
+        label: "Search agents, roles or projects",
+        options: {
+          label: "Tool access",
+          items: [
+            ["", "All agents"],
+            ["enabled", "With tools"],
+            ["empty", "No tools"],
+          ],
+        },
+        render({ includes, filter }) {
+          const visible = accounts.filter(
+            ({ name, bindings, tools }) =>
+              (!filter || Boolean(tools.size) === (filter === "enabled")) &&
+              includes(
+                name,
+                ...bindings.flatMap(({ assignment: a }) => [a.role, a.project]),
+              ),
+          );
+          const rows = visible.map(({ name, bindings, tools }) => {
+            const roles = node("div", null, "bindings");
+            for (const { assignment } of bindings)
+              roles.append(
+                node("span", assignment.role + " / " + assignment.project),
+              );
+            if (!bindings.length)
+              roles.append(node("span", "Unassigned", "muted"));
+            const count = tools.size
+              ? tools.size + (tools.size === 1 ? " tool" : " tools")
+              : "No tools";
+            const preview = button(
+              count,
+              () => inspector.open(name, bindings),
+              "link inspect",
+            );
+            preview.setAttribute(
+              "aria-label",
+              "Inspect " + name + " · " + count,
+            );
+            preview.setAttribute("aria-haspopup", "dialog");
+            return [
+              agentLabel(name),
+              roles,
+              preview,
+              group(
+                button("Assign role", () => editor.assign(state, name)),
+                button(
+                  "Remove",
+                  () =>
+                    editor.confirm(
+                      "Remove " + name + "?",
+                      "This invalidates the agent token and removes all its assignments.",
+                      "Remove",
+                      () =>
+                        send(
+                          "agents/" + encodeURIComponent(name),
+                          null,
+                          "DELETE",
+                        ),
+                    ),
+                  "link danger",
+                ),
+              ),
+            ];
+          });
+          return {
+            summary: summary(
+              rows.length,
+              accounts.length,
+              accounts.length === 1 ? "agent" : "agents",
+            ),
+            content: [table(columns, rows, ...nothing)],
+          };
+        },
+      }),
+    ];
+  }
+
+  function services(state) {
+    const rows = state.services.map((s) => [
+      node("strong", s.source),
+      code(s.endpoint),
+      String(state.tools.filter((t) => t.source === s.source).length),
+      group(
+        button("Rediscover", async (event) => {
+          const target = event.currentTarget;
+          target.disabled = true;
+          target.textContent = "Discovering…";
+          try {
+            await send("refresh", { source: s.source, key: null });
+          } catch (error) {
+            notify(error.message, true);
+          } finally {
+            target.disabled = false;
+            target.textContent = "Rediscover";
+          }
+        }),
+        button("Rotate key", () => editor.service(s.source)),
+      ),
+    ]);
+    const header = title(
+      "Services",
+      "Connect MCP servers and manage their credentials.",
+      button("+ Connect service", () => editor.service(), "primary"),
+    );
+    const directory = table(
+      ["Source", "Endpoint", "Tools", ""],
+      rows,
+      "No services connected",
+      "Connect your first service with its endpoint and bearer key.",
+    );
+    const columns = ["Tool", "Description", "Roles", ""];
+    if (!state.tools.length)
+      return [
+        header,
+        directory,
+        section("Tool catalog"),
+        table(
+          columns,
+          [],
+          "No tools discovered",
+          "New tools stay closed until you grant access.",
+        ),
+      ];
+    return [
+      header,
+      directory,
+      section("Tool catalog"),
+      ...explore({
+        key: "services",
+        label: "Search tools, descriptions or roles",
+        options: fields(
+          state.services.map((s) => s.source),
+          "Sources",
+        ),
+        render({ includes, filter }) {
+          const tools = state.tools
+            .filter((t) => !filter || t.source === filter)
+            .flatMap((t) => {
+              const roles = state.grants
+                .filter((g) => qualified(g) === qualified(t))
+                .map((g) => g.role);
+              if (!includes(qualified(t), t.description, ...roles)) return [];
+              return [
+                [
+                  code(qualified(t)),
+                  t.description || "—",
+                  roles.length
+                    ? roles.join(", ")
+                    : node("span", "Closed", "status"),
+                  button("Grant access", () => editor.policy(state, t)),
+                ],
+              ];
+            });
+          return {
+            summary: summary(
+              tools.length,
+              state.tools.length,
+              state.tools.length === 1 ? "tool" : "tools",
+            ),
+            content: [table(columns, tools, ...nothing)],
+          };
+        },
+      }),
+    ];
+  }
+
+  function access(state) {
+    const actions = [];
+    if (state.agents.length)
+      actions.push(button("Assign role", () => editor.assign(state), ""));
+    if (state.tools.length)
+      actions.push(
+        button("+ Grant tool", () => editor.policy(state), "primary"),
+      );
+    const header = title(
+      "Access",
+      "Manage project assignments and tool permissions for each role.",
+      ...actions,
+    );
+    const roles = [
+      ...new Set(
+        [...state.assignments, ...state.grants].map((record) => record.role),
+      ),
+    ].sort();
+    const render = ({ includes, filter }) => {
+      const assignments = state.assignments
+        .filter(
+          (a) =>
+            (!filter || a.role === filter) &&
+            includes(a.agent, a.project, a.role),
+        )
+        .map((a) => [
+          agentLabel(a.agent),
+          a.role,
+          node("code", a.project, "project"),
+          button(
+            "Revoke",
+            () =>
+              editor.confirm(
+                "Revoke role?",
+                a.agent +
+                  " will lose the " +
+                  a.role +
+                  " role in " +
+                  a.project +
+                  ".",
+                "Revoke",
+                () => send("revoke", a),
+              ),
+            "link danger",
+          ),
+        ]);
+      const policies = state.grants
+        .filter(
+          (g) =>
+            (!filter || g.role === filter) &&
+            includes(g.role, qualified(g), restrictions(g)),
+        )
+        .map((g) => [
+          node("strong", g.role),
+          code(qualified(g)),
+          restrictions(g),
+          group(
+            button("Edit", () => editor.policy(state, g, g)),
+            button(
+              "Remove",
+              () =>
+                editor.confirm(
+                  "Remove grant?",
+                  "All agents with the " +
+                    g.role +
+                    " role will lose this grant for " +
+                    qualified(g) +
+                    ".",
+                  "Remove",
+                  () => send("deny", g),
+                ),
+              "link danger",
+            ),
+          ),
+        ]);
+      const content = [
+        section("Role assignments"),
+        table(
+          ["Agent", "Role", "Project", ""],
+          assignments,
+          ...(state.assignments.length
+            ? nothing
+            : [
+                "No role assignments",
+                state.agents.length
+                  ? "Assign a role and project to an agent."
+                  : "Register an agent before assigning roles.",
+              ]),
+        ),
+        section("Tool grants"),
+        table(
+          ["Role", "Tool", "Allowed arguments", ""],
+          policies,
+          ...(state.grants.length
+            ? nothing
+            : [
+                "No tools granted",
+                state.tools.length
+                  ? "Grant access to a tool for a specific role."
+                  : "Connect a service to discover tools.",
+              ]),
+        ),
+      ];
+      return {
+        content,
+        summary:
+          assignments.length +
+          " assigned · " +
+          policies.length +
+          (policies.length === 1 ? " grant" : " grants"),
+      };
+    };
+    return [
+      header,
+      ...(roles.length
+        ? explore({
+            key: "access",
+            label: "Search assignments and grants",
+            options: fields(roles, "Roles"),
+            render,
+          })
+        : render({ includes: () => true }).content),
+    ];
+  }
+
+  function audit(entries) {
+    const header = title(
+      "Audit log",
+      "Latest 200 tool calls, shown in local time.",
+    );
+    const columns = ["Time", "Agent", "Tool", "Decision", "Result", "Duration"];
+    if (!entries.length)
+      return [
+        header,
+        table(
+          columns,
+          [],
+          "No calls recorded",
+          "Tool calls and policy denials will appear here.",
+        ),
+      ];
+    const clock = new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    return [
+      header,
+      ...explore({
+        key: "audit",
+        label: "Search agents or tools",
+        options: fields(
+          ["Succeeded", "Denied", "Failed", "Cancelled"],
+          "Outcomes",
+        ),
+        secondary: {
+          label: "Sort calls",
+          items: [
+            ["", "Newest first"],
+            ["oldest", "Oldest first"],
+            ["slowest", "Slowest first"],
+          ],
+        },
+        render({ includes, filter, sort }) {
+          const rows = auditRows(entries, includes, filter, sort).map((e) => {
+            const time = node("time", clock.format(new Date(e.timestamp)));
+            time.dateTime = e.timestamp;
+            time.title = new Date(e.timestamp).toISOString();
+            return [
+              time,
+              node("strong", e.agent),
+              code(e.tool),
+              node(
+                "span",
+                e.allowed ? "Allowed" : "Denied",
+                e.allowed ? "status good" : "status bad",
+              ),
+              node("span", e.outcome, e.outcome === "Failed" ? "failed" : ""),
+              node("span", e.milliseconds.toFixed(2) + " ms", "duration"),
+            ];
+          });
+          return {
+            summary: summary(
+              rows.length,
+              entries.length,
+              entries.length === 1 ? "call" : "calls",
+            ),
+            content: [table(columns, rows, ...nothing)],
+          };
+        },
+      }),
+    ];
+  }
+  return { agents, services, access, audit };
+}
