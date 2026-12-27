@@ -413,5 +413,51 @@ export function createDirectory(
       }),
     ];
   }
-  return { agents, services, access, audit };
+  function operators([people, changes]) {
+    return [
+      title(
+        "Operators",
+        "Issue individual credentials and trace policy changes.",
+        button("+ Add operator", editor.operator, "primary"),
+      ),
+      table(
+        ["Name", "Permission", ""],
+        people.map((o) => [
+          node("strong", o.name),
+          o.permission,
+          button(
+            "Revoke",
+            () =>
+              editor.confirm(
+                "Revoke " + o.name + "?",
+                "This token will immediately stop working.",
+                "Revoke",
+                () =>
+                  send(
+                    "operators/" + encodeURIComponent(o.name),
+                    null,
+                    "DELETE",
+                  ),
+              ),
+            "link danger",
+          ),
+        ]),
+        "No named operators",
+        "Add an administrator before disabling bootstrap access.",
+      ),
+      section("Recent changes"),
+      table(
+        ["Time", "Operator", "Action", "Target"],
+        changes.map((c) => [
+          new Date(c.at).toLocaleString(),
+          c.actor,
+          c.action,
+          code(c.target),
+        ]),
+        "No changes yet",
+        "Saved policy edits will appear here.",
+      ),
+    ];
+  }
+  return { operators, agents, services, access, audit };
 }

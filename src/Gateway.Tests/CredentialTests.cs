@@ -108,6 +108,24 @@ public sealed class CredentialTests
         });
     }
 
+    [Theory]
+    [InlineData("Reviewer")]
+    [InlineData("ReadOnly")]
+    public async Task NamedOperatorsAreLimitedAndIndividuallyRevocable(string role)
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = host.Admin.Issue(new(new("auditor"), role));
+        using var user = host.Client(token);
+        using var manager = host.Client(host.Admin.Issue(new(new("lead"), "Administrator")));
+        Assert.True((await user.GetAsync("/api/state")).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.PostAsJsonAsync("/api/agents", new { agent = "a" })).StatusCode);
+        Assert.True((await manager.DeleteAsync("/api/operators/auditor")).IsSuccessStatusCode);
+        Assert.Equal("lead", host.Admin.Changes()[0].Actor);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await user.GetAsync("/api/state")).StatusCode);
+        host.AssertNotPersisted(token);
+    }
+
     [Fact]
     public async Task RejectsMissingOperatorCredentialOnStartupAsync()
     {

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Logic;
+using Selur.McpGateway.Models.Access;
 using Selur.McpGateway.Persistence;
 using Selur.McpGateway.Routing;
 using Selur.McpGateway.Security;
@@ -28,7 +29,7 @@ public static class Composition
         var builder = WebApplication.CreateBuilder(args);
         var services = builder.Services;
         services.AddOptions<OperatorOptions>().BindConfiguration(OperatorOptions.SECTION)
-            .Validate(o => o.Token.Length >= OperatorOptions.MIN_LENGTH && o.Token.All(c => c > ' ' && c <= '~'),
+            .Validate(o => !o.BootstrapEnabled || o.Token.Length >= OperatorOptions.MIN_LENGTH && o.Token.All(c => c > ' ' && c <= '~'),
                 "Set Operator__Token to a random token of at least 32 printable characters.").ValidateOnStart();
         services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SECTION)
             .Validate(o => !string.IsNullOrWhiteSpace(o.Path), "Set Storage__Path.").ValidateOnStart();
@@ -52,6 +53,9 @@ public static class Composition
                         new DirectoryInfo(directory), servicesLogger);
                 }
             });
+        services.AddSingleton(TimeProvider.System);
+        services.AddHttpContextAccessor();
+        services.AddSingleton<ICurrentOperator, CurrentOperator>();
         services.AddSingleton<IDatabase, Database>();
         services.AddSingleton<IRegistry, Registry>();
         services.AddSingleton<ISecretStore, Registry>();
@@ -67,7 +71,10 @@ public static class Composition
             .AddScheme<AuthenticationSchemeOptions, GatewayAuthentication>(GatewayAuthentication.BEARER, null);
         services.AddAuthorizationBuilder()
             .AddPolicy(GatewayAuthentication.AGENT, p => p.RequireRole(GatewayAuthentication.AGENT))
-            .AddPolicy(GatewayAuthentication.OPERATOR, p => p.RequireRole(GatewayAuthentication.OPERATOR));
+            .AddPolicy(GatewayAuthentication.OPERATOR, p => p.RequireRole(
+                OperatorAccount.ADMIN, OperatorAccount.READ, OperatorAccount.REVIEW))
+            .AddPolicy(OperatorAccount.ADMIN, p => p.RequireRole(OperatorAccount.ADMIN))
+            .AddPolicy(OperatorAccount.REVIEW, p => p.RequireRole(OperatorAccount.REVIEW, OperatorAccount.ADMIN));
         services.AddMcpServer().WithHttpTransport(o => o.Stateless = true)
             .WithListToolsHandler(McpHandlers.ListAsync)
             .WithCallToolHandler(McpHandlers.CallAsync);

@@ -2,12 +2,14 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.Options;
 
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Persistence;
 
 namespace Selur.McpGateway.Gateway.Tests;
 
-public sealed class RegistryTests
+public sealed class RegistryTests : ICurrentOperator
 {
+    public string Name => "fixture";
     [Fact]
     public void PersistsRotationsAndRevokesDriftedSchemas()
     {
@@ -17,7 +19,7 @@ public sealed class RegistryTests
         try
         {
             var database = new Database(options);
-            var store = new Registry(database, protection);
+            var store = new Registry(database, protection, this, TimeProvider.System);
             var service = new Service(new("jira"), new(new Uri("http://localhost/mcp")));
             var tool = new ToolDefinition(new(service.Id, new("read")), "Read", "{}", [], []);
             var role = new RoleId("reader");
@@ -29,7 +31,7 @@ public sealed class RegistryTests
             var grant = new Grant(role, tool, []);
             store.Permit(grant);
             store.Save(service, new("rotated"), [tool], true);
-            var reopened = new Registry(new Database(options), protection);
+            var reopened = new Registry(new Database(options), protection, this, TimeProvider.System);
             Assert.Single(reopened.Read().Effective(assignment.Agent));
             Assert.Equal("rotated", reopened.Get(service.Id).Value);
             reopened.Save(service, new("rotated"), [tool with { Schema = "changed" }], true);

@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
 using Selur.McpGateway.Abstractions.Application;
+using Selur.McpGateway.Models.Access;
 
 namespace Selur.McpGateway.Security;
 
@@ -34,14 +35,18 @@ internal sealed class GatewayAuthentication : AuthenticationHandler<Authenticati
     /// <param name="credentials">
     /// The validated operator credential.
     /// </param>
+    /// <param name="operators">
+    /// The named operator directory.
+    /// </param>
     public GatewayAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger,
-        UrlEncoder encoder, IAgentIdentity identity, IOptions<OperatorOptions> credentials)
+        UrlEncoder encoder, IAgentIdentity identity, IOptions<OperatorOptions> credentials, IAdministration operators)
         : base(options, logger, encoder)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(credentials);
         _identity = identity;
-        _operatorToken = Encoding.UTF8.GetBytes(credentials.Value.Token);
+        _operators = operators ?? throw new ArgumentNullException(nameof(operators));
+        _operatorToken = credentials.Value.BootstrapEnabled ? Encoding.UTF8.GetBytes(credentials.Value.Token) : [];
     }
 
     /// <inheritdoc/>
@@ -53,11 +58,15 @@ internal sealed class GatewayAuthentication : AuthenticationHandler<Authenticati
             return Task.FromResult(AuthenticateResult.NoResult());
         }
 
-        if (CryptographicOperations.FixedTimeEquals(_operatorToken, Encoding.UTF8.GetBytes(token)))
+        if (_operatorToken.Length > 0 && CryptographicOperations.FixedTimeEquals(_operatorToken, Encoding.UTF8.GetBytes(token)))
         {
-            return Task.FromResult(Ticket(OPERATOR, OPERATOR));
+            return Task.FromResult(Ticket("@bootstrap", OperatorAccount.ADMIN));
         }
 
+        if (_operators.AuthenticateOperator(token) is { } account)
+        {
+            return Task.FromResult(Ticket(account.Id.Value, account.Permission));
+        }
         var agent = _identity.Authenticate(token);
         return Task.FromResult(agent == null
             ? AuthenticateResult.Fail("Invalid credential.") : Ticket(agent.Value, AGENT));
@@ -72,6 +81,7 @@ internal sealed class GatewayAuthentication : AuthenticationHandler<Authenticati
 
     private AuthenticateResult Ticket(string name, string role)
     {
+        Response.Headers["X-Selur-Permission"] = role;
         var identity = new ClaimsIdentity(
             [new Claim(ClaimTypes.Name, name), new Claim(ClaimTypes.Role, role)], BEARER);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), BEARER));
@@ -93,5 +103,6 @@ internal sealed class GatewayAuthentication : AuthenticationHandler<Authenticati
     internal const string OPERATOR = "Operator";
 
     private readonly IAgentIdentity _identity;
+    private readonly IAdministration _operators;
     private readonly byte[] _operatorToken;
 }

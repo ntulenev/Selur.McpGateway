@@ -11,6 +11,11 @@ internal sealed class OperatorOptions
     public string Token { get; set; } = string.Empty;
 
     /// <summary>
+    /// Enables the deployment recovery credential during initial setup.
+    /// </summary>
+    public bool BootstrapEnabled { get; set; } = true;
+
+    /// <summary>
     /// Names the operator configuration section.
     /// </summary>
     internal const string SECTION = "Operator";

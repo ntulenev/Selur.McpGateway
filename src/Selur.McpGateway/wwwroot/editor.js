@@ -285,5 +285,15 @@ export function createEditor(document, view, send, copy) {
     fields.append(node("p", description));
     dialog.showModal();
   }
-  return { manage, newAgent, service, assign, policy, confirm };
+  function operator() {
+    show("Add operator", "Issue token", async (data) =>
+      reveal((await send("operators", data)).token, "operator"),
+    );
+    field("Operator name", "name", { pattern: idPattern });
+    field("Permission", "permission", {
+      items: ["ReadOnly", "Reviewer", "Administrator"],
+    });
+    dialog.showModal();
+  }
+  return { operator, manage, newAgent, service, assign, policy, confirm };
 }

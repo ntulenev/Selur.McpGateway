@@ -23,9 +23,20 @@ internal static class AdminEndpoints
         var version = typeof(AdminEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
             .InformationalVersion.Split('+')[0];
         app.MapGet("/version", () => Results.Text($"v{version}"));
-        var api = app.MapGroup("/api").RequireAuthorization(GatewayAuthentication.OPERATOR);
-        api.MapGet("/state", (IAdministration admin) => AdminMapper.Directory(admin.Read()));
-        api.MapGet("/audit", (IAdministration admin) => admin.History().Select(AdminMapper.Call));
+        var read = app.MapGroup("/api").RequireAuthorization(GatewayAuthentication.OPERATOR);
+        read.MapGet("/state", (IAdministration admin) => AdminMapper.Directory(admin.Read()));
+        read.MapGet("/audit", (IAdministration admin) => admin.History().Select(AdminMapper.Call));
+        read.MapGet("/changes", (IAdministration admin) => admin.Changes());
+        read.MapGet("/operators", (IAdministration admin) => admin.Operators()
+            .Select(o => new OperatorRequest(o.Id.Value, o.Permission)));
+        var api = read.MapGroup("").RequireAuthorization(OperatorAccount.ADMIN);
+        api.MapPost("/operators", (OperatorRequest input, IAdministration admin) =>
+            new TokenResponse(admin.Issue(new(new(input.Name), input.Permission))));
+        api.MapDelete("/operators/{name}", (string name, IAdministration admin) =>
+        {
+            admin.RevokeOperator(new(name));
+            return Results.NoContent();
+        });
         api.MapPost("/agents", (AgentRequest input, IAdministration admin) =>
             new TokenResponse(admin.Create(new(input.Agent))));
         api.MapDelete("/agents/{agent}", (string agent, IAdministration admin) =>

@@ -110,6 +110,31 @@ public sealed class Administration : IAdministration, IAgentIdentity
         return token;
     }
 
+    /// <inheritdoc/>
+    public OperatorAccount? AuthenticateOperator(string token) => _registry.FindOperator(Digest(token));
+
+    /// <inheritdoc/>
+    public ImmutableArray<OperatorAccount> Operators() => _registry.Operators();
+
+    /// <inheritdoc/>
+    public void RevokeOperator(OperatorId id) => _registry.RevokeOperator(id);
+
+    /// <inheritdoc/>
+    public ImmutableArray<Change> Changes() => _registry.Changes();
+
+    /// <inheritdoc/>
+    public string Issue(OperatorAccount account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        if (account.Permission is not (OperatorAccount.ADMIN or OperatorAccount.REVIEW or OperatorAccount.READ))
+        {
+            throw new ArgumentException("Unknown permission.");
+        }
+        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(TOKEN_BYTES));
+        _registry.RegisterOperator(account, Digest(token));
+        return token;
+    }
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

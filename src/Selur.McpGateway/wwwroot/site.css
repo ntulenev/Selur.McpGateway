@@ -600,6 +600,7 @@ dialog p {
     font-size: 12px;
   }
   nav {
+    flex-wrap: wrap;
     grid-row: 2;
     grid-column: span 2;
     flex-direction: row;
@@ -933,4 +934,16 @@ td .actions {
     width: 26px;
     height: 26px;
   }
+}
+
+#console:is([data-permission="Reviewer"], [data-permission="ReadOnly"])
+  #work
+  :is(
+    header .actions,
+    td .actions,
+    button.danger,
+    button.primary,
+    button.link:not(.inspect)
+  ):not(.open) {
+  display: none;
 }

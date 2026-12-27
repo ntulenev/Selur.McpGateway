@@ -118,4 +118,38 @@ public interface IAdministration
     /// The account.
     /// </param>
     string Rotate(AgentId agent);
+
+    /// <summary>
+    /// Lists named operators without their credentials.
+    /// </summary>
+    ImmutableArray<OperatorAccount> Operators();
+
+    /// <summary>
+    /// Returns the latest policy changes.
+    /// </summary>
+    ImmutableArray<Change> Changes();
+
+    /// <summary>
+    /// Revokes an operator credential.
+    /// </summary>
+    /// <param name="id">
+    /// The operator identity.
+    /// </param>
+    void RevokeOperator(OperatorId id);
+
+    /// <summary>
+    /// Issues a one-time operator credential.
+    /// </summary>
+    /// <param name="account">
+    /// The named account.
+    /// </param>
+    string Issue(OperatorAccount account);
+
+    /// <summary>
+    /// Identifies an operator.
+    /// </summary>
+    /// <param name="token">
+    /// The submitted bearer token.
+    /// </param>
+    OperatorAccount? AuthenticateOperator(string token);
 }

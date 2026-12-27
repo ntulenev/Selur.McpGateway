@@ -6,6 +6,7 @@ using Microsoft.Data.Sqlite;
 
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
 
 namespace Selur.McpGateway.Persistence;
 
@@ -23,10 +24,18 @@ public sealed class Registry : IRegistry, ISecretStore
     /// <param name="protection">
     /// The host key ring.
     /// </param>
-    public Registry(IDatabase database, IDataProtectionProvider protection)
+    /// <param name="actor">
+    /// The current operator.
+    /// </param>
+    /// <param name="clock">
+    /// The time source for policy changes.
+    /// </param>
+    public Registry(IDatabase database, IDataProtectionProvider protection, ICurrentOperator actor, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(database);
         ArgumentNullException.ThrowIfNull(protection);
+        _actor = actor ?? throw new ArgumentNullException(nameof(actor));
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _database = database;
         _protection = protection.CreateProtector("Selur.ServiceKey.v1");
     }
@@ -68,21 +77,22 @@ public sealed class Registry : IRegistry, ISecretStore
     public void Register(AgentId agent, string digest)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        Write(tx => tx.Execute("INSERT INTO agents(id,digest) VALUES ($p0,$p1)", agent.Value, digest));
+        Write("Register agent", agent.Value, tx => tx.Execute("INSERT INTO agents(id,digest) VALUES ($p0,$p1)", agent.Value, digest));
     }
 
     /// <inheritdoc/>
     public void Remove(AgentId agent)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        Write(tx => tx.Execute("DELETE FROM agents WHERE id=$p0", agent.Value));
+        Write("Remove agent", agent.Value, tx => tx.Execute("DELETE FROM agents WHERE id=$p0", agent.Value));
     }
 
     /// <inheritdoc/>
     public void Assign(Assignment assignment, bool enabled)
     {
         ArgumentNullException.ThrowIfNull(assignment);
-        Write(tx => tx.Execute(enabled
+        Write(enabled ? "Assign" : "Revoke",
+            $"{assignment.Agent.Value}/{assignment.Project.Value}/{assignment.Role.Value}", tx => tx.Execute(enabled
             ? "INSERT OR IGNORE INTO assignments VALUES ($p0,$p1,$p2)"
             : "DELETE FROM assignments WHERE agent=$p0 AND role=$p1 AND project=$p2",
             assignment.Agent.Value, assignment.Role.Value, assignment.Project.Value));
@@ -93,7 +103,7 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         ArgumentNullException.ThrowIfNull(grant);
         var rules = grant.Rules.Select(r => new StoredRule(r.Name.Value, [.. r.Values]));
-        Write(tx =>
+        Write("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}", tx =>
         {
             var written = tx.Execute("""
                 INSERT OR REPLACE INTO grants SELECT $p0, source, name, $p3 FROM tools
@@ -112,7 +122,7 @@ public sealed class Registry : IRegistry, ISecretStore
     {
         ArgumentNullException.ThrowIfNull(role);
         ArgumentNullException.ThrowIfNull(tool);
-        Write(tx => tx.Execute("DELETE FROM grants WHERE role=$p0 AND source=$p1 AND tool=$p2",
+        Write("Withdraw", $"{role.Value}/{tool.Qualified}", tx => tx.Execute("DELETE FROM grants WHERE role=$p0 AND source=$p1 AND tool=$p2",
             role.Value, tool.Source.Value, tool.Name.Value));
     }
 
@@ -134,7 +144,7 @@ public sealed class Registry : IRegistry, ISecretStore
         ArgumentNullException.ThrowIfNull(key);
         var source = service.Id.Value;
         var encrypted = _protection.CreateProtector(source).Protect(key.Value);
-        Write(tx =>
+        Write(replace ? "Refresh service" : "Connect service", source, tx =>
         {
             if (!replace)
             {
@@ -175,7 +185,8 @@ public sealed class Registry : IRegistry, ISecretStore
     private void UpdateAgent(AgentId agent, string statement, object value)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        Write(tx =>
+        var action = value is bool suspended ? suspended ? "Suspend agent" : "Resume agent" : "Rotate token";
+        Write(action, agent.Value, tx =>
         {
             if (tx.Execute(statement, agent.Value, value) == 0)
             {
@@ -184,13 +195,64 @@ public sealed class Registry : IRegistry, ISecretStore
         });
     }
 
-    private void Write(Action<SqliteTransaction> change)
+    /// <inheritdoc/>
+    public void RegisterOperator(OperatorAccount account, string digest)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        Write($"Create {account.Permission}", account.Id.Value, tx =>
+            tx.Execute("INSERT INTO operators VALUES ($p0,$p1,$p2)", account.Id.Value, digest, account.Permission));
+    }
+
+    /// <inheritdoc/>
+    public void RevokeOperator(OperatorId id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        Write("Revoke operator", id.Value, tx =>
+    {
+        if (_actor.Name == id.Value || tx.Execute("DELETE FROM operators WHERE id=$p0", id.Value) == 0)
+        {
+            throw new ConflictException("Choose another active operator.");
+        }
+    });
+    }
+
+    /// <inheritdoc/>
+    public OperatorAccount? FindOperator(string digest)
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("SELECT id,permission FROM operators WHERE digest=$p0", ReadOperator, digest).SingleOrDefault();
+    }
+
+    /// <inheritdoc/>
+    public ImmutableArray<OperatorAccount> Operators()
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("SELECT id,permission FROM operators ORDER BY id", ReadOperator);
+    }
+
+    /// <inheritdoc/>
+    public ImmutableArray<Change> Changes()
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        return tx.Query("SELECT at,actor,action,target FROM changes ORDER BY id DESC LIMIT 200",
+            r => new Change(DateTimeOffset.Parse((string)r["at"]), (string)r["actor"], (string)r["action"],
+                (string)r["target"]));
+    }
+
+    private static OperatorAccount ReadOperator(SqliteDataReader row) => new(new(row.GetString(0)), row.GetString(1));
+
+    private void Write(string action, string target, Action<SqliteTransaction> change)
     {
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
         try
         {
             change(tx);
+            tx.Execute("INSERT INTO changes(at,actor,action,target) VALUES ($p0,$p1,$p2,$p3)",
+                _clock.GetUtcNow().ToString("O"), _actor.Name, action, target);
             tx.Commit();
         }
         catch (SqliteException error) when (error.SqliteErrorCode == CONSTRAINT)
@@ -210,6 +272,8 @@ public sealed class Registry : IRegistry, ISecretStore
     private static string Encode(ImmutableArray<ParameterName> fields) =>
         JsonSerializer.Serialize(fields.Select(p => p.Value));
 
+    private readonly ICurrentOperator _actor;
+    private readonly TimeProvider _clock;
     private const int CONSTRAINT = 19;
     private readonly IDatabase _database;
     private readonly IDataProtector _protection;

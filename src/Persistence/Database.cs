@@ -77,6 +77,13 @@ public sealed class Database : IDatabase
     private static readonly string[] _upgrades = [SCHEMA,
         """
         ALTER TABLE agents ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0;
+        """,
+        """
+        CREATE TABLE operators(id TEXT PRIMARY KEY, digest TEXT NOT NULL UNIQUE, permission TEXT NOT NULL);
+        CREATE TABLE changes(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, actor TEXT NOT NULL,
+            action TEXT NOT NULL, target TEXT NOT NULL);
+        ALTER TABLE calls ADD COLUMN correlation TEXT;
+        CREATE UNIQUE INDEX call_correlation ON calls(correlation);
         """
     ];
 }

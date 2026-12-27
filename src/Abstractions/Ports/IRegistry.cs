@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
 
 namespace Selur.McpGateway.Abstractions.Ports;
 
@@ -109,4 +110,41 @@ public interface IRegistry
     /// The replacement token digest.
     /// </param>
     void Rotate(AgentId agent, string digest);
+
+    /// <summary>
+    /// Lists named operators without their credentials.
+    /// </summary>
+    ImmutableArray<OperatorAccount> Operators();
+
+    /// <summary>
+    /// Returns the latest policy changes.
+    /// </summary>
+    ImmutableArray<Change> Changes();
+
+    /// <summary>
+    /// Revokes an operator credential.
+    /// </summary>
+    /// <param name="id">
+    /// The operator identity.
+    /// </param>
+    void RevokeOperator(OperatorId id);
+
+    /// <summary>
+    /// Creates a named operator.
+    /// </summary>
+    /// <param name="account">
+    /// The validated operator.
+    /// </param>
+    /// <param name="digest">
+    /// The token verifier.
+    /// </param>
+    void RegisterOperator(OperatorAccount account, string digest);
+
+    /// <summary>
+    /// Looks up an operator by credential verifier.
+    /// </summary>
+    /// <param name="digest">
+    /// The token verifier.
+    /// </param>
+    OperatorAccount? FindOperator(string digest);
 }
