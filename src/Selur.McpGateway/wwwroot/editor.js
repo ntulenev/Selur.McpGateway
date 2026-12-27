@@ -108,6 +108,15 @@ export function createEditor(document, view, send, copy, request) {
     );
     return true;
   }
+  function limit(usage,service){
+    const title=service?"Concurrent calls":"Calls per minute";
+    show(usage.name+" · "+title.toLowerCase(),"Save limit",async data=>{
+      const path=service?"services/"+usage.name+"/capacity/":"agents/"+usage.name+"/budget/";
+      await send(path+data.limit,{});
+    });
+    const input=field(title,"limit",{value:String(usage.limit),type:"number",help:usage.used+" in use. Set 0 for unlimited."});
+    input.min="0";input.step="1";dialog.showModal();
+  }
   function manage(state, name) {
     const suspended = state.suspended?.includes(name);
     const path = "agents/" + encodeURIComponent(name);
@@ -398,7 +407,7 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
   return {
-    decision,
+    limit,decision,
     controls,
     preview,
     operator,

@@ -1,0 +1,50 @@
+using Selur.McpGateway.Abstractions.Ports;
+using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
+
+namespace Selur.McpGateway.Gateway.Tests;
+
+public sealed class LimitTests
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReservesOnlyOneConcurrentSlotAsync(bool byAgent)
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        if (byAgent)
+        {
+            host.Admin.Budget(new("reports"), 1);
+        }
+        else
+        {
+            host.Admin.Capacity(new("jira"), 1);
+        }
+
+        var log = host.Resolve<IAuditTrail>();
+        var revision = host.Admin.Read().Revision;
+        var agent = new AgentId("reports");
+        var tool = new ToolId(new("jira"), new("read"));
+        var calls = Enumerable.Range(0, 5).Select(_ => new CallRecord(DateTimeOffset.UtcNow, agent, tool,
+            true, "Pending", TimeSpan.Zero)).ToArray();
+        var replies = await Task.WhenAll(calls.Select(call => Task.Run(() =>
+            log.Reserve(call, new(revision, null, "CORE", null, "")))));
+        Assert.Single(replies, reply => reply == null);
+        Assert.Equal(4, host.Admin.History().Count(c => c.Outcome == "Limited"));
+        var before = jira.Requests;
+        await using var connected = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Contains("Retry in", await GatewayTests.ReadAsync(connected, "jira"));
+        Assert.Equal(before, jira.Requests);
+        var pending = host.Admin.History().Single(c => c.Outcome == "Pending");
+        log.Finish(pending.Correlation, "Succeeded", TimeSpan.Zero);
+        if (byAgent)
+        {
+            host.Admin.Budget(agent, 0);
+        }
+        Assert.Equal("jira CORE Open", await GatewayTests.ReadAsync(connected, "jira"));
+    }
+}

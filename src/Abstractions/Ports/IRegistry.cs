@@ -177,4 +177,26 @@ public interface IRegistry
     /// The reason code.
     /// </param>
     void Decide(Guid id, bool approve, string reason);
+
+    /// <summary>
+    /// Sets a rolling minute budget.
+    /// </summary>
+    /// <param name="agent">
+    /// The account.
+    /// </param>
+    /// <param name="limit">
+    /// The maximum, zero to disable.
+    /// </param>
+    void Budget(AgentId agent, int limit);
+
+    /// <summary>
+    /// Sets the in-flight call ceiling.
+    /// </summary>
+    /// <param name="source">
+    /// The service.
+    /// </param>
+    /// <param name="limit">
+    /// Maximum concurrent calls, zero to disable.
+    /// </param>
+    void Capacity(SourceId source, int limit);
 }

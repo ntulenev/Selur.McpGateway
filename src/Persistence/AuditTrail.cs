@@ -52,6 +52,11 @@ public sealed class AuditTrail : IAuditTrail
         {
             blocked = "Access changed. Check permissions again.";
         }
+        else if (CheckLimits(tx, entry, now) is { } retry)
+        {
+            blocked = retry;
+            outcome = "Limited";
+        }
         else if (intent.Fingerprint != null)
         {
             var match = tx.Query("""
@@ -92,6 +97,28 @@ public sealed class AuditTrail : IAuditTrail
         Insert(tx, blocked == null ? entry : entry with { Allowed = false, Outcome = outcome });
         tx.Commit();
         return blocked;
+    }
+
+    private static string? CheckLimits(Microsoft.Data.Sqlite.SqliteTransaction tx, CallRecord entry, DateTimeOffset now)
+    {
+        var busy = tx.Query("""
+            SELECT 1 FROM services WHERE id=$p0 AND capacity>0 AND capacity<=
+            (SELECT count(*) FROM calls WHERE source=$p0 AND outcome='Pending')
+            """, r => r.GetInt32(0), entry.Tool!.Source.Value);
+        if (!busy.IsEmpty)
+        {
+            return "Service busy. Retry in 1 second.";
+        }
+        var earliest = tx.Query("""
+            SELECT min(started) FROM calls WHERE agent=$p0 AND allowed=1 AND started>$p1
+            HAVING count(*) >= (SELECT NULLIF(budget,0) FROM agents WHERE id=$p0)
+            """, r => r.GetString(0), entry.Agent.Value, now.AddMinutes(-1).ToString("O"));
+        if (earliest.IsEmpty)
+        {
+            return null;
+        }
+        var retry = DateTimeOffset.Parse(earliest[0], CultureInfo.InvariantCulture).AddMinutes(1) - now;
+        return $"Agent budget reached. Retry in {Math.Max(1, Math.Ceiling(retry.TotalSeconds))} seconds.";
     }
 
     private static void Insert(Microsoft.Data.Sqlite.SqliteTransaction tx, CallRecord entry)

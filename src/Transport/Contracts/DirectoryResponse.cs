@@ -1,3 +1,5 @@
+using Selur.McpGateway.Models.Access;
+
 namespace Selur.McpGateway.Transport.Contracts;
 
 /// <summary>
@@ -29,4 +31,14 @@ public sealed record DirectoryResponse(
     /// Lists unavailable accounts.
     /// </summary>
     public string[] Suspended { get; init; } = [];
+
+    /// <summary>
+    /// Gets current calls per agent in the last minute.
+    /// </summary>
+    public Usage[] Budgets { get; init; } = [];
+
+    /// <summary>
+    /// Gets in-flight dispatches per service.
+    /// </summary>
+    public Usage[] Capacity { get; init; } = [];
 }

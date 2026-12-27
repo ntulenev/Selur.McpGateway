@@ -148,6 +148,12 @@ public sealed class Administration : IAdministration, IAgentIdentity
     /// <inheritdoc/>
     public void Decide(Guid id, bool approve, string reason) => _registry.Decide(id, approve, reason);
 
+    /// <inheritdoc/>
+    public void Budget(AgentId agent, int limit) => _registry.Budget(agent, limit);
+
+    /// <inheritdoc/>
+    public void Capacity(SourceId source, int limit) => _registry.Capacity(source, limit);
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

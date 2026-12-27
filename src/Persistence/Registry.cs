@@ -62,9 +62,17 @@ public sealed class Registry : IRegistry, ISecretStore
             { Expires = Expiry(r) };
         });
         var suspended = tx.Query("SELECT id FROM agents WHERE suspended=1", r => new AgentId(r.GetString(0)));
+        var budgets = tx.Query("""
+            SELECT a.id,a.budget,(SELECT count(*) FROM calls c
+            WHERE c.agent=a.id AND c.allowed=1 AND c.started>$p0) FROM agents a
+            """, ReadUsage, _clock.GetUtcNow().AddMinutes(-1).ToString("O"));
+        var capacity = tx.Query("""
+            SELECT s.id,s.capacity,(SELECT count(*) FROM calls c
+            WHERE c.source=s.id AND c.outcome='Pending') FROM services s
+            """, ReadUsage);
         var revision = tx.Revision();
         tx.Commit();
-        return new(agents, services, tools, assignments, grants) { Suspended = suspended, Revision = revision, AsOf = _clock.GetUtcNow() };
+        return new(agents, services, tools, assignments, grants) { Budgets = budgets, Capacity = capacity, Suspended = suspended, Revision = revision, AsOf = _clock.GetUtcNow() };
     }
 
     /// <inheritdoc/>
@@ -151,7 +159,7 @@ public sealed class Registry : IRegistry, ISecretStore
         {
             if (!replace)
             {
-                tx.Execute("INSERT INTO services VALUES ($p0,$p1)", source, service.Endpoint.Address.AbsoluteUri);
+                tx.Execute("INSERT INTO services(id,endpoint) VALUES ($p0,$p1)", source, service.Endpoint.Address.AbsoluteUri);
             }
 
             tx.Execute("INSERT OR REPLACE INTO secrets VALUES ($p0,$p1)", source, encrypted);
@@ -296,6 +304,32 @@ public sealed class Registry : IRegistry, ISecretStore
         tx.Commit();
     }
 
+    /// <inheritdoc/>
+    public void Budget(AgentId agent, int limit)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        SetLimit("Agent budget", agent.Value, limit, "UPDATE agents SET budget=$p0 WHERE id=$p1");
+    }
+
+    /// <inheritdoc/>
+    public void Capacity(SourceId source, int limit)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        SetLimit("Service capacity", source.Value, limit, "UPDATE services SET capacity=$p0 WHERE id=$p1");
+    }
+
+    private void SetLimit(string action, string id, int limit, string sql)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        Write(action, id, tx =>
+        {
+            if (tx.Execute(sql, limit, id) == 0)
+            {
+                throw new ConflictException("Unknown target.");
+            }
+        });
+    }
+
     private void Write(string action, string target, Action<SqliteTransaction> change)
     {
         using var connection = _database.Open();
@@ -311,6 +345,12 @@ public sealed class Registry : IRegistry, ISecretStore
         {
             throw new ConflictException("Duplicate registration or missing dependency.");
         }
+    }
+
+    private static Usage ReadUsage(SqliteDataReader row)
+    {
+        const int usedColumn = 2;
+        return new(row.GetString(0), row.GetInt32(1), row.GetInt32(usedColumn));
     }
 
     private static DateTimeOffset? Expiry(SqliteDataReader row) =>

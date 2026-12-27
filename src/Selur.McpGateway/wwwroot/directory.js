@@ -45,6 +45,12 @@ export function createDirectory(
     return label;
   }
 
+  function budget(records,name,service=false){
+    const usage=records?.find(row=>row.name===name)??{name,limit:0,used:0};
+    const label=service?"Capacity":"Budget";
+    return button(label+(usage.limit?" "+usage.used+"/"+usage.limit:""),()=>editor.limit(usage,service));
+  }
+
   function agents(state) {
     const accounts = state.agents.map((name) => ({
       name,
@@ -117,7 +123,7 @@ export function createDirectory(
                 : preview,
               group(
                 button("Assign role", () => editor.assign(state, name)),
-                button("Manage", () => editor.manage(state, name)),
+                budget(state.budgets,name),button("Manage", () => editor.manage(state, name)),
               ),
             ];
           });
@@ -153,7 +159,7 @@ export function createDirectory(
             target.textContent = "Rediscover";
           }
         }),
-        button("Rotate key", () => editor.service(s.source)),
+        budget(state.capacity,s.source,true),button("Rotate key", () => editor.service(s.source)),
       ),
     ]);
     const header = title(
@@ -396,7 +402,7 @@ export function createDirectory(
             "Failed",
             "Cancelled",
             "Pending",
-            "Awaiting review",
+            "Awaiting review","Limited",
             "Outcome unknown",
           ],
           "Outcomes",

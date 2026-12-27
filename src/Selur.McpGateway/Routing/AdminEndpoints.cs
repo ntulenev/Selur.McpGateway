@@ -74,6 +74,16 @@ internal static class AdminEndpoints
             admin.Review(new(new(input.Source), new(input.Tool)), input.Review);
             return Results.NoContent();
         });
+        api.MapPost("/agents/{agent}/budget/{limit:int}", (string agent, int limit, IAdministration admin) =>
+        {
+            admin.Budget(new(agent), limit);
+            return Results.NoContent();
+        });
+        api.MapPost("/services/{source}/capacity/{limit:int}", (string source, int limit, IAdministration admin) =>
+        {
+            admin.Capacity(new(source), limit);
+            return Results.NoContent();
+        });
         api.MapPost("/services", ConnectAsync);
         api.MapPost("/refresh", RefreshAsync);
         api.MapPost("/assign", (AssignmentRequest input, IAdministration admin) =>
