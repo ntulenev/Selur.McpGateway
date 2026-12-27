@@ -53,7 +53,7 @@ public sealed record PolicyPreviewResponse(
     {
         ArgumentNullException.ThrowIfNull(item);
         return new(
-            item.Id,
+            item.Id.Value,
             [.. item.Changes],
             [.. item.Impact],
             [.. item.Approvals],

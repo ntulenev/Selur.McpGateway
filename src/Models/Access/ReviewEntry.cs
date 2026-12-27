@@ -23,7 +23,7 @@ namespace Selur.McpGateway.Models.Access;
 /// </param>
 public sealed record ReviewEntry(
     string Kind,
-    string Version,
+    PermissionVersion Version,
     string Target,
     DateTimeOffset? Expires,
     bool Effective,

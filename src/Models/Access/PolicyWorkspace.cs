@@ -40,7 +40,7 @@ public sealed record PolicyWorkspace(
             var edit = new PolicyEdit(current ?? new(member.Agent, member.Role, member.Project),
                 null, null, [], null, current != null);
             var agent = Registrations.GetValueOrDefault("agent/" + member.Agent.Value);
-            return new(edit, agent, VersionOf(current?.Version), generation, null);
+            return new(edit, agent, current?.Version, generation, null);
         }
         var tool = Directory.Tools.SingleOrDefault(t => t.Id == target.Tool);
         var qualified = target.Tool!.Qualified;
@@ -53,7 +53,7 @@ public sealed record PolicyWorkspace(
         var permission = new PolicyEdit(null, target.Tool, target.Role, grant?.Rules ?? [],
             grant?.Expires, grant != null)
         { Origin = grant?.Origin };
-        return new(permission, registration, VersionOf(grant?.Version), generation, controls);
+        return new(permission, registration, grant?.Version, generation, controls);
     }
 
     private static PermissionVersion? VersionOf(string? value) =>

@@ -44,8 +44,8 @@ public sealed record DecisionEvidenceResponse(
             item.Revision,
             item.Reason,
             item.Role,
-            item.AssignmentVersion,
-            item.GrantVersion,
+            item.AssignmentVersion?.Value,
+            item.GrantVersion?.Value,
             item.Reservation);
     }
 }

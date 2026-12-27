@@ -35,7 +35,7 @@ public interface IPolicyEditor
     /// <param name="arguments">
     /// The typed sample inputs.
     /// </param>
-    (AccessDecision Before, AccessDecision After) Compare(Guid id, AgentId agent, string tool, ImmutableArray<Argument> arguments);
+    (AccessDecision Before, AccessDecision After) Compare(DraftId id, AgentId agent, string tool, ImmutableArray<Argument> arguments);
 
     /// <summary>
     /// Publishes the previously staged changes.
@@ -43,7 +43,7 @@ public interface IPolicyEditor
     /// <param name="id">
     /// The current operator's draft reference.
     /// </param>
-    void Publish(Guid id);
+    void Publish(DraftId id);
 
     /// <summary>
     /// Stages an inverse change for separate review.
@@ -51,7 +51,7 @@ public interface IPolicyEditor
     /// <param name="id">
     /// The last published draft reference.
     /// </param>
-    PolicyPreview Reverse(Guid id);
+    PolicyPreview Reverse(DraftId id);
 
     /// <summary>
     /// Stages a reviewed selection without modifying live access.
@@ -68,7 +68,7 @@ public interface IPolicyEditor
     /// <param name="until">
     /// The new deadline, or null to remove.
     /// </param>
-    PolicyPreview StageReview(long revision, int days, ImmutableArray<string> versions, DateTimeOffset? until);
+    PolicyPreview StageReview(long revision, int days, ImmutableArray<PermissionVersion> versions, DateTimeOffset? until);
 
     /// <summary>
     /// Returns administrative policy history.
@@ -106,7 +106,7 @@ public interface IPolicyEditor
     /// <param name="title">
     /// The new label.
     /// </param>
-    Proposal Rename(Guid id, long version, string title);
+    Proposal Rename(ProposalId id, long version, string title);
 
     /// <summary>
     /// Deletes one private version.
@@ -117,7 +117,7 @@ public interface IPolicyEditor
     /// <param name="version">
     /// The expected proposal version.
     /// </param>
-    void Discard(Guid id, long version);
+    void Discard(ProposalId id, long version);
 
     /// <summary>
     /// Saves the current draft as a private proposal.
@@ -128,7 +128,7 @@ public interface IPolicyEditor
     /// <param name="title">
     /// The private label.
     /// </param>
-    Proposal Save(Guid id, string title);
+    Proposal Save(DraftId id, string title);
 
     /// <summary>
     /// Compares saved, live and requested permissions.
@@ -139,7 +139,7 @@ public interface IPolicyEditor
     /// <param name="version">
     /// The saved version.
     /// </param>
-    ProposalComparison Inspect(Guid id, long version);
+    ProposalComparison Inspect(ProposalId id, long version);
 
     /// <summary>
     /// Stages an explicitly resolved proposal with fresh checks.
@@ -159,7 +159,7 @@ public interface IPolicyEditor
     /// <param name="omit">
     /// Targets to skip.
     /// </param>
-    PolicyPreview Resume(Guid id, long version, long revision, ImmutableArray<string> apply, ImmutableArray<string> omit);
+    PolicyPreview Resume(ProposalId id, long version, long revision, ImmutableArray<string> apply, ImmutableArray<string> omit);
 
     /// <summary>
     /// Lists pending changes by other named administrators.
@@ -175,7 +175,7 @@ public interface IPolicyEditor
     /// <param name="version">
     /// The expected proposal version.
     /// </param>
-    void Submit(Guid id, long version);
+    void Submit(ProposalId id, long version);
 
     /// <summary>
     /// Withdraws, returns or declines a pending change.
@@ -189,7 +189,7 @@ public interface IPolicyEditor
     /// <param name="action">
     /// The requested transition.
     /// </param>
-    void Respond(Guid id, long version, string action);
+    void Respond(ProposalId id, long version, string action);
 
     /// <summary>
     /// Compares a submitted request for a second administrator.
@@ -200,7 +200,7 @@ public interface IPolicyEditor
     /// <param name="version">
     /// The submitted version.
     /// </param>
-    PolicyPreview ReviewRequest(Guid id, long version);
+    PolicyPreview ReviewRequest(ProposalId id, long version);
 
     /// <summary>
     /// Exports a limited selection of MCP grants.

@@ -169,7 +169,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
             target += $" | {check.Name} v{check.Version} {(check.Passed ? "pass" : "fail")}";
         }
         if (draft.Preview.Proposal is { } saved)
-            target += $" | proposal {saved.Id:N} v{saved.Version}";
+            target += $" | proposal {saved.Id.Value:N} v{saved.Version}";
         if (draft.Preview.Proposal?.Author is string author)
             target += $" | submitted by {author}";
         return Write("Publish policy", target, tx =>
@@ -417,13 +417,13 @@ public sealed class Registry : IPolicyStore, IBaselineStore
             }
             tx.Execute("INSERT INTO changes(at,actor,action,target,review_evidence) VALUES ($p0,$p1,$p2,$p3,$p4)",
                 _clock.GetUtcNow().ToString("O"), _actor.Name, action, target,
-                review == null ? null : JsonSerializer.Serialize(review));
+                review == null ? null : PolicyJson.Serialize(review));
             var revision = tx.Revision();
             if (proposal?.Author != null)
                 tx.Execute("""
                     INSERT INTO proposal_activity(proposal,version,author,actor,action,at,revision)
                     VALUES ($p0,$p1,$p2,$p3,'Published',$p4,$p5)
-                    """, proposal.Id.ToString("N"), proposal.Version, proposal.Author, _actor.Name,
+                    """, proposal.Id.Value.ToString("N"), proposal.Version, proposal.Author, _actor.Name,
                     _clock.GetUtcNow().ToUnixTimeMilliseconds(), revision);
             if (before != null)
             {

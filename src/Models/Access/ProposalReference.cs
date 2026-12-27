@@ -10,7 +10,7 @@ namespace Selur.McpGateway.Models.Access;
 /// The version compared.
 /// </param>
 public sealed record ProposalReference(
-    Guid Id,
+    ProposalId Id,
     long Version)
 {
 

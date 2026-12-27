@@ -22,7 +22,7 @@ namespace Selur.McpGateway.Models.Access;
 /// The saved targets and intent.
 /// </param>
 public sealed record Proposal(
-    Guid Id,
+    ProposalId Id,
     long Version,
     string Title,
     string Author,

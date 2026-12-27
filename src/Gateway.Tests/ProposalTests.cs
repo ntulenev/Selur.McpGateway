@@ -15,7 +15,7 @@ public sealed class ProposalTests
             revision,
             edits = new[] { new { kind = "assignment", enabled = true, assignment = new { agent = "reports", role = "reporting", project } } }
         });
-        var preview = await draft.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreview>();
+        var preview = await draft.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreviewResponse>();
         var save = await client.PostAsJsonAsync("/api/proposals/save/" + preview!.Id, new { title = "Add project" });
         return (await save.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ProposalResponse>())!;
     }
@@ -75,7 +75,7 @@ public sealed class ProposalTests
         Assert.Equal(HttpStatusCode.Conflict,
             (await client.PostAsJsonAsync(path + "/resume", new { check.Revision })).StatusCode);
         var response = await client.PostAsJsonAsync(path + "/resume", new { check.Revision, apply = new[] { key } });
-        var preview = await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreview>();
+        var preview = await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreviewResponse>();
         Assert.Single(preview!.Changes);
         Assert.Equal(saved.Id, preview.Proposal!.Id);
         Assert.Equal(HttpStatusCode.OK, (await client.PostAsJsonAsync(path + "/rename", new { title = "Revised" })).StatusCode);
@@ -129,7 +129,7 @@ public sealed class ProposalTests
         async Task<string> PreviewAsync(HttpClient client, int version)
         {
             var reply = await client.PostAsync(path + version + "/review", null);
-            var result = await reply.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreview>();
+            var result = await reply.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreviewResponse>();
             Assert.Equal("author", result!.Proposal!.Author);
             return "/api/drafts/" + result.Id + "/publish";
         }
@@ -173,10 +173,10 @@ public sealed class ProposalTests
         {
             state.Revision,
             days = 30,
-            versions = new[] { grant.Version },
+            versions = new[] { grant.Version!.Value },
             until
         });
-        var preview = (await draft.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreview>())!;
+        var preview = (await draft.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreviewResponse>())!;
         var saved = await owner.PostAsJsonAsync("/api/proposals/save/" + preview.Id, new { title = "Shorten access" });
         var proposal = (await saved.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<ProposalResponse>())!;
         Assert.Equal(30, proposal.Plan.Days);

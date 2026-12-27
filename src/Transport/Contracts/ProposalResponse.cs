@@ -49,7 +49,7 @@ public sealed record ProposalResponse(
     {
         ArgumentNullException.ThrowIfNull(item);
         return new(
-            item.Id,
+            item.Id.Value,
             item.Version,
             item.Title,
             item.Author,

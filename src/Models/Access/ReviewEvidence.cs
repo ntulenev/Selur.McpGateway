@@ -18,7 +18,7 @@ namespace Selur.McpGateway.Models.Access;
 /// Other bindings that still cover the same inputs.
 /// </param>
 public sealed record ReviewEvidence(
-    Guid DraftId,
+    DraftId DraftId,
     AccessReport Report,
     DateTimeOffset? Until,
     ImmutableArray<string> Alternatives)

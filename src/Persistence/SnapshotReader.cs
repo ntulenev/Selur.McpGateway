@@ -43,7 +43,7 @@ internal static class SnapshotReader
         });
         var assignments = tx.Query("SELECT * FROM assignments ORDER BY agent, role, project",
             r => new Assignment(new((string)r["agent"]), new((string)r["role"]), new((string)r["project"]))
-            { Expires = Expiry(r), Version = r["version"] as string });
+            { Expires = Expiry(r), Version = r["version"] is string version ? new PermissionVersion(version) : null });
         var definitions = tools.ToDictionary(t => t.Id);
         var grants = tx.Query("SELECT * FROM grants ORDER BY role, source, tool", r =>
         {
@@ -51,7 +51,7 @@ internal static class SnapshotReader
             var rules = JsonSerializer.Deserialize<StoredRule[]>((string)r["rules"])!;
             return new Grant(new((string)r["role"]), definitions[id],
                 rules.Select(p => ParameterRule.Restore(new(p.Name), [.. p.Values])))
-            { Expires = Expiry(r), Version = r["version"] as string, Origin = r["origin"] as string };
+            { Expires = Expiry(r), Version = r["version"] is string version ? new PermissionVersion(version) : null, Origin = r["origin"] as string };
         });
         var suspended = tx.Query("SELECT id FROM agents WHERE suspended=1", r => new AgentId(r.GetString(0)));
         var budgets = tx.Query("""

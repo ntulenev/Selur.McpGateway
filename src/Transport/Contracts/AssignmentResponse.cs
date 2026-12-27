@@ -41,6 +41,6 @@ public sealed record AssignmentResponse(
             RoleIdResponse.From(item.Role),
             ProjectIdResponse.From(item.Project),
             item.Expires,
-            item.Version);
+            item.Version?.Value);
     }
 }
