@@ -39,6 +39,24 @@ The second candidate serializes local write transactions and releases the lock b
 Four consecutive runs from v0.9.0 recorded p95 values of 19.3, 16.4, 17.2 and 18.6 ms with zero errors
 and exactly 400 dispatches. The portable check now verifies that each call also has a distinct audit record.
 
+Results for the tagged `v1.0.0-rc.2` build at `35dc628` on the same reference host follow. Each upgrade
+ran four clients with 100 mixed calls, zero errors and zero extra dispatches. Recovery includes a read
+authenticated with the original credentials.
+
+| Source version | Mixed duration | Mixed p95 | Upgrade | Rollback |
+| --- | ---: | ---: | ---: | ---: |
+| v0.2.1 | 309 ms | 16.44 ms | 952 ms | 834 ms |
+| v0.9.0 | 403 ms | 23.82 ms | 1,115 ms | 1,150 ms |
+
+Across 200 paired reads after 20 warm-ups, direct p95 was 1.499 ms, mediated p95 was 11.121 ms and
+p95 of the paired differences was 9.640 ms. Both upgrade paths passed the client checks below.
+
+The hosted [Ubuntu job](https://github.com/ntulenev/Selur.McpGateway/actions/runs/52088555742/job/161061612032)
+and [Windows job](https://github.com/ntulenev/Selur.McpGateway/actions/runs/52088555742/job/161061612406)
+each verified 100 calls from a v0.2.1 upgrade, with no errors, extra dispatches or missing audit records.
+Mixed p95 was 20.34 ms on Ubuntu and 63.66 ms on Windows. The optional Codex and Selkie probes ran on
+the reference host only.
+
 ## Client matrix
 
 | Client tested on Windows | Verified behavior |
