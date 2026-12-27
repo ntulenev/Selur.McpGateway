@@ -24,8 +24,20 @@ public static class Composition
     /// <param name="args">
     /// Host command-line arguments.
     /// </param>
-    public static WebApplication Build(string[] args)
+    public static WebApplication Build(string[] args) => Build(args, TimeProvider.System);
+
+    /// <summary>
+    /// Composes the application with an explicit policy clock.
+    /// </summary>
+    /// <param name="args">
+    /// Host settings.
+    /// </param>
+    /// <param name="clock">
+    /// The time source for permission and approval deadlines.
+    /// </param>
+    public static WebApplication Build(string[] args, TimeProvider clock)
     {
+        ArgumentNullException.ThrowIfNull(clock);
         var builder = WebApplication.CreateBuilder(args);
         var services = builder.Services;
         services.AddOptions<OperatorOptions>().BindConfiguration(OperatorOptions.SECTION)
@@ -59,7 +71,7 @@ public static class Composition
                         new DirectoryInfo(directory), servicesLogger);
                 }
             });
-        services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(clock);
         services.AddHttpContextAccessor();
         services.AddSingleton<ICurrentOperator, CurrentOperator>();
         services.AddSingleton<IDatabase, Database>();

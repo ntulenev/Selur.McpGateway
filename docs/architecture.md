@@ -27,7 +27,9 @@ A revocation takes effect for later policy reads. An update does not cancel an i
 
 The SQLite schema is upgraded transactionally at startup using `PRAGMA user_version`. Unversioned v0.2.1 installations retain their data. Unsupported newer schemas stop startup. Unique keys distinguish accounts, assignments, grants and source-local tool names. Deleting an agent cascades to its assignments. Losing a tool definition cascades to its grants. Updating a grant verifies the current schema in the same transaction. Credentials and catalog changes commit together after successful discovery.
 
-Service credentials live in a dedicated table as ASP.NET Core Data Protection ciphertext bound to the source ID. The key ring is outside the database. Its protection and lifetime are deployment responsibilities. The administrator chooses trusted downstream destinations. Restrict network egress and protect console access accordingly.
+Service credentials live in a dedicated table as ASP.NET Core Data Protection ciphertext bound to the source ID. The key ring is outside the database. Its protection and lifetime are deployment responsibilities. The secret store checks both the source ID and the endpoint before releasing a credential. Discovery
+updates verify the observed policy revision before committing. A second administrator's concurrent change
+requires a fresh discovery. The administrator chooses trusted downstream destinations. Restrict network egress and protect console access accordingly.
 
 Only the source, local name, description, schema and input field names are cached from discovery. No scheduled rediscovery runs. Refresh a service after upstream changes. Granting a tool assumes that its implementation respects the declared scope. Operators should avoid unrestricted query parameters for scoped roles.
 

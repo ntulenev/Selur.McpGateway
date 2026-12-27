@@ -46,9 +46,11 @@ public sealed class Registry : IRegistry, ISecretStore
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
         var agents = tx.Query("SELECT id FROM agents ORDER BY id", r => new AgentId(r.GetString(0)));
+        var revision = tx.Revision();
         var services = tx.Query("SELECT id,endpoint,disabled,discovered FROM services ORDER BY id",
             r => new Service(new(r.GetString(0)), new(new Uri(r.GetString(1))))
             {
+                Revision = revision,
                 Disabled = (long)r["disabled"] != 0,
                 Discovered = r["discovered"] is long value ? DateTimeOffset.FromUnixTimeMilliseconds(value) : null
             });
@@ -74,7 +76,6 @@ public sealed class Registry : IRegistry, ISecretStore
             SELECT s.id,s.capacity,(SELECT count(*) FROM calls c
             WHERE c.source=s.id AND c.outcome='Pending') FROM services s
             """, ReadUsage);
-        var revision = tx.Revision();
         tx.Commit();
         return new(agents, services, tools, assignments, grants) { Budgets = budgets, Capacity = capacity, Suspended = suspended, Revision = revision, AsOf = _clock.GetUtcNow() };
     }
@@ -142,13 +143,17 @@ public sealed class Registry : IRegistry, ISecretStore
     }
 
     /// <inheritdoc/>
-    public ServiceKey Get(SourceId source)
+    public ServiceKey Get(Service service)
     {
-        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(service);
+        var source = service.Id;
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction(deferred: true);
-        var encrypted = tx.Query("SELECT protected_key FROM secrets WHERE source=$p0",
-            r => r.GetString(0), source.Value).Single();
+        var encrypted = tx.Query("""
+            SELECT protected_key FROM secrets JOIN services ON services.id=secrets.source
+            WHERE source=$p0 AND endpoint=$p1
+            """, r => r.GetString(0), source.Value, service.Endpoint.Address.AbsoluteUri).SingleOrDefault()
+            ?? throw new ServiceException();
         return new(_protection.CreateProtector(source.Value).Unprotect(encrypted));
     }
 
@@ -161,6 +166,10 @@ public sealed class Registry : IRegistry, ISecretStore
         var encrypted = _protection.CreateProtector(source).Protect(key.Value);
         Write(replace ? "Refresh service" : "Connect service", source, tx =>
         {
+            if (replace && service.Revision is { } revision && revision != tx.Revision())
+            {
+                throw new ConflictException("The registry changed. Repeat discovery.");
+            }
             if (!replace)
             {
                 tx.Execute("INSERT INTO services(id,endpoint) VALUES ($p0,$p1)", source, service.Endpoint.Address.AbsoluteUri);

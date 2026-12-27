@@ -72,6 +72,7 @@ public sealed class AccessTests
         Assert.False(grant.Allows(global, [new(new("flag"), "true", TypeCode.String)]));
         Assert.True(grant.Allows(global, [new(new("flag"), "true", TypeCode.Boolean)]));
         Assert.False(grant.Allows(global, [new(new("count"), "0", TypeCode.Decimal)]));
+        Assert.False(grant.Allows(global, [new(new("count"), "1.000000000000000000000000000001", TypeCode.Decimal)]));
         Assert.False((tool with { Schema = """{"properties":{"arg":{"type":"array"}}}""" }).Supported);
     }
 
