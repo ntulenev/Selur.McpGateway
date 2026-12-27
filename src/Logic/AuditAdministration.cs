@@ -13,22 +13,22 @@ namespace Selur.McpGateway.Logic;
 public sealed class AuditAdministration : IAuditAdministration
 {
     /// <summary>
-    /// Connects the dependencies for this operation.
+    /// Sets up call investigation, service metrics and access reviews.
     /// </summary>
     /// <param name="audit">
-    /// Durable call evidence.
+    /// Stores call history, correlation data and investigation findings.
     /// </param>
     /// <param name="directory">
-    /// The active directory reader.
+    /// Resolves the current service registration for a remote lookup.
     /// </param>
     /// <param name="secrets">
-    /// Protected downstream credentials.
+    /// Supplies the credential for the selected upstream service.
     /// </param>
     /// <param name="servers">
-    /// The downstream service adapter.
+    /// Retrieves the upstream evidence for a correlated call.
     /// </param>
     /// <param name="reports">
-    /// The reporting queries.
+    /// Reads policy changes and usage evidence for permission reviews.
     /// </param>
     public AuditAdministration(
         IAuditTrail audit,

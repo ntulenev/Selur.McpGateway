@@ -13,10 +13,10 @@ namespace Selur.McpGateway.Logic;
 public sealed class AccountAdministration : IAccountAdministration, IAgentIdentity
 {
     /// <summary>
-    /// Connects the dependencies for this operation.
+    /// Sets up agent and operator authentication and credential handover.
     /// </summary>
     /// <param name="registry">
-    /// The transaction coordinator or store for this use case.
+    /// Stores accounts, credential versions and agent budgets.
     /// </param>
     public AccountAdministration(
         IAccountStore registry)

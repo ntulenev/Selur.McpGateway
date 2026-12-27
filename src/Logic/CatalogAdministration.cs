@@ -13,22 +13,22 @@ namespace Selur.McpGateway.Logic;
 public sealed class CatalogAdministration : ICatalogAdministration
 {
     /// <summary>
-    /// Connects the dependencies for this operation.
+    /// Sets up service discovery, catalog comparison and refresh.
     /// </summary>
     /// <param name="registry">
-    /// The transaction coordinator or store for this use case.
+    /// Persists service registrations, catalogs and monitoring schedules.
     /// </param>
     /// <param name="directory">
-    /// The active directory reader.
+    /// Reads the current registrations and policy for impact analysis.
     /// </param>
     /// <param name="suites">
-    /// The policy test reader.
+    /// Provides saved access tests for catalog comparisons.
     /// </param>
     /// <param name="secrets">
-    /// Protected downstream credentials.
+    /// Supplies the credential for the selected upstream service.
     /// </param>
     /// <param name="servers">
-    /// The downstream service adapter.
+    /// Discovers the tools advertised by an upstream service.
     /// </param>
     public CatalogAdministration(
         ICatalogStore registry,

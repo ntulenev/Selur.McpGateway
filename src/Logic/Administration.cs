@@ -12,10 +12,10 @@ namespace Selur.McpGateway.Logic;
 public sealed class Administration : IAdministration
 {
     /// <summary>
-    /// Connects the dependencies for this operation.
+    /// Sets up live policy editing and reusable access tests.
     /// </summary>
     /// <param name="registry">
-    /// The transaction coordinator or store for this use case.
+    /// Stores assignments, tool grants, approval settings and test suites.
     /// </param>
     public Administration(
         IPolicyStore registry)

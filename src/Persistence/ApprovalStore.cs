@@ -12,16 +12,16 @@ namespace Selur.McpGateway.Persistence;
 public sealed class ApprovalStore : IApprovalStore
 {
     /// <summary>
-    /// Connects the dependencies for this operation.
+    /// Sets up the approval queue and records operator decisions.
     /// </summary>
     /// <param name="database">
-    /// The shared database and writer lock.
+    /// Opens the database for approval queries and decision transactions.
     /// </param>
     /// <param name="clock">
-    /// The host policy clock.
+    /// Determines which approvals are pending or nearing expiry.
     /// </param>
     /// <param name="actor">
-    /// The operator making the change.
+    /// Identifies the operator approving or rejecting a request.
     /// </param>
     public ApprovalStore(
         IDatabase database,
