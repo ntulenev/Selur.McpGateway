@@ -26,7 +26,23 @@ public sealed class Database : IDatabase
         }.ToString();
         using var connection = Open();
         using var command = connection.CreateCommand();
-        command.CommandText = SCHEMA;
+        using (var tx = connection.BeginTransaction())
+        {
+            var version = tx.Query("PRAGMA user_version", r => r.GetInt32(0)).Single();
+            if (version > _upgrades.Length || version < 0)
+            {
+                throw new InvalidOperationException("Unsupported Selur database version. Use a compatible release.");
+            }
+
+            while (version < _upgrades.Length)
+            {
+                tx.Execute(_upgrades[version]);
+                version++;
+                tx.Execute($"PRAGMA user_version = {version}");
+            }
+            tx.Commit();
+        }
+        command.CommandText = "PRAGMA journal_mode = WAL";
         command.ExecuteNonQuery();
     }
 
@@ -40,7 +56,6 @@ public sealed class Database : IDatabase
 
     private readonly string _connectionString;
     private const string SCHEMA = """
-        PRAGMA journal_mode = WAL;
         CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, digest TEXT NOT NULL UNIQUE);
         CREATE TABLE IF NOT EXISTS assignments (
             agent TEXT REFERENCES agents(id) ON DELETE CASCADE, role TEXT, project TEXT,
@@ -58,4 +73,6 @@ public sealed class Database : IDatabase
             id INTEGER PRIMARY KEY, started TEXT, agent TEXT, source TEXT, tool TEXT,
             allowed INTEGER, outcome TEXT, duration INTEGER);
         """;
+
+    private static readonly string[] _upgrades = [SCHEMA];
 }

@@ -25,7 +25,7 @@ A revocation takes effect for later policy reads. An update does not cancel an i
 
 ## Durable state and trust
 
-The SQLite schema is initialized idempotently at first use. Unique keys distinguish accounts, assignments, grants and source-local tool names. Deleting an agent cascades to its assignments. Losing a tool definition cascades to its grants. Updating a grant verifies the current schema in the same transaction. Credentials and catalog changes commit together after successful discovery.
+The SQLite schema is upgraded transactionally at startup using `PRAGMA user_version`. Unversioned v0.2.1 installations retain their data. Unsupported newer schemas stop startup. Unique keys distinguish accounts, assignments, grants and source-local tool names. Deleting an agent cascades to its assignments. Losing a tool definition cascades to its grants. Updating a grant verifies the current schema in the same transaction. Credentials and catalog changes commit together after successful discovery.
 
 Service credentials live in a dedicated table as ASP.NET Core Data Protection ciphertext bound to the source ID. The key ring is outside the database. Its protection and lifetime are deployment responsibilities. The administrator chooses trusted downstream destinations. Restrict network egress and protect console access accordingly.
 
