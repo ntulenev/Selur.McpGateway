@@ -111,6 +111,13 @@ internal static class AdminEndpoints
             admin.Disconnect(new(source));
             return Results.NoContent();
         });
+        api.MapPost("/openapi/inspect", (string[] documents) =>
+            documents.Length == 1 ? OpenApiReader.Inspect(documents[0]) : throw new ArgumentException("Provide one definition."));
+        api.MapPost("/openapi", async (ImportRequest input, IAdministration admin, CancellationToken token) =>
+        {
+            await admin.ConnectAsync(input.Bind(), new(input.Key ?? ""), token);
+            return Results.NoContent();
+        });
         api.MapPost("/services", ConnectAsync);
         api.MapPost("/refresh", RefreshAsync);
         api.MapPost("/assign", (AssignmentRequest input, IAdministration admin) =>

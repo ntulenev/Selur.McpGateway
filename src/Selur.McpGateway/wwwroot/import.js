@@ -1,0 +1,95 @@
+export function createImport({
+  show,
+  field,
+  dialog,
+  fields,
+  node,
+  send,
+  request,
+}) {
+  return function importApi(service) {
+    show("Import OpenAPI", "Inspect operations", async ({ file }) => {
+      if (file.size > 256 * 1024)
+        throw new Error("Choose a JSON file up to 256 KiB.");
+      const document = await file.text();
+      const choices = await request("openapi/inspect", "POST", [document]);
+      const valid = choices.filter((c) => !c.reason);
+      const excluded = choices
+        .filter((c) => c.reason)
+        .map((c) => (c.name || "Missing ID") + " · " + c.reason);
+      if (!valid.length)
+        throw new Error(excluded.join(" ") || "No operations found.");
+      show("Map an operation", "Import tool", async (data) => {
+        const payload = {
+          document,
+          source: data.source,
+          endpoint: data.endpoint,
+          operation: data.operation,
+          parameter: data.parameter,
+          fields: selected.filter((row) => row.checked).map((row) => row.value),
+          key: data.key || null,
+          revision: 0,
+        };
+        if (!payload.fields.length)
+          throw new Error("Choose at least one result field.");
+        await send("openapi", payload);
+      });
+      const source = field("Source prefix", "source", {
+        value: service?.source,
+        hint: "tracker",
+        pattern: "[a-z][a-z0-9\\-]{0,30}",
+      });
+      const endpoint = field("Destination origin", "endpoint", {
+        value: service?.endpoint,
+        hint: "https://tracker.example.com",
+        type: "url",
+        help: "Use a trusted origin without a path. The file cannot choose the host.",
+      });
+      source.readOnly = endpoint.readOnly = !!service;
+      if (!service)
+        field("Service bearer key", "key", {
+          type: "password",
+          help: "Used only at dispatch. Import makes no network requests to the service.",
+        });
+      const operation = field("Operation", "operation", {
+        items: valid.map((c) => c.name),
+      });
+      const route = node("code");
+      fields.append(route);
+      const parameter = field("Bind project to", "parameter", { items: [] });
+      const output = node("div", null, "selection");
+      fields.append(node("strong", "Release these fields"), output);
+      let selected = [];
+      operation.onchange = () => {
+        const choice = valid.find((c) => c.name === operation.value);
+        route.textContent = "GET " + choice.route;
+        parameter.replaceChildren(node("option", choice.parameter));
+        output.replaceChildren();
+        selected = choice.fields.map((name) => {
+          const label = node("label", null, "check");
+          const box = node("input");
+          box.type = "checkbox";
+          box.value = name;
+          label.append(box, name);
+          output.append(label);
+          return box;
+        });
+      };
+      operation.onchange();
+      if (excluded.length) {
+        const details = node("details");
+        details.append(node("summary", excluded.length + " excluded"));
+        for (const issue of excluded) details.append(node("p", issue));
+        fields.append(details);
+      }
+      source.focus();
+      return true;
+    });
+    const upload = field("OpenAPI definition", "file", {
+      type: "file",
+      help: "OpenAPI 3.0 or 3.1 · JSON up to 256 KiB · inline schemas only.",
+    });
+    upload.accept = ".json,application/json";
+    dialog.showModal();
+  };
+}

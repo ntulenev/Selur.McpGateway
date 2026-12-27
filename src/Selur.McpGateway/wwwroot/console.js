@@ -35,6 +35,7 @@ export function createConsole(document, window) {
   const messages = {
     assign: "Role assigned.",
     revoke: "Role revoked.",
+    openapi: "OpenAPI catalog saved.",
     services: "Service connected.",
     grant: "Tool grant saved.",
     deny: "Tool grant removed.",

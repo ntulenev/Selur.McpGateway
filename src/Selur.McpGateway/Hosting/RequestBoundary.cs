@@ -21,6 +21,12 @@ internal static class RequestBoundary
     internal static async Task HandleAsync(HttpContext context, RequestDelegate next)
     {
         var request = context.Request;
+        const int importLimit = 1024 * 1024;
+        if (request.Path.StartsWithSegments("/api/openapi") &&
+            context.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
+        {
+            size.MaxRequestBodySize = importLimit;
+        }
         var local = context.Connection.RemoteIpAddress is { } ip && IPAddress.IsLoopback(ip);
         var origin = request.Headers.Origin;
         if ((!request.IsHttps && !local) || (origin.Count != 0 &&

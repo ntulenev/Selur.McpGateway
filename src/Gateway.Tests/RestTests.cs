@@ -1,4 +1,7 @@
+using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json;
+using Selur.McpGateway.Transport.Contracts;
 
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -35,12 +38,11 @@ public sealed class RestTests
         await host.StartAsync();
         var admin = host.Admin;
         var token = admin.Create(new("reports"));
-        var route = JsonSerializer.Deserialize<JsonElement>(Fixture).GetProperty("paths").EnumerateObject().Single();
-        var operation = route.Value.GetProperty("get").GetProperty("operationId").GetString()!;
-        var mapping = new RestBinding(operation, route.Name, "project", ["project", "openCount"],
-            """{"type":"object","properties":{"project":{"type":"string"}},"required":["project"]}""");
+        using var op = host.Client(host.OperatorToken);
         var source = new SourceId("tracker");
-        await admin.ConnectAsync(new(source, new(new Uri(rest.Urls.Single()))) { Binding = mapping }, new(key), default);
+        var request = new ImportRequest(Fixture, source.Value, rest.Urls.Single(), "summary", "project",
+            ["project", "openCount"], key, admin.Read().Revision);
+        Assert.Equal(HttpStatusCode.NoContent, (await op.PostAsJsonAsync("/api/openapi", request)).StatusCode);
         admin.Assign(new(new("reports"), new("reporting"), new("CORE")), true);
         await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
         async Task<string> ReadAsync(string project)
@@ -67,6 +69,21 @@ public sealed class RestTests
         Assert.Equal(2, calls);
         host.AssertNotPersisted(key);
         Assert.DoesNotContain(key, host.Logs.Entries);
+    }
+
+    [Fact]
+    public void RejectsUnboundedOrAmbiguousDocuments()
+    {
+        Assert.Throws<ConflictException>(() => OpenApiReader.Inspect(new string('x', 262145)));
+        Assert.Throws<ConflictException>(() => OpenApiReader.Inspect("""{"$ref":"external"}"""));
+        Assert.Throws<ArgumentException>(() => OpenApiReader.Inspect("""{"paths":{},"paths":{}}"""));
+        Assert.Throws<ConflictException>(() => OpenApiReader.Inspect("""
+            {"openapi":"3.1.0","paths":{"/a":{"get":{"operationId":"same"}},"/b":{"get":{"operationId":"Same"}}}}
+            """));
+        Assert.NotNull(Assert.Single(OpenApiReader.Inspect(Fixture.Replace("\"get\"", "\"delete\""))).Reason);
+        Assert.NotNull(Assert.Single(OpenApiReader.Inspect(Fixture.Replace("/projects", "//other"))).Reason);
+        var request = new ImportRequest(Fixture, "tracker", "https://example.test", "summary", "project", ["hidden"], null, 0);
+        Assert.Throws<ArgumentException>(() => request.Bind());
     }
 
     internal static string Fixture => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "tracker.json"));

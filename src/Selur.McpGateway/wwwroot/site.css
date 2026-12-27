@@ -1001,3 +1001,32 @@ td details[open] {
 td details[open] code {
   user-select: all;
 }
+#fields code,
+#fields details {
+  overflow-wrap: anywhere;
+  display: block;
+  margin: 12px 0;
+}
+#fields strong {
+  display: block;
+  margin-top: 16px;
+}
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.selection label.check {
+  margin: 6px 0;
+}
+#fields input[type="file"] {
+  height: auto;
+  padding: 10px;
+}
+#fields input[type="file"]::file-selector-button {
+  border: 0;
+  padding: 7px 10px;
+  background: var(--nav);
+  color: var(--paper);
+  border-radius: 4px;
+}
