@@ -1048,3 +1048,22 @@ td details[open] code {
 .timeline section code {
   user-select: all;
 }
+
+nav .counter {
+  border-radius: 5px;
+  padding: 1px 6px;
+  margin-left: auto;
+  background: var(--line);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+nav .urgent {
+  background: var(--ochre);
+}
+@media (max-width: 900px) {
+  nav .counter {
+    margin-left: 4px;
+  }
+}

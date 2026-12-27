@@ -242,6 +242,12 @@ public sealed class Administration : IAdministration, IAgentIdentity
         return _servers.LookupAsync(service, _secrets.Get(service), correlation, token);
     }
 
+    /// <inheritdoc/>
+    public OperatorAlerts Alerts() => _registry.Alerts();
+
+    /// <inheritdoc/>
+    public ImmutableArray<Approval> Waiting(bool expiring) => _registry.Waiting(expiring);
+
     private static string Digest(string token) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 

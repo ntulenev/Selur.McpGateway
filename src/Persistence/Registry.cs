@@ -336,6 +336,29 @@ public sealed class Registry : IRegistry, ISecretStore
     /// <inheritdoc/>
     public ImmutableArray<Approval> ActiveReviews() => ReadApprovals(true);
 
+    /// <inheritdoc/>
+    public OperatorAlerts Alerts()
+    {
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction(deferred: true);
+        var now = _clock.GetUtcNow();
+        return tx.Query("""
+            SELECT count(*) AS pending, count(*) FILTER(WHERE expires<=$p2) AS expiring,
+                (SELECT count(*) FROM unresolved) AS open
+            FROM approvals WHERE status='Waiting' AND expires>$p0 AND revision=$p1
+            """, r => new OperatorAlerts(Convert.ToInt32(r["pending"]), Convert.ToInt32(r["expiring"]),
+            Convert.ToInt32(r["open"])), now.ToUnixTimeMilliseconds(), tx.Revision(),
+            now.Add(OperatorAlerts.Reminder).ToUnixTimeMilliseconds()).Single();
+    }
+
+    /// <inheritdoc/>
+    public ImmutableArray<Approval> Waiting(bool expiring)
+    {
+        var deadline = _clock.GetUtcNow().Add(OperatorAlerts.Reminder);
+        return [.. ActiveReviews().Where(a => a.Status == "Waiting" && (!expiring || a.Expires <= deadline))
+            .OrderBy(a => a.Expires)];
+    }
+
     private ImmutableArray<Approval> ReadApprovals(bool active)
     {
         using var connection = _database.Open();
