@@ -81,6 +81,10 @@ export function createDrafts({
         revision: state.revision,
         edits: [...edits, next],
       });
+      if (draft.changes.length === edits.length)
+        throw new Error(
+          "This setting already matches the live policy. Choose a different setting.",
+        );
       edits.push(next);
       review(draft);
       return true;
