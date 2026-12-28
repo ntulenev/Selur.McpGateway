@@ -148,6 +148,46 @@ internal static class LeakingResponse
             object current = admin.Read();
             return Results.Ok(admin.Read().Revision == 0 ? current : "ready");
         });
+        app.MapGet("/boxed-member", (IAdministration admin) =>
+        {
+            object current = admin.Read();
+            return new { data = current };
+        });
+        app.MapGet("/boxed-array", (IAdministration admin) =>
+            Results.Ok(new object[] { admin.Read(), "ready" }));
+        app.MapGet("/boxed-task", (IAdministration admin) =>
+            Task.FromResult<object>(admin.Read()));
+        app.MapGet("/boxed-collection", (IAdministration admin) =>
+        {
+            object[] items = [admin.Read(), "ready"];
+            return items;
+        });
+        app.MapGet("/scalar-collection", (IAdministration admin) =>
+        {
+            object[] items = [admin.Read().Revision, "ready"];
+            return items;
+        });
+        app.MapGet("/nested-payload", (IAdministration admin) =>
+        {
+            object current = admin.Read();
+            var items = new object[] { new { data = current } };
+            return ValueTask.FromResult<object>(items);
+        });
+        app.MapGet("/scalar-member", (IAdministration admin) =>
+        {
+            object current = admin.Read().Revision;
+            return new { data = current };
+        });
+        app.MapGet("/scalar-array", (IAdministration admin) =>
+            Results.Ok(new object[] { admin.Read().Revision, "ready" }));
+        app.MapGet("/scalar-task", (IAdministration admin) =>
+            Task.FromResult<object>(admin.Read().Revision));
+        app.MapGet("/nested-scalar", (IAdministration admin) =>
+        {
+            object current = admin.Read().Revision;
+            var items = new object[] { new { data = current } };
+            return ValueTask.FromResult<object>(items);
+        });
         app.MapGet("/async-scalar", async (IAdministration admin) =>
         {
             await Task.Yield();
@@ -219,7 +259,7 @@ internal class MisplacedConfiguration
         @{ Source = $logger; Rule = 'SEL003'; Count = 6; Exact = $true }
         @{ Source = $route; Rule = 'SEL007'; Count = 5 }
         @{ Source = $contract; Rule = 'SEL008'; Count = 4; Child = $true }
-        @{ Source = $response; Rule = 'SEL009'; Count = 13; Exact = $true; Child = $true }
+        @{ Source = $response; Rule = 'SEL009'; Count = 18; Exact = $true; Child = $true }
         @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
         @{ Source = $numbers; Rule = 'SEL005'; Count = 2; Exact = $true }
         @{ Source = 'internal interface IFirst { } internal interface ISecond { }'; Rule = 'SEL006'; Count = 1 }
