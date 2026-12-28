@@ -1,6 +1,6 @@
 # Selur 1.x release notes
 
-[Latest patch](#11512--concurrent-edits-and-preview-accuracy) · [Operator guide](../README.md#backoffice)
+[Latest patch](#11513--policy-suites-and-operator-dialogs) · [Operator guide](../README.md#backoffice)
 
 Follow [backup and recovery](recovery.md) before upgrading. Keep the original application discriminator,
 database and key ring. Follow the [compatibility contract](compatibility.md) for host and client requirements.
@@ -492,3 +492,12 @@ namespaces. Regression coverage includes the previous storage representations.
 - Live and draft policy samples clear results on input changes and ignore late replies for older inputs. Rapidly reopening the agent inspector preserves the new agent's details.
 - SEL009 detects domain values wrapped in anonymous object members, array and collection initializers, and task result factories. Compiler probes also check that scalar projections remain valid.
 - No database migration or configuration changes are required from 1.15.11. Replace the complete publish directory so the backoffice loads the new policy sample module. Follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
+
+## 1.15.13 · Policy suites and operator dialogs
+
+- **New suite** accepts version zero. Use **Edit tests** for a saved suite. [Suite submissions](compatibility.md#saved-policy-tests) must include the version, required flag and complete cases. Missing fields return HTTP 400 without changing a publication check.
+- During token rotation, the backoffice keeps credential inspection and other form actions disabled until the result arrives. A pending credential lookup also prevents rotation. Copy the replacement token before closing the result.
+- OpenAPI review keeps the submitted operation and route together while the preview loads. Policy samples remain editable during a simulation.
+- Repeating the current agent or service suspension state preserves the directory revision, change history, active approvals and drafts. Stale revisions and missing targets still return HTTP 409.
+- Approval and credential identifiers now have distinct C# types. Stored proposals and HTTP responses retain their existing identifier format. SEL009 checks collection initializers and local lists for domain objects in route responses.
+- No database migration or configuration changes are required from 1.15.12. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
