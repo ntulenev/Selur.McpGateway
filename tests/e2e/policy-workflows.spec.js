@@ -420,3 +420,44 @@ test("an open grant editor cannot restore revoked access", async ({
     false,
   );
 });
+
+test("duplicate suite fields stay visible for correction and leave the saved version intact", async ({
+  page,
+  request,
+}) => {
+  const call = api(request);
+  const original = await call("suites", {
+    name: "duplicate",
+    version: 0,
+    required: false,
+    cases: [
+      {
+        agent: "reports",
+        tool: "jira__read",
+        arguments: { project: "CORE" },
+        expected: "Allow",
+      },
+    ],
+  });
+  await openAccess(page);
+  await click(page, "Policy tests");
+  await page
+    .locator("#editor .section")
+    .filter({ hasText: "duplicate · v1" })
+    .getByRole("button", { name: "Edit tests" })
+    .click();
+  const invalid = JSON.stringify(original).replace(
+    '"project":',
+    '"project":"OTHER","project":',
+  );
+  const input = page.getByLabel("Suite JSON");
+  await input.fill(invalid);
+  const save = page.waitForResponse("**/api/suites");
+  await click(page, "Save suite");
+  expect((await save).status()).toBe(400);
+  await expect(page.locator("#editor")).toContainText("duplicate properties");
+  await expect(input).toHaveValue(invalid);
+  expect((await call("suites")).find((s) => s.name === original.name)).toEqual(
+    original,
+  );
+});

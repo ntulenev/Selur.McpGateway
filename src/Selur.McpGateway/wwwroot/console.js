@@ -70,6 +70,10 @@ export function createConsole(document, window) {
     if (response.status === 403)
       throw new Error("Your operator role does not allow this action.");
     if (!response.ok) {
+      if (path === "suites" && response.status === 400)
+        throw new Error(
+          "Check the suite for duplicate properties, invalid cases or missing fields.",
+        );
       if (path === "role-templates/inspect" && response.status === 400)
         throw new Error(
           "Check the role file for invalid JSON, duplicate properties or missing fields.",

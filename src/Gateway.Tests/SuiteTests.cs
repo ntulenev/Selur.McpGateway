@@ -82,4 +82,30 @@ public sealed class SuiteTests
         editor.Publish(advisory.Id);
         Assert.Contains("scope v3 fail", host.Audit.Changes()[0].Target);
     }
+
+    [Theory]
+    [InlineData("\"required\":false", "\"required\":true,\"required\":false")]
+    [InlineData("\"expected\":\"Allow\"", "\"expected\":\"Deny\",\"expected\":\"Allow\"")]
+    [InlineData("\"project\":\"CORE\"", "\"project\":\"OPS\",\"project\":\"CORE\"")]
+    public async Task RepeatedFieldsCannotReplaceASavedSuiteAsync(string field, string repeated)
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        using var admin = host.Client(host.OperatorToken);
+        const string url = "/api/suites";
+        const string json = """
+            {"name":"scope","version":0,"required":false,"cases":[{"agent":"reports",
+            "tool":"jira__read","arguments":{"project":"CORE","units":1.0000000000000001},
+            "expected":"Allow"}]}
+            """;
+        using var original = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        using var reply = await admin.PostAsync(url, original);
+        reply.EnsureSuccessStatusCode();
+        var before = await admin.GetStringAsync(url);
+        Assert.Contains("1.0000000000000001", before);
+        var invalid = json.Replace("\"version\":0", "\"version\":1").Replace(field, repeated);
+        using var content = new StringContent(invalid, System.Text.Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync(url, content)).StatusCode);
+        Assert.Equal(before, await admin.GetStringAsync(url));
+    }
 }
