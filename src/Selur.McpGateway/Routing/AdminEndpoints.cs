@@ -57,7 +57,7 @@ internal static class AdminEndpoints
             (IAuditAdministration admin) =>
                 admin.Changes().Select(ChangeResponse.From).ToArray());
         read.MapGet("/operators", (IAccountAdministration admin) => admin.Operators()
-            .Select(o => new OperatorRequest(o.Id.Value, o.Permission)));
+            .Select(o => new { Name = o.Id.Value, o.Permission, o.Registration }));
         read.MapPost("/preview", (PreviewRequest input, IAdministration admin) =>
         {
             var state = admin.Read();
@@ -80,16 +80,19 @@ internal static class AdminEndpoints
         var api = read.MapGroup("").RequireAuthorization(OperatorAccount.ADMIN);
         api.MapPost("/operators", (OperatorRequest input, IAccountAdministration admin) =>
             new TokenResponse(admin.Issue(new(new(input.Name), input.Permission))));
-        api.MapDelete("/operators/{name}", (string name, IAccountAdministration admin) =>
+        api.MapDelete("/operators/{name}",
+            (string name, string? registration, IAccountAdministration admin) =>
         {
-            admin.RevokeOperator(new(name));
+            admin.RevokeOperator(new(name),
+                registration == null ? null : new(registration));
             return Results.NoContent();
         });
         api.MapPost("/agents", (AgentRequest input, IAccountAdministration admin) =>
             new TokenResponse(admin.Create(new(input.Agent))));
-        api.MapDelete("/agents/{agent}", (string agent, IAccountAdministration admin) =>
+        api.MapDelete("/agents/{agent}",
+            (string agent, long? revision, IAccountAdministration admin) =>
         {
-            admin.Remove(new(agent));
+            admin.Remove(new(agent), revision);
             return Results.NoContent();
         });
         api.MapGet("/agents/{agent}/credentials",
@@ -189,9 +192,9 @@ internal static class AdminEndpoints
                 return Results.NoContent();
             });
         api.MapDelete("/services/{source}",
-            (string source, ICatalogAdministration admin) =>
+            (string source, long? revision, ICatalogAdministration admin) =>
         {
-            admin.Disconnect(new(source));
+            admin.Disconnect(new(source), revision);
             return Results.NoContent();
         });
         api.MapPost("/openapi/inspect", (string[] documents) =>

@@ -89,7 +89,8 @@ public sealed class CatalogAdministration : ICatalogAdministration
         _registry.Disable(source, disabled);
 
     /// <inheritdoc/>
-    public void Disconnect(SourceId source) => _registry.Disconnect(source);
+    public void Disconnect(SourceId source, long? revision = null) =>
+        _registry.Disconnect(source, revision);
 
     /// <inheritdoc/>
     public async Task<CatalogChange[]> CompareAsync(

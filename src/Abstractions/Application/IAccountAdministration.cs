@@ -23,7 +23,10 @@ public interface IAccountAdministration
     /// <param name="agent">
     /// The account to revoke.
     /// </param>
-    void Remove(AgentId agent);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Remove(AgentId agent, long? revision = null);
 
     /// <summary>
     /// Suspends or resumes an agent without changing its assignments.
@@ -55,7 +58,10 @@ public interface IAccountAdministration
     /// <param name="id">
     /// The operator identity.
     /// </param>
-    void RevokeOperator(OperatorId id);
+    /// <param name="registration">
+    /// The observed operator registration, if supplied.
+    /// </param>
+    void RevokeOperator(OperatorId id, RegistrationId? registration = null);
 
     /// <summary>
     /// Issues a one-time operator credential.
