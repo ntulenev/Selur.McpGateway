@@ -19,8 +19,9 @@ The console composes the directory and editor in the browser. The directory owns
 table helpers. Its resource, permission, audit and review modules render the relevant
 views. Audit search state belongs to the active history view so late responses cannot
 replace the current export. Account, service and policy editors share one dialog. Closing it
-clears the fields and submit handler before the next operation. Access rules and decisions
-are enforced again by the gateway.
+clears the fields and submit handler before the next operation. Token issuance defers
+in-page history navigation until dismissal. Sign-out still clears the editor immediately.
+The gateway enforces access rules and decisions on every request.
 
 The [sample editor](../src/Selur.McpGateway/wwwroot/policy-sample.js) tracks changes
 to the inputs within a single live or draft test. A response can update the form only
@@ -92,8 +93,13 @@ rules apply to MCP and REST. A write uses the dispatch correlation as its idempo
 lookup checks the original registration identity and the destination's declared retention window.
 Findings append evidence to the timeline and leave the underlying call outcome intact.
 
-A policy draft compares two domain snapshots. Publication checks revision, affected approvals and
-deadlines in the write transaction. The database commits the new policy and its change record together.
+A policy draft compares two domain snapshots. Applying an edit that leaves the target
+unchanged returns the original snapshot. The draft keeps only actual changes and their
+inverse edits. It rejects a comparison with no changes before replacing the active draft.
+An unused role can still change even when no agent gains or loses access.
+
+The writer checks the revision, affected approvals and deadlines inside the publication
+transaction. The database commits the new policy and its change record together.
 Active permission deadlines must round-trip exactly through Unix milliseconds. The same
 domain rule runs for role templates, comparisons and transactions. A reverse draft reuses
 the same validation path. Control history records output fields when available. Only a
@@ -131,6 +137,12 @@ interruption can cause duplicate delivery with the same event ID. See the
 | SEL007 | Handler dependencies are application interfaces or transport contracts, including local delegates, arrays and generics |
 | SEL008 | Public transport contract properties and fields cannot contain domain types, including nested records, collections and child namespaces |
 | SEL009 | Check delegate results, direct object returns in mapped lambdas and ASP.NET Core result payloads |
+| SEL010 | Require explicit Boolean decisions in transport contracts |
+
+SEL010 checks writable public `bool` properties named `Approve`, `Review` or `Enabled`
+in transport contracts, excluding types ending in `Response`. Use `[property: JsonRequired]`
+on a positional record parameter or a `required` property. A nullable Boolean can
+represent an omitted value when the operation supports that distinction.
 
 SEL009 follows anonymous members, array elements, collection expressions, values
 passed to implicit `Add` calls in collection initializers and the argument to

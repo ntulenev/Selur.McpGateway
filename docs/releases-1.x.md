@@ -1,6 +1,6 @@
 # Selur 1.x release notes
 
-[Latest patch](#11513--policy-suites-and-operator-dialogs) · [Operator guide](../README.md#backoffice)
+[Latest patch](#11514--explicit-decisions-and-credential-handover) · [Operator guide](../README.md#backoffice)
 
 Follow [backup and recovery](recovery.md) before upgrading. Keep the original application discriminator,
 database and key ring. Follow the [compatibility contract](compatibility.md) for host and client requirements.
@@ -501,3 +501,10 @@ namespaces. Regression coverage includes the previous storage representations.
 - Repeating the current agent or service suspension state preserves the directory revision, change history, active approvals and drafts. Stale revisions and missing targets still return HTTP 409.
 - Approval and credential identifiers now have distinct C# types. Stored proposals and HTTP responses retain their existing identifier format. SEL009 checks collection initializers and local lists for domain objects in route responses.
 - No database migration or configuration changes are required from 1.15.12. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
+
+## 1.15.14 · Explicit decisions and credential handover
+
+- [Administrative requests](compatibility.md#explicit-policy-decisions) require explicit `review`, `approve` and draft `enabled` values. Include `false` when turning off approval, rejecting a call or removing access. Missing decisions return HTTP 400. Roslyn rule SEL010 checks these contracts at build time.
+- The backoffice defers Back and Forward within the console while it issues or displays an agent, replacement or operator token. Copy the token and choose **Done** to continue. Leaving the page can still lose the token if you accept the browser warning or the browser suppresses it.
+- A draft with no changes returns HTTP 409 before it can invalidate approvals. Mixed drafts omit unchanged targets from the comparison, policy history and reverse draft.
+- No database migration or configuration changes are required from 1.15.13. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
