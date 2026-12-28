@@ -53,13 +53,20 @@ public sealed record PolicyDraft(
             throw new ArgumentException("Stage up to 32 distinct policy targets.");
         }
         var next = state;
+        var changed = ImmutableArray.CreateBuilder<PolicyEdit>();
         var inverse = ImmutableArray.CreateBuilder<PolicyEdit>();
         foreach (var edit in edits)
         {
             var applied = edit.Apply(next);
+            if (ReferenceEquals(applied.Directory, next))
+                continue;
+            changed.Add(edit);
             inverse.Insert(0, applied.Reverse);
             next = applied.Directory;
         }
+        // A stored policy can change even when no agent currently uses it.
+        if (changed.Count == 0)
+            throw new ConflictException("No policy changes. Choose a different setting.");
         var before = Access(state);
         var after = Access(next);
         var impacts = before.Keys.Union(after.Keys).Order(StringComparer.Ordinal)
@@ -74,8 +81,8 @@ public sealed record PolicyDraft(
                 .Concat(pending.Select(a => (DateTimeOffset?)a.Expires))
             .Where(t => t > state.AsOf).Append(state.AsOf
                 .AddMinutes(REVIEW_MINUTES)).Min()!.Value;
-        return new(state, next, edits, inverse.ToImmutable(), new(new(Guid.NewGuid()),
-            [.. edits.Select(e => e.Summary)],
+        return new(state, next, changed.ToImmutable(), inverse.ToImmutable(), new(new(Guid.NewGuid()),
+            [.. changed.Select(e => e.Summary)],
             [.. impacts], [.. pending.Select(p => p.Id)], until));
     }
 

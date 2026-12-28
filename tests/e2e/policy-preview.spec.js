@@ -165,3 +165,26 @@ for (const draft of [false, true]) {
     },
   );
 }
+
+test("an unchanged approval stays editable and does not offer publication", async ({
+  operator,
+}) => {
+  await openPolicy(operator);
+  const { page, click } = operator;
+  await click("Stage changes");
+  await page.getByLabel("Policy action").selectOption("Change approval");
+  await click("Continue");
+  const mode = page.getByLabel("Human approval");
+  await mode.selectOption("Off");
+  await click("Compare access");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("No policy changes");
+  await expect(mode).toBeEnabled();
+  await expect(
+    dialog.getByRole("button", { name: "Publish changes" }),
+  ).toHaveCount(0);
+  await mode.selectOption("Required");
+  await click("Compare access");
+  await expect(dialog).toContainText("Enable review/jira__transition");
+  await click("Cancel");
+});

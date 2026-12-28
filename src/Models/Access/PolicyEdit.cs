@@ -57,7 +57,8 @@ public sealed record PolicyEdit(
         Role == null ? $"review/{Tool!.Qualified}" : $"{Role.Value}/{Tool!.Qualified}";
 
     /// <summary>
-    /// Builds a new snapshot and the inverse of this edit.
+    /// Builds the proposed snapshot and inverse. An unchanged target returns
+    /// the original snapshot.
     /// </summary>
     /// <param name="state">
     /// The current immutable directory.
@@ -75,6 +76,8 @@ public sealed record PolicyEdit(
             }
             var old = state.Assignments.SingleOrDefault(a => a.Agent == member.Agent &&
                 a.Role == member.Role && a.Project == member.Project);
+            if (Enabled ? old != null && member.Expires == old.Expires : old == null)
+                return (state, this);
             var remaining = state.Assignments.Where(a => a != old).ToImmutableArray();
             return (state with
             {
@@ -95,23 +98,30 @@ public sealed record PolicyEdit(
             {
                 throw new ConflictException("This operation always requires review.");
             }
+            if (tool.Review == Enabled)
+                return (state, this);
             var updated = tool with { Review = Enabled };
             return (state with
             {
                 Tools = state.Tools.Replace(tool, updated),
                 Grants = [.. state.Grants.Select(g => g.Tool.Id == tool.Id ?
                     new Grant(g.Role, updated,
-                        g.Rules) { Expires = g.Expires, Origin = g.Origin } : g)]
+                        g.Rules) { Expires = g.Expires, Origin = g.Origin, Version = g.Version } : g)]
             }, this with { Enabled = tool.Review });
         }
         var existing = state.Grants.SingleOrDefault(g =>
             g.Role == Role && g.Tool.Id == Tool);
+        if (!Enabled && existing == null)
+            return (state, this);
         var grants = state.Grants.Where(g => g != existing).ToImmutableArray();
         if (Enabled)
         {
-            grants = grants.Add(new Grant(Role, tool,
-                Rules)
-            { Expires = Expires, Origin = Origin });
+            var replacement = new Grant(Role, tool, Rules) { Expires = Expires, Origin = Origin };
+            if (existing != null && existing.Expires == Expires &&
+                (Origin == null || Origin == existing.Origin) &&
+                ParameterRule.Equivalent(existing.Rules, Rules))
+                return (state, this);
+            grants = grants.Add(replacement);
         }
         return (state with { Grants = grants }, this with
         {

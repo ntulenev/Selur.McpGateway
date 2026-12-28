@@ -146,7 +146,12 @@ public sealed class PermissionRuleTests
         var state = new DirectorySnapshot([agent], [], [tool],
             [new(agent, role, new("global"))], [old]);
         var change = new PolicyEdit(null, tool.Id, role, [new(status, ["Open", "Done"])], null, true);
-        var draft = PolicyDraft.Create(state, [change], []);
+        Assert.Throws<ConflictException>(() => PolicyDraft.Create(state, [change], []));
+        var unused = new PolicyEdit(new(agent, new("unused"), new("global")), null, null, [], null, true);
+        var draft = PolicyDraft.Create(state, [change, unused], []);
+        Assert.Equal(unused, Assert.Single(draft.Edits));
+        Assert.Single(draft.Inverse);
+        Assert.Same(old, Assert.Single(draft.After.Grants));
         Assert.True(ParameterRule.Covers(change.Rules, old.Rules));
         Assert.True(ParameterRule.Covers(old.Rules, change.Rules));
         foreach (var value in new[] { "Open", "Done", "Other" })

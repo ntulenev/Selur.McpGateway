@@ -136,4 +136,74 @@ public sealed class DraftTests
         (await admin.PostAsync($"{url}/{draft.Id}/publish", null)).EnsureSuccessStatusCode();
         Assert.Empty(host.Admin.Read().Assignments);
     }
+
+    [Fact]
+    public async Task RepeatedControlsCannotExpireReviewsOrReplaceStagedWorkAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        host.Admin.Review(new(new("jira"), new("read")), true);
+        await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Contains("Approval required", await GatewayTests.ReadAsync(client, "jira"));
+        var approval = Assert.Single(host.Reviews.Waiting(false));
+        var state = host.Admin.Read();
+        var history = host.Audit.Changes();
+        var editor = host.Resolve<IPolicyEditor>();
+        var draft = editor.Stage(state.Revision,
+            [new(new(new("reports"), new("other"), new("OPS")), null, null, [], null, true)]);
+        using var admin = host.Client(host.OperatorToken);
+        var control = new { source = "jira", tool = "read", review = true };
+        var edits = new[] { new { kind = "review", enabled = true, review = control } };
+        var request = new { state.Revision, edits };
+        using var same = await admin.PostAsJsonAsync("/api/drafts", request);
+        Assert.Equal(HttpStatusCode.Conflict, same.StatusCode);
+        Assert.Contains("No policy changes", await same.Content.ReadAsStringAsync());
+        Assert.Equal(approval.Id, Assert.Single(host.Reviews.Waiting(false)).Id);
+        host.Reviews.Decide(approval.Id, true, "Verified");
+        using var again = await admin.PostAsJsonAsync("/api/drafts", request);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal("Approved", Assert.Single(host.Reviews.Approvals()).Status);
+        Assert.Equal(state.Revision, host.Admin.Read().Revision);
+        Assert.Equal(history.ToArray(), host.Audit.Changes().ToArray());
+        editor.Publish(draft.Id);
+        Assert.Equal(state.Revision + 1, host.Admin.Read().Revision);
+    }
+
+    [Fact]
+    public async Task MixedDraftWritesAndReversesOnlyChangedTargetsAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        await host.RegisterAsync(jira);
+        var state = host.Admin.Read();
+        var member = Assert.Single(state.Assignments);
+        var grant = Assert.Single(state.Grants);
+        var editor = host.Resolve<IPolicyEditor>();
+        var unused = new PolicyEdit(member with { Role = new("unused") }, null, null, [], null, true);
+        var preview = editor.Stage(state.Revision, [
+            new(member, null, null, [], null, true),
+            new(null, grant.Tool.Id, grant.Role, grant.Rules, null, true),
+            new(null, grant.Tool.Id, null, [], null, false),
+            new(member with { Project = new("absent") }, null, null, [], null, false),
+            new(null, grant.Tool.Id, new("absent"), [], null, false),
+            unused]);
+        Assert.Empty(preview.Impact);
+        Assert.Equal(unused.Summary, Assert.Single(preview.Changes));
+        editor.Publish(preview.Id);
+        var current = host.Admin.Read();
+        Assert.Equal(state.Revision + 1, current.Revision);
+        Assert.Contains(current.Assignments, a => a.Version == member.Version);
+        Assert.Equal(grant.Version, Assert.Single(current.Grants).Version);
+        var revision = Assert.Single(editor.History(new(Revision: current.Revision)));
+        Assert.Equal(unused.Key, Assert.Single(revision.Changes).After.Edit.Key);
+        var reverse = editor.Reverse(preview.Id);
+        Assert.Single(reverse.Changes);
+        editor.Publish(reverse.Id);
+        Assert.Equal(member.Version, Assert.Single(host.Admin.Read().Assignments).Version);
+    }
 }
