@@ -27,5 +27,9 @@ internal static class PolicyJsonReader
     }
 
     private static readonly JsonSerializerOptions _format =
-        new(JsonSerializerDefaults.Web) { AllowDuplicateProperties = false };
+        new(JsonSerializerDefaults.Web)
+        {
+            AllowDuplicateProperties = false,
+            RespectRequiredConstructorParameters = true
+        };
 }
