@@ -54,12 +54,12 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
     }
   }
 
-  cancel.onclick = () => dialog.close();
+  // Reset synchronously. A queued close event can belong to a previous
+  // dialog and must never invalidate a request the user has just started.
+  cancel.onclick = reset;
   dialog.oncancel = (event) => {
-    if (submit.disabled) event.preventDefault();
-  };
-  dialog.onclose = () => {
-    if (!dialog.open) reset();
+    event.preventDefault();
+    if (!submit.disabled) reset();
   };
 
   function show(title, action, execute, danger = false) {
@@ -79,7 +79,7 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
       error.textContent = "";
       try {
         const keepOpen = await execute(Object.fromEntries(new FormData(form)));
-        if (ticket === generation && !keepOpen) dialog.close();
+        if (ticket === generation && !keepOpen) reset();
       } catch (problem) {
         if (ticket === generation) error.textContent = problem.message;
       } finally {
