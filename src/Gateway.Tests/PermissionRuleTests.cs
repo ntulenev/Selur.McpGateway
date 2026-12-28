@@ -210,7 +210,9 @@ public sealed class PermissionRuleTests
         using var admin = host.Client(host.OperatorToken);
         var grant = new
         {
-            role = "reporting", source = "jira", tool = "read",
+            role = "reporting",
+            source = "jira",
+            tool = "read",
             rules = new[] { new { name = "count", values = new[] { "1" } } }
         };
         var revision = host.Admin.Read().Revision;
