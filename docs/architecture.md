@@ -78,6 +78,15 @@ connection setup and the short SQLite transaction. Readers use deferred transact
 exchange runs after the dispatch reservation has committed and released the lock. A busy service cannot
 hold the writer while it waits on the network.
 
+Stores use `IStorageTransaction` to materialize query results and apply mutations within the same
+transaction. `SqliteSession` owns the connection for store operations. During startup and calls to
+the public `IRegistryWriter.Write` API it borrows the caller's transaction. The caller then disposes
+the transaction and connection. The unit suite supplies rows and affected counts in memory.
+The integration suite checks SQL, migrations and rollback against SQLite.
+
+The host supplies the same `TimeProvider` to catalog polling, webhook delivery and audit retention.
+Worker tests advance individual delays explicitly to check retries and cancellation.
+
 ## Durable state and trust
 
 The SQLite schema is upgraded transactionally at startup using `PRAGMA user_version`. Unversioned v0.2.1 installations retain their data. Unsupported newer schemas stop startup. Unique keys distinguish accounts, assignments, grants and source-local tool names. Deleting an agent cascades to its assignments. Losing a tool definition cascades to its grants. Updating a grant verifies the current schema in the same transaction. Credentials and catalog changes commit together after successful discovery.

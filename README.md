@@ -408,7 +408,7 @@ This release supports a single self-hosted instance, manually provisioned bearer
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
 including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot)
-and the [1.15.18 unit coverage changes](docs/releases-1.x.md#11518--unit-coverage-across-all-layers).
+and the [1.15.19 Persistence and Host tests](docs/releases-1.x.md#11519--persistence-and-host-coverage).
 When upgrading, replace the entire published folder so the backoffice loads all browser modules.
 Check the version in the sidebar or request `/version`.
 
@@ -439,7 +439,7 @@ dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
 ./build/Test-Clean.ps1
 npm ci
-./build/Test-Pilot.ps1 -FromVersion v1.15.17
+./build/Test-Pilot.ps1 -FromVersion v1.15.18
 ./demo/Start-Demo.ps1
 npm test
 npx playwright install chromium
@@ -448,7 +448,7 @@ npm run test:e2e
 ```
 
 Use Node.js 24 to match CI. The upgrade drill needs the previous tag in the local Git checkout.
-Fetch it with `git fetch origin tag v1.15.17` if needed. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
+Fetch it with `git fetch origin tag v1.15.18` if needed. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
 
 ### Test coverage
 
@@ -463,9 +463,10 @@ dotnet test src/Gateway.Integration.Tests -c Release --no-build
 
 The [unit project](src/Gateway.Unit.Tests) tests all six runtime assemblies with in-memory
 dependencies and static examples. It exercises host registration and request delegates without
-starting a listener. Persistence unit tests check stored formats, validation, transaction inputs
-and failure handling without opening SQLite. The [integration project](src/Gateway.Integration.Tests)
-executes SQL and checks migrations, loopback HTTP, host restarts and latency.
+starting a listener. Worker tests advance a controlled clock. Persistence tests supply rows and
+affected counts in memory to verify mappings, transaction decisions and failure handling.
+The [integration project](src/Gateway.Integration.Tests) executes SQL against SQLite and checks
+migrations, rollback, loopback HTTP, host restarts and latency.
 
 | Metric | CI minimum |
 | --- | ---: |
@@ -473,10 +474,11 @@ executes SQL and checks migrations, loopback HTTP, host restarts and latency.
 | Models unit lines | 98% |
 | Logic unit lines | 98% |
 | Transport unit lines | 95% |
-| Persistence unit lines | 20% |
-| Host unit lines | 85% |
-| Persistence lines covered by either suite | 95% |
-| Branches covered by either suite across all six runtime assemblies | 87% |
+| Persistence unit lines | 93% |
+| Host unit lines | 95% |
+| Unit branches across all six runtime assemblies | 83% |
+| Persistence lines covered by either suite | 97% |
+| Branches covered by either suite across all six runtime assemblies | 88% |
 
 [Coverage.ps1](build/Coverage.ps1) restores pinned local tools and runs each .NET suite once.
 It merges hits from both runs before evaluating the combined branch rate. The demo, build analyzers,
