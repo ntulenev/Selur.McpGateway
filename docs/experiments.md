@@ -54,7 +54,7 @@ This is a local baseline. It does not predict production throughput, concurrent 
 
 ```powershell
 dotnet test src -c Release
-dotnet test src/Gateway.Tests -c Release --no-build --filter Category=Measurement --logger "console;verbosity=detailed"
+dotnet test src/Gateway.Integration.Tests -c Release --no-build --filter Category=Measurement --logger "console;verbosity=detailed"
 npm ci
 npm test
 npx playwright install chromium
@@ -62,4 +62,4 @@ dotnet publish src/Selur.McpGateway -c Release -o artifacts/publish
 npm run test:e2e
 ```
 
-The [gateway integration tests](../src/Gateway.Tests/GatewayTests.cs), [credential checks](../src/Gateway.Tests/CredentialTests.cs), [measurement harness](../src/Gateway.Tests/LatencyTests.cs) and [browser test](../tests/e2e/console.spec.js) contain the assertions and fixtures.
+The [gateway integration tests](../src/Gateway.Integration.Tests/GatewayTests.cs), [credential checks](../src/Gateway.Integration.Tests/CredentialTests.cs), [measurement harness](../src/Gateway.Integration.Tests/LatencyTests.cs) and [browser test](../tests/e2e/console.spec.js) contain the assertions and fixtures.

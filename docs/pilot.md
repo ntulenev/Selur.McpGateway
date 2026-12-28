@@ -21,7 +21,7 @@ a populated installation of the selected baseline into a fresh directory, upgrad
 verifies an authenticated read and
 issues 50 reads and 50 writes through four concurrent clients. It restores an untouched copy into a third
 directory and verifies a read with the original binary. The default baseline is v0.2.1. This uses the same service identity and application
-discriminator. A separate [restore drill](../src/Gateway.Tests/RecoveryTests.cs) moves the key ring too.
+discriminator. A separate [restore drill](../src/Gateway.Integration.Tests/RecoveryTests.cs) moves the key ring too.
 
 ## Windows baseline before release candidate testing
 
@@ -91,7 +91,7 @@ to check the upgrade from the previous patch.
 ```powershell
 ./demo/Start-Demo.ps1
 ./build/Test-Pilot.ps1 -FromVersion v1.15.15
-dotnet test src/Gateway.Tests -c Release --filter Category=Measurement --logger "console;verbosity=detailed"
+dotnet test src/Gateway.Integration.Tests -c Release --filter Category=Measurement --logger "console;verbosity=detailed"
 ```
 
 Check for 100 calls with zero errors and authenticated reads after both upgrade and rollback.

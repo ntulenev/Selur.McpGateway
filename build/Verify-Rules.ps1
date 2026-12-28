@@ -320,7 +320,7 @@ internal static class LeakingRoute
     }
 }
 "@
-foreach ($project in 'src/Selur.McpGateway', 'src/Gateway.Tests') {
+foreach ($project in 'src/Selur.McpGateway', 'src/Gateway.Integration.Tests') {
     $directory = Join-Path $root $project
     $path = Join-Path $directory "Probe_$([guid]::NewGuid().ToString('N')).cs"
     $childPath = Join-Path $directory "Child_$([guid]::NewGuid().ToString('N')).cs"
