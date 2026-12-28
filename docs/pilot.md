@@ -17,9 +17,10 @@ Follow the [README example](../README.md#try-the-agent-demo) to run all four pro
 ## Upgrade and rollback
 
 The [pilot](../tests/pilot.mjs) starts a loopback MCP server with independent random credentials, restores
-a populated v0.2.1 installation into a fresh directory, upgrades it, verifies an authenticated read and
+a populated installation of the selected baseline into a fresh directory, upgrades it,
+verifies an authenticated read and
 issues 50 reads and 50 writes through four concurrent clients. It restores an untouched copy into a third
-directory and verifies a read with the v0.2.1 binary. This uses the same service identity and application
+directory and verifies a read with the original binary. The default baseline is v0.2.1. This uses the same service identity and application
 discriminator. A separate [restore drill](../src/Gateway.Tests/RecoveryTests.cs) moves the key ring too.
 
 ## Windows baseline before release candidate testing
@@ -84,13 +85,18 @@ the reference host only.
 ## Repeat the checks
 
 For the standalone pilot, use PowerShell 7.4 or newer and .NET 10. For the upgrade drill, also
-install Node.js and fetch the baseline Git tag. From the repository root run
+use Node.js 24 and fetch the baseline Git tag. Run these commands from the repository root
+to check the upgrade from the previous patch.
 
 ```powershell
 ./demo/Start-Demo.ps1
-./build/Test-Pilot.ps1 -FromVersion v1.15.0
+./build/Test-Pilot.ps1 -FromVersion v1.15.11
 dotnet test src/Gateway.Tests -c Release --filter Category=Measurement --logger "console;verbosity=detailed"
 ```
+
+Check for 100 calls with zero errors and authenticated reads after both upgrade and rollback.
+To exercise the original 1.x baseline, repeat with `-FromVersion v1.0.0`. Keep historical
+timings separate from current results. The servers and policy use disposable test data.
 
 The historical client probe is available separately by adding `-Selkie ../Selkie` to Test-Pilot.ps1.
 That optional probe needs Codex CLI on PATH. It creates a temporary local Codex home and uses

@@ -1,5 +1,9 @@
 # Experiments and outcomes · Selur v0.1.0
 
+These measurements describe the original v0.1.0 experiment. Use the
+[current pilot instructions](pilot.md#repeat-the-checks) to test a new build.
+The commands below exercise the fixtures in your checkout.
+
 ## Question
 
 Can reporting and development clients share one MCP endpoint while keeping service credentials separate, hiding unapproved tools and enforcing project and argument restrictions before any downstream HTTP request?

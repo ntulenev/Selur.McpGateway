@@ -8,7 +8,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Try the agent demo](#try-the-agent-demo) · [Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Request flow](#how-selur-handles-requests) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
+[Current release](docs/releases-1.x.md#11512--concurrent-edits-and-preview-accuracy) · [Try the agent demo](#try-the-agent-demo) · [Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Request flow](#how-selur-handles-requests) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
 
 ## Try the agent demo
 
@@ -64,7 +64,7 @@ Open `/` and sign in with the operator token. The examples below use synthetic d
 | Screen | What you can manage |
 | --- | --- |
 | [![Effective access for release-bot in APP and CORE](docs/backoffice/effective-access.png)](docs/backoffice/effective-access.png) | **Effective access** shows which tools each role grants in each project and which argument values are allowed. For example, `release-bot` can change issue status in `APP` but can only read issues in `CORE`. [View the mobile layout](docs/backoffice/mobile-preview.png). |
-| [![Connected services and tool catalog with a closed publishing tool](docs/backoffice/services.png)](docs/backoffice/services.png) | **Services** lets you connect MCP servers, refresh their catalogs and rotate service keys. **Monitor** schedules optional comparisons. **Rediscover** shows affected roles and policy tests and checks the catalog again before applying changes. Administrators can [import an OpenAPI operation](#import-an-openapi-operation) and preview affected grants. Filter by source or search descriptions and roles. A tool marked **Closed** has no grants. Select **Grant access** to approve it for a role. |
+| [![Connected services and tool catalog with a closed publishing tool](docs/backoffice/services.png)](docs/backoffice/services.png) | **Services** lets you connect MCP servers, refresh their catalogs and rotate service keys. **Monitor** schedules [optional comparisons](#schedule-catalog-checks). **Rediscover** shows affected roles and policy tests and checks the catalog again before applying changes. Administrators can [import an OpenAPI operation](#import-an-openapi-operation) and preview affected grants. Filter by source or search descriptions and roles. A tool marked **Closed** has no grants. Select **Grant access** to approve it for a role. |
 | [![Development assignments and grants with permitted input values](docs/backoffice/access.png)](docs/backoffice/access.png) | **Access** lets you assign or revoke roles and edit or remove tool grants. Filter by role to review affected agents alongside their permissions. Save synthetic examples under **Policy tests**. Use **Review access** to inspect observed use and stage withdrawals or earlier expiry. **Stage changes** compares drafts against live policy. Test a sample to see whether each policy allows the call, denies it or requires review. Required tests apply to drafts and reversals. Immediate edits check the revision you opened. If another operator changed the policy, compare your unsaved inputs with the latest settings before reopening the editor. |
 | [![Peer review of a submitted permission](docs/backoffice/change-requests.png)](docs/backoffice/change-requests.png) | **Change requests** shows the submitted edits, affected projects, policy tests and approval deadline. Review the live comparison before publishing. |
 | [![Inspecting a broadened grant](docs/backoffice/role-comparison.png)](docs/backoffice/role-comparison.png) | **Role comparison** shows what changed since a role was pinned. Select individual corrections or record an exception with a review deadline. |
@@ -111,10 +111,10 @@ run the [offline demo](#try-the-agent-demo). It uses a separate temporary databa
 
 ## Named operators
 
-Use **Operators** to issue an individual one-time bearer credential. Administrators manage the gateway.
+Use **Operators** to issue a personal bearer credential. Copy it when it appears. Selur shows it only once. Administrators manage the gateway.
 Reviewers can inspect records and decide tool-call approvals. Only named administrators can
 share and sign off on policy proposals. Direct changes remain available to administrators. ReadOnly operators can inspect records. Revocation applies
-on the next request. The change log records the operator, action and target with each committed edit.
+on the next request. The change log identifies the operator, action and target for each directory revision. Monitoring schedules and saved tests have separate lifecycles.
 
 Migrate from the shared bootstrap token by creating an administrator and testing that login in another
 browser. Then set `Operator__BootstrapEnabled=false`, remove `Operator__Token` and restart. For recovery,
@@ -252,6 +252,16 @@ fetches the catalog again and records the last successful discovery time.
 
 For MCP services, the console separates **Rediscover** from **Rotate key**. Both fetch the catalog before committing a change. Failed discovery leaves the previous registration intact. An unchanged schema keeps its grants. Agent tokens are independent of service key rotation. Refresh the catalog after upstream changes.
 
+### Schedule catalog checks
+
+Open **Services → Monitor** for an MCP service. Enter 5–1440 minutes, or 0 to turn checks
+off. A check compares the remote catalog with the registered version. It does not publish
+changes or call a tool. Use **Rediscover** to review and apply differences.
+
+If another administrator changes the interval while the form is open, close it and reopen
+**Monitor** before saving. If the directory changed, refresh **Services** first.
+[API clients](docs/compatibility.md#concurrent-edits) can send the same preconditions.
+
 ### Temporary permissions and preview
 
 Review exact grant values as JSON arrays. `["Open or Done"]` allows one literal.
@@ -261,13 +271,19 @@ every value permitted by the tool schema. Duplicate choices count once.
 Roles and tool grants accept independent UTC deadlines with millisecond precision.
 Selur rejects deadlines with finer precision. At the deadline the permission expires, even in a
 connected session. Use **Access → Test access** to check an agent, tool and JSON arguments against the current
-rules without dispatch. The result names one complete matching role. Additional review and capacity limits
-apply at execution. The catalog flags unsupported schemas. Supported scalar constraints include exact type,
+rules without dispatch. The result shows **Allow**, **Deny** or **Require review**.
+For a matching grant it names the role and project. A simulation neither grants an approval
+nor reserves capacity. The catalog flags unsupported schemas. Supported scalar constraints include exact type,
 enumerated values, numeric bounds and string length. Unsupported constraints keep a tool closed.
 
-For numeric test arguments, use a browser that supports JSON source text in the
-`JSON.parse` reviver and `JSON.rawJSON`. Selur preserves the original number when conversion
-could change it. Browsers without these capabilities show an error for numeric input.
+**Test access** and **Test sample** send the original JSON arguments to Selur. Duplicate
+properties are rejected. Editing the agent, tool or arguments clears the previous result
+and error. Run the check again for the new inputs. For example, after a successful check
+for `CORE`, change the project to one outside the agent's assignments and confirm **Deny**.
+
+When editing saved **Policy tests** with numeric arguments, use a browser that supports
+JSON source text in the `JSON.parse` reviver and `JSON.rawJSON`. This preserves exact
+numbers when reopening and saving a suite.
 
 Use **Stage changes → Add change** to combine edits started in the editor. Only supported
 tools appear in the grant selector. Review and publish imported grants and baseline
@@ -328,6 +344,9 @@ console link requires sign-in. Check **Metrics → Notification delivery** for f
 Use **Agents → Budget** for a rolling minute of permitted dispatches. **Services → Capacity** caps concurrent
 dispatches to that destination. Both show current usage when refreshed. Zero disables a limit. Excess calls
 return a retry interval without using a pending approval or opening a downstream connection.
+Saving the current limit again preserves approvals, staged drafts and change history.
+A different limit advances the directory revision. Review outstanding approvals before
+changing limits.
 
 ### Response controls
 
@@ -349,6 +368,7 @@ a write ran without returning a result. Check the source before retrying.
 | `Storage__ApplicationName` | Host default | Stable application discriminator for decrypting stored keys after relocation. |
 | `Storage__RetentionDays` | `0` | Keep all history. A positive value up to 36500 purges older resolved entries daily. |
 | `Downstream__Timeout` | `00:00:15` | Timeout for downstream setup and execution, up to one minute. |
+| `Notifications__Endpoint` | Unset | Optional webhook receiver. Use HTTPS or loopback HTTP without credentials, a query or a fragment. |
 | `AllowedHosts` | Loopback hostnames | Set explicitly for the hostname used by operators and clients. |
 | `ASPNETCORE_URLS` | Host default | Kestrel listener addresses. Configure a certificate for HTTPS. |
 
@@ -370,16 +390,15 @@ This release supports a single self-hosted instance, manually provisioned bearer
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
 including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot)
-and the [1.15.2 through 1.15.11 fixes](docs/releases-1.x.md#1152--grant-editing-and-write-reconciliation).
+and the [1.15.12 maintenance changes](docs/releases-1.x.md#11512--concurrent-edits-and-preview-accuracy).
 When upgrading, replace the entire published folder so the backoffice loads all browser modules.
 Check the version in the sidebar or request `/version`.
 
 ## Feature roadmap
 
 The [proposed 1.16.0–1.20.0 roadmap](docs/roadmap-after-1.15.md) focuses on limiting access for
-one task. Start by checking the inventory a client received. Then preview a subset of the
-agent's permissions, issue a short-lived token, limit its dispatches and review replacements
-when the underlying policy changes.
+one task. Client inventory checks, task profiles, short-lived task tokens, task limits and
+reviewed replacements remain proposals. The current 1.15 series is in maintenance.
 
 The [1.11.0–1.15.0 roadmap](docs/roadmap-after-1.10.md) covers the delivered change history,
 saved proposals, peer review, MCP templates and role comparison workflows.
@@ -396,13 +415,13 @@ See [architecture and build rules](docs/architecture.md), [experiments and outco
 
 ```powershell
 dotnet restore src
-dotnet build src --no-restore
-dotnet test src -c Release --no-restore
+dotnet build src -c Release --no-restore
+dotnet test src -c Release --no-build
 dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
 ./build/Test-Clean.ps1
 npm ci
-./build/Test-Pilot.ps1 -FromVersion v1.15.10
+./build/Test-Pilot.ps1 -FromVersion v1.15.11
 ./demo/Start-Demo.ps1
 npm test
 npx playwright install chromium
@@ -410,7 +429,8 @@ dotnet publish src/Selur.McpGateway -c Release -o artifacts/publish
 npm run test:e2e
 ```
 
-Node.js runs the browser tests, JavaScript checks and upgrade drill. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
+Use Node.js 24 to match CI. The upgrade drill needs the previous tag in the local Git checkout.
+Fetch it with `git fetch origin tag v1.15.11` if needed. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
 
 To refresh the screenshots after publishing, run `npx playwright test guide.spec.js`. The [guide test](tests/e2e/guide.spec.js) supplies synthetic directory and audit responses to the published UI. Review the PNGs in `artifacts/backoffice/` before copying them into `docs/backoffice/`.
 

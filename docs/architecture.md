@@ -22,6 +22,11 @@ replace the current export. Account, service and policy editors share one dialog
 clears the fields and submit handler before the next operation. Access rules and decisions
 are enforced again by the gateway.
 
+The [sample editor](../src/Selur.McpGateway/wwwroot/policy-sample.js) tracks changes
+to the inputs within a single live or draft test. A response can update the form only
+while both the dialog and submitted inputs are current. The agent inspector clears its
+details on dismissal so a queued close event cannot erase a newly opened agent.
+
 ## HTTP and storage compatibility
 
 The operator routes map domain values to explicit transport records. The API preserves
@@ -124,14 +129,16 @@ interruption can cause duplicate delivery with the same event ID. See the
 | SEL008 | Public transport contract properties and fields cannot contain domain types, including nested records, collections and child namespaces |
 | SEL009 | Check delegate results, direct object returns in mapped lambdas and ASP.NET Core result payloads |
 
-The response check follows type arguments, arrays and anonymous object members. For local
-`object` and `Delegate` variables initialized in a block, it follows the initializer when
-data flow shows no subsequent write in that block. The check follows the returned
-values of synchronous and async mapped lambdas, including conditional, switch and
-null-coalescing expressions. Reading a model in the condition alone is safe.
-Reassigned variables, values erased
-across method boundaries and custom untyped result implementations still need review. JSON compatibility tests cover the access report, usage, metrics and policy
-identifiers.
+SEL009 follows anonymous members, array elements, collection expressions and the
+argument to `Task.FromResult` or `ValueTask.FromResult`. It checks return values in
+synchronous and async mapped lambdas, including the branches of conditional, switch
+and null-coalescing expressions. Reading a model to compute a scalar is allowed.
+
+For local object, delegate, anonymous, array and task variables, the check follows
+the initializer when data flow shows no subsequent write in the block. Reassigned
+variables, custom untyped results and values erased across arbitrary method calls
+still need review. JSON compatibility tests cover access reports, usage, metrics and
+policy identifiers.
 
 `build/Verify-Rules.ps1` inserts temporary source files and checks compiler diagnostics. Run it separately from normal compilation. Supply `-MSBuild` with the full path to Visual Studio MSBuild to repeat the checks there.
 
@@ -178,6 +185,17 @@ These query parameters are optional for existing clients. Omitting them leaves
 the operation vulnerable to changes made under the same name. On HTTP 409, load
 the current record and ask for confirmation again. Removing a missing agent or
 service also returns HTTP 409 and leaves the revision and history unchanged.
+
+The writer checks a limit's stored value after validating the revision and target.
+An identical budget or capacity skips the update and change record. This preserves
+the validity of pending approvals and drafts.
+
+Scheduling is independent of policy changes. The schedule editor also sends
+`expectedMinutes` from the monitor response. Inside a single SQLite write transaction,
+the catalog store checks the directory revision, the MCP registration and the original
+interval. A missing schedule means zero minutes. An unchanged interval preserves the
+worker's due time and any active check. Worker observations never change the interval.
+See the [request example](compatibility.md#concurrent-edits).
 
 ## Releases
 
