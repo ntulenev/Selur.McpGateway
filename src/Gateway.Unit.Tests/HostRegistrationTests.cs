@@ -143,6 +143,19 @@ public sealed class HostRegistrationTests
         Assert.Null(actor.Registration);
     }
 
+    [Fact]
+    public void KeyRingUsesTheConfiguredAbsoluteDirectory()
+    {
+        var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        using var provider = Configure("Storage:KeyRing", path).BuildServiceProvider();
+        var options = provider.GetRequiredService<IOptions<Microsoft.AspNetCore.DataProtection
+            .KeyManagement.KeyManagementOptions>>();
+        var repository = Assert.IsType<Microsoft.AspNetCore.DataProtection.Repositories
+            .FileSystemXmlRepository>(options.Value.XmlRepository);
+        Assert.Equal(path, repository.Directory.FullName);
+        Assert.False(Directory.Exists(path));
+    }
+
     private static IServiceCollection Configure(string? key = null, string? value = null)
     {
         var values = new Dictionary<string, string?> { ["Operator:Token"] = BOOTSTRAP };

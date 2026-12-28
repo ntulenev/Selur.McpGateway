@@ -23,6 +23,9 @@ internal sealed class WebhookWorker : BackgroundService
     /// <param name="clients">
     /// The dedicated HTTP client factory.
     /// </param>
+    /// <param name="clock">
+    /// Schedules the next queue poll after idle or failed delivery.
+    /// </param>
     /// <param name="logger">
     /// Receives failures without addresses or request content.
     /// </param>
@@ -30,12 +33,14 @@ internal sealed class WebhookWorker : BackgroundService
         INotificationQueue queue,
         IOptions<NotificationOptions> options,
         IHttpClientFactory clients,
+        TimeProvider clock,
         ILogger<WebhookWorker> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(options);
         _queue = queue ?? throw new ArgumentNullException(nameof(queue));
         _clients = clients ?? throw new ArgumentNullException(nameof(clients));
+        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _endpoint = options.Value.Endpoint;
         _logger = logger;
     }
@@ -65,7 +70,7 @@ internal sealed class WebhookWorker : BackgroundService
                     "Notification delivery interrupted." +
                     " Check receiver and queue availability.");
             }
-            await Task.Delay(_pollInterval, stoppingToken).ConfigureAwait(false);
+            await Task.Delay(_pollInterval, _clock, stoppingToken).ConfigureAwait(false);
         }
     }
 
@@ -99,6 +104,7 @@ internal sealed class WebhookWorker : BackgroundService
     private static readonly TimeSpan _pollInterval = TimeSpan.FromSeconds(1);
     private readonly INotificationQueue _queue;
     private readonly IHttpClientFactory _clients;
+    private readonly TimeProvider _clock;
     private readonly string? _endpoint;
     private readonly ILogger<WebhookWorker> _logger;
 }

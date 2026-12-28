@@ -48,7 +48,7 @@ public sealed class HostWorkerTests
         using var worker = new WebhookWorker(queue.Object, Options.Create(new NotificationOptions
         {
             Endpoint = endpoint
-        }), clients.Object, loggers.CreateLogger<WebhookWorker>());
+        }), clients.Object, new TestClock(), loggers.CreateLogger<WebhookWorker>());
 
         await RunUntilAsync(worker, nextPoll.Task);
         clients.Verify(c => c.CreateClient(WebhookWorker.CLIENT), Times.Once);
