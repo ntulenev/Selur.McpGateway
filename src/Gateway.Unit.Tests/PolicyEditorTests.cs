@@ -129,6 +129,39 @@ public sealed class PolicyEditorTests
         Assert.StartsWith("Gains", Assert.Single(preview.Impact));
     }
 
+    [Fact]
+    public void ProposalNamesAreValidatedBeforeTheStoreReceivesAnEdit()
+    {
+        using var editor = Create();
+        var id = new ProposalId(Guid.NewGuid());
+        Assert.Throws<ArgumentException>(() => editor.Rename(id, 4, "bad\nname"));
+        _proposals.VerifyNoOtherCalls();
+        editor.Rename(id, 4, "  Review scope ");
+        editor.Discard(id, 5);
+        _proposals.Verify(p => p.Rename(id, 4, "Review scope"), Times.Once);
+        _proposals.Verify(p => p.Discard(id, 5), Times.Once);
+    }
+
+    [Fact]
+    public void PinAndExceptionUseTheObservedBaselineVersionAndHistoryFilters()
+    {
+        using var editor = Create();
+        var version = new BaselineVersion("core", 3, "reader", "alice", 7);
+        _baselines.Setup(s => s.Baselines()).Returns([version]);
+        var original = Assert.Single(editor.Baselines());
+        var next = RoleBaseline.Pin(_case.Workspace(), "core", 4, _case.Role, "bob");
+        _baselines.Setup(s => s.Pin("core", _case.Role, 7, 3)).Returns(next);
+        var updated = editor.Pin(original.Name, new(original.Role), original.Revision, original.Version);
+        var until = _clock.Now.AddHours(1);
+        editor.Except(updated.Name, updated.Version, 8, _case.Revoke.Key, "Migration", until);
+        _baselines.Verify(s => s.Except("core", 4, 8, _case.Revoke.Key, "Migration", until));
+        var query = new HistoryQuery(12, null, original.Author, "bot", original.Role, _case.Name, "3");
+        _policy.Setup(s => s.History(query)).Returns([]);
+        Assert.Empty(editor.History(query));
+        _policy.Verify(s => s.History(new HistoryQuery(12, null, "alice", "bot", "reader",
+            "jira__move", "3")), Times.Once);
+    }
+
     private PolicyEditor Create() => new(_policy.Object, _reviews.Object, _reports.Object,
         _baselines.Object, _actor.Object, _clock, _proposals.Object);
 

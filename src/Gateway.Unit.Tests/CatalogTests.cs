@@ -151,6 +151,24 @@ public sealed class CatalogTests
             true, default));
     }
 
+    [Fact]
+    public void SchedulePreservesObservedIntervalAndAllServiceEditsCarryRevision()
+    {
+        var source = _case.Service.Id;
+        var observed = new CatalogStatus(15, 2, 1, true, [], 7);
+        _store.Setup(s => s.Monitor(source)).Returns(observed);
+        var status = _catalog.Monitor(source);
+        _catalog.Schedule(source, 60, status.Revision, status.Minutes);
+        _catalog.Capacity(source, 4, status.Revision);
+        _catalog.Disable(source, true, status.Revision);
+        _catalog.Disconnect(source, status.Revision);
+        _store.Verify(s => s.Schedule(source, 60, 7, 15), Times.Once);
+        _store.Verify(s => s.Capacity(source, 4, 7), Times.Once);
+        _store.Verify(s => s.Disable(source, true, 7), Times.Once);
+        _store.Verify(s => s.Disconnect(source, 7), Times.Once);
+        _server.VerifyNoOtherCalls();
+    }
+
     private void Discover(ImmutableArray<ToolDefinition> tools) =>
         _server.Setup(s => s.DiscoverAsync(_case.Service, _key, default)).ReturnsAsync(tools);
 
