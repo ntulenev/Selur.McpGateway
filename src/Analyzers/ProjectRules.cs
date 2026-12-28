@@ -248,8 +248,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             {
                 if (argument.Parameter?.Name is not ("value" or "data"))
                     continue;
-                var payload = Unwrap(argument.Value, context.CancellationToken);
-                if (payload.Type is { } type && ContainsModel(type))
+                if (PayloadHasModel(argument.Value, context.CancellationToken))
                     ReportResponse(context, argument);
             }
             return;
@@ -272,9 +271,9 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             if (handler is null)
                 continue;
             if (ContainsModel(handler.ReturnType) ||
-                (handler.ReturnType.SpecialType == SpecialType.System_Object &&
-                value is IAnonymousFunctionOperation body &&
-                ReturnsModel(body.Body, context.CancellationToken)))
+                (value is IAnonymousFunctionOperation body &&
+                    HasObjectResult(handler) &&
+                    ReturnsModel(body.Body, context.CancellationToken)))
                 ReportResponse(context, argument);
             foreach (var parameter in handler.Parameters)
             {
@@ -288,12 +287,50 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         }
     }
 
+    private static bool HasObjectResult(IMethodSymbol handler) =>
+        handler.ReturnType.SpecialType == SpecialType.System_Object ||
+        (handler.IsAsync && handler.ReturnType is INamedTypeSymbol task &&
+            task.TypeArguments.Length == 1 &&
+            task.TypeArguments[0].SpecialType == SpecialType.System_Object);
+
+    private static bool PayloadHasModel(
+        IOperation result, CancellationToken token, HashSet<SyntaxNode>? seen = null)
+    {
+        token.ThrowIfCancellationRequested();
+        var value = Unwrap(result, token);
+        if (value is IConditionalOperation or ISwitchExpressionOperation
+            or ICoalesceOperation)
+        {
+            seen ??= new();
+            if (!seen.Add(value.Syntax))
+                return false;
+        }
+        if (value.Type is { } type && ContainsModel(type))
+            return true;
+
+        // Only inspect values that can reach the wire. The condition, pattern
+        // and switch input can legally read a model to compute a scalar response.
+        return value switch
+        {
+            IConditionalOperation choice =>
+                PayloadHasModel(choice.WhenTrue, token, seen) ||
+                (choice.WhenFalse != null &&
+                    PayloadHasModel(choice.WhenFalse, token, seen)),
+            ISwitchExpressionOperation branches =>
+                branches.Arms.Any(arm => PayloadHasModel(arm.Value, token, seen)),
+            ICoalesceOperation fallback =>
+                PayloadHasModel(fallback.Value, token, seen) ||
+                PayloadHasModel(fallback.WhenNull, token, seen),
+            _ => false
+        };
+    }
+
     private static bool ReturnsModel(IOperation operation, CancellationToken token)
     {
         if (operation is IAnonymousFunctionOperation or ILocalFunctionOperation)
             return false;
         if (operation is IReturnOperation { ReturnedValue: { } result })
-            return Unwrap(result, token).Type is { } type && ContainsModel(type);
+            return PayloadHasModel(result, token);
         foreach (var child in operation.ChildOperations)
             if (ReturnsModel(child, token))
                 return true;
