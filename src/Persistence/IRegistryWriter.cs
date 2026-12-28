@@ -56,6 +56,9 @@ public interface IRegistryWriter
     /// <param name="limit">
     /// The new bound or zero for no bound.
     /// </param>
+    /// <param name="readLimit">
+    /// The store's query for the current limit by registration name.
+    /// </param>
     /// <param name="sql">
     /// The store's parameterized update.
     /// </param>
@@ -66,6 +69,7 @@ public interface IRegistryWriter
         string action,
         string id,
         int limit,
+        string readLimit,
         string sql,
         long? revision = null);
 }
