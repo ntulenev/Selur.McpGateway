@@ -63,7 +63,37 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
     if (!submit.disabled) reset();
   };
 
-  function show(title, action, execute, danger = false) {
+  // A secondary action must not replace a form awaiting a one-time result.
+  // Capture FormData first, then lock only controls this operation owns.
+  async function runExclusive(action, editable = false) {
+    if (submit.disabled) return;
+    const ticket = generation;
+    const controls = editable
+      ? []
+      : fields.querySelectorAll(
+          "input:enabled, select:enabled, textarea:enabled, button:enabled",
+        );
+    for (const control of controls) control.disabled = true;
+    submit.disabled = cancel.disabled = true;
+    error.textContent = "";
+    try {
+      await action();
+    } catch (problem) {
+      if (ticket === generation) error.textContent = problem.message;
+    } finally {
+      if (ticket === generation) {
+        for (const control of controls) control.disabled = false;
+        submit.disabled = cancel.disabled = false;
+      }
+    }
+  }
+
+  function show(
+    title,
+    action,
+    execute,
+    { danger = false, editable = false } = {},
+  ) {
     const ticket = ++generation;
     document.querySelector("#dialog-title").textContent = title;
     submit.disabled = cancel.disabled = false;
@@ -76,16 +106,11 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
     fields.replaceChildren();
     form.onsubmit = async (event) => {
       event.preventDefault();
-      submit.disabled = cancel.disabled = true;
-      error.textContent = "";
-      try {
-        const keepOpen = await execute(Object.fromEntries(new FormData(form)));
+      const data = Object.fromEntries(new FormData(form));
+      await runExclusive(async () => {
+        const keepOpen = await execute(data);
         if (ticket === generation && !keepOpen) reset();
-      } catch (problem) {
-        if (ticket === generation) error.textContent = problem.message;
-      } finally {
-        if (ticket === generation) submit.disabled = cancel.disabled = false;
-      }
+      }, editable);
     };
   }
 
@@ -121,7 +146,7 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
       async () => {
         await run();
       },
-      true,
+      { danger: true },
     );
     fields.append(node("p", description));
     dialog.showModal();
@@ -160,6 +185,7 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
   }
   const shared = {
     openLatest,
+    runExclusive,
     view,
     field,
     fields,

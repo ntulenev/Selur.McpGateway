@@ -170,7 +170,7 @@ export function createProposals(workspace) {
                   await proposals(state);
                   return true;
                 },
-                true,
+                { danger: true },
               );
               fields.append(
                 node("p", item.title + " · This proposal will be deleted."),

@@ -66,17 +66,22 @@ export function createPolicySample({
       error.textContent = "";
     }
 
-    show(title, action, async (data) => {
-      invalidate();
-      const submitted = generation;
-      try {
-        const reply = await request(path, "POST", previewBody(data));
-        if (submitted === generation) output.textContent = describe(reply);
-      } catch (problem) {
-        if (submitted === generation) throw problem;
-      }
-      return true;
-    });
+    show(
+      title,
+      action,
+      async (data) => {
+        invalidate();
+        const submitted = generation;
+        try {
+          const reply = await request(path, "POST", previewBody(data));
+          if (submitted === generation) output.textContent = describe(reply);
+        } catch (problem) {
+          if (submitted === generation) throw problem;
+        }
+        return true;
+      },
+      { editable: true },
+    );
     if (call)
       fields.append(
         node(
