@@ -4,8 +4,17 @@ export function createInspector(document, view) {
   const { node } = view;
   const panel = document.querySelector("#inspector");
   const content = panel.querySelector(".details");
-  panel.querySelector("button").onclick = () => panel.close();
-  panel.onclose = () => content.replaceChildren();
+  function close() {
+    panel.close();
+    content.replaceChildren();
+    panel.querySelector("h2").textContent = "";
+  }
+
+  panel.querySelector("button").onclick = close;
+  panel.oncancel = (event) => {
+    event.preventDefault();
+    close();
+  };
 
   function render(agent, bindings, now) {
     panel.querySelector("h2").textContent = agent;
@@ -50,5 +59,5 @@ export function createInspector(document, view) {
     panel.showModal();
     panel.scrollTop = 0;
   }
-  return { open, refresh, close: () => panel.close() };
+  return { open, refresh, close };
 }

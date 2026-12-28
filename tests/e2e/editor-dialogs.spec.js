@@ -160,6 +160,50 @@ for (const scenario of [
   );
 }
 
+test("reopening an agent inspector before the previous close event keeps the new details", async ({
+  page,
+}) => {
+  await page.route("**/api/state", (route) =>
+    route.fulfill({
+      json: directory,
+      headers: { "X-Selur-Permission": "Administrator" },
+    }),
+  );
+  await page.route("**/api/alerts", (route) =>
+    route.fulfill({ json: { pending: 0, expiring: 0, unresolved: 0 } }),
+  );
+  await page.goto("/");
+  await page.getByLabel("Operator token").fill("example");
+  await page.getByRole("button", { name: /Open console/ }).click();
+  const panel = page.locator("#inspector");
+  const content = panel.locator(".details");
+  await page.getByRole("button", { name: /Inspect build-assistant/ }).click();
+  for (const name of ["build-assistant", "docs-indexer"]) {
+    await panel.evaluate((dialog, name) => {
+      const closed = new Promise((resolve) =>
+        dialog.addEventListener("close", () => resolve(), { once: true }),
+      );
+      dialog.querySelector("button").click();
+      document
+        .querySelector('button[aria-label^="Inspect ' + name + ' ·"]')
+        .click();
+      return closed;
+    }, name);
+    await expect(panel).toBeVisible();
+    await expect(panel.getByRole("heading", { level: 2 })).toHaveText(name);
+    await expect(content.locator("section").first()).toBeVisible();
+  }
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(content).toBeEmpty();
+  await page.getByRole("button", { name: /Inspect build-assistant/ }).click();
+  await page.evaluate(() => (location.hash = "#access"));
+  await expect(panel).toBeHidden();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(content).toBeEmpty();
+  await expect(panel.locator("h2")).toBeEmpty();
+});
+
 for (const status of [200, 409]) {
   test(
     "a queued close preserves the next Monitor response · " + status,
