@@ -117,4 +117,17 @@ public interface ICatalogStore
     /// The observed differences or null on failure.
     /// </param>
     void FinishComparison(CatalogJob job, CatalogChange[]? changes);
+
+    /// <summary>
+    /// Checks the snapshot and records MCP discovery without changing policy.
+    /// </summary>
+    /// <param name="service">
+    /// The existing registration at the compared directory revision.
+    /// </param>
+    /// <param name="compared">
+    /// The policy suites included in the review, if any.
+    /// </param>
+    void ConfirmUnchanged(
+        Service service,
+        ImmutableArray<PolicySuite> compared = default);
 }
