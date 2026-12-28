@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Selur.McpGateway.Transport.Contracts;
 
 /// <summary>
@@ -10,5 +12,5 @@ namespace Selur.McpGateway.Transport.Contracts;
 /// The controlled reason code.
 /// </param>
 public sealed record DecisionRequest(
-    bool Approve,
+    [property: JsonRequired] bool Approve,
     string Reason);
