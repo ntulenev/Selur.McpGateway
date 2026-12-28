@@ -79,7 +79,10 @@ public sealed class AdminRouteTests : IClassFixture<AdminRoutes>, IDisposable
         var member = new { agent = "bot", project = "global", role = "reader", condition };
         var grant = new
         {
-            role = "reader", source = "jira", tool = "move", condition,
+            role = "reader",
+            source = "jira",
+            tool = "move",
+            condition,
             rules = new[] { new { name = "status", values = new[] { "Open" } } }
         };
         await PostAsync("/assign", member);
@@ -88,8 +91,11 @@ public sealed class AdminRouteTests : IClassFixture<AdminRoutes>, IDisposable
         await PostAsync("/deny", grant);
         await PostAsync("/review", new
         {
-            source = "jira", tool = "move", review = true,
-            projection = new[] { "title", "title" }, condition
+            source = "jira",
+            tool = "move",
+            review = true,
+            projection = new[] { "title", "title" },
+            condition
         });
         await PostAsync("/review", new { source = "jira", tool = "move", review = false });
         var assignment = _case.Member with { Version = null };
@@ -248,7 +254,8 @@ public sealed class AdminRouteTests : IClassFixture<AdminRoutes>, IDisposable
     {
         var audit = Port<IAuditAdministration>();
         var call = new CallRecord(_case.State.AsOf, _case.Agent, _case.Tool.Id,
-            true, "Unknown", TimeSpan.FromMilliseconds(14)) { Sequence = 9 };
+            true, "Unknown", TimeSpan.FromMilliseconds(14))
+        { Sequence = 9 };
         var timeline = new Timeline(call.Correlation, "10:00", "bot", _case.Name, "Unknown",
             new(Guid.NewGuid()), "alice", "Approved", new("Verified"), 42, "Sent", "Unknown")
         {

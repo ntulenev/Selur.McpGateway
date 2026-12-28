@@ -158,6 +158,43 @@ public sealed class OpenApiContractTests
         Assert.Throws<ConflictException>(() => OpenApiReader.Inspect(document.ToJsonString()));
     }
 
+    [Theory]
+    [InlineData("optional", "required string")]
+    [InlineData("numeric", "required string")]
+    [InlineData("pattern", "required string")]
+    [InlineData("array", "scalar JSON properties")]
+    [InlineData("nested", "scalar JSON properties")]
+    public void ReadOperationsRequireProjectScopingAndProjectableResponses(string condition, string reason)
+    {
+        var document = JsonNode.Parse(Example("tracker"))!;
+        var get = document["paths"]!["/projects/{project}/summary"]!["get"]!;
+        var project = get["parameters"]![0]!;
+        var schema = get["responses"]!["200"]!["content"]!["application/json"]!["schema"]!;
+        switch (condition)
+        {
+            case "optional":
+                project["required"] = false;
+                break;
+            case "numeric":
+                project["schema"]!["type"] = "integer";
+                break;
+            case "pattern":
+                project["schema"]!["pattern"] = "^CORE";
+                break;
+            case "array":
+                schema["type"] = "array";
+                break;
+            case "nested":
+                schema["properties"] = JsonNode.Parse("""{"issue":{"type":"object"}}""");
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(condition));
+        }
+        var read = Assert.Single(OpenApiReader.Inspect(document.ToJsonString()));
+        Assert.Contains(reason, read.Reason);
+        Assert.Empty(read.Fields);
+    }
+
     private static string Example(string name) =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, name + ".json"));
 }
