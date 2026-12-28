@@ -12,7 +12,14 @@ import { createServiceEditor } from "./service-editor.js";
 import { createPolicySample } from "./policy-sample.js";
 import { createPolicyEditor } from "./policy-editor.js";
 
-export function createEditor(document, view, submitChange, copy, fetchData) {
+export function createEditor(
+  document,
+  view,
+  submitChange,
+  copy,
+  fetchData,
+  releaseToken,
+) {
   const { node } = view;
   const dialog = document.querySelector("#changes");
   const fields = document.querySelector("#fields");
@@ -21,6 +28,7 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
   const cancel = document.querySelector("#cancel");
   const submit = document.querySelector("#submit");
   let generation = 0;
+  let protectingToken = false;
 
   // Discard results from the previous form, including writes completed after navigation.
   const owned =
@@ -34,6 +42,24 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
     };
   const request = owned(fetchData);
   const send = owned(submitChange);
+  // Protect the submission and its one-time result until the operator dismisses it.
+  async function issueToken(path, data) {
+    const ticket = generation;
+    protectingToken = true;
+    try {
+      return await send(path, data);
+    } catch (problem) {
+      if (ticket === generation) endProtection();
+      throw problem;
+    }
+  }
+
+  function endProtection() {
+    if (!protectingToken) return;
+    protectingToken = false;
+    releaseToken();
+  }
+
   function reset() {
     generation++;
     dialog.close();
@@ -42,6 +68,7 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
     error.textContent = "";
     document.querySelector("#dialog-title").textContent = "";
     submit.disabled = cancel.disabled = false;
+    endProtection();
   }
 
   // A pending opener owns the next dialog only until the user moves on.
@@ -198,7 +225,7 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
     request,
     idPattern,
   };
-  const accounts = createAccountEditor({ ...shared, copy });
+  const accounts = createAccountEditor({ ...shared, copy, issueToken });
   const services = createServiceEditor(shared);
   const { preview, compare } = createPolicySample(shared);
   const { role, assign, policy } = createPolicyEditor({
@@ -221,6 +248,7 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
   const history = createHistory(workspace);
   return {
     reset,
+    protectsToken: () => protectingToken,
     baselines: createBaselines({ ...workspace, history }),
     templates: createTemplates({ ...workspace, role }),
     proposals: createProposals(workspace),

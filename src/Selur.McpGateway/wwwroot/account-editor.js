@@ -8,6 +8,7 @@ export function createAccountEditor({
   cancel,
   runExclusive,
   send,
+  issueToken,
   request,
   copy,
   idPattern,
@@ -15,7 +16,7 @@ export function createAccountEditor({
   const { node } = view;
   function newAgent() {
     show("Register agent", "Register", async (data) => {
-      const result = await send("agents", data);
+      const result = await issueToken("agents", data);
       return reveal(result.token, "agent");
     });
     field("Agent name", "agent", {
@@ -75,7 +76,7 @@ export function createAccountEditor({
       async (data) => {
         if (data.action === "Rotate token")
           return reveal(
-            (await send(path + "/rotate" + condition, {})).token,
+            (await issueToken(path + "/rotate" + condition, {})).token,
             "agent",
           );
         if (data.action === "Remove")
@@ -123,7 +124,7 @@ export function createAccountEditor({
         if (!active)
           return reveal(
             (
-              await send(path + "/handover" + condition, {
+              await issueToken(path + "/handover" + condition, {
                 until: new Date(data.until + "Z").toISOString(),
               })
             ).token,
@@ -185,7 +186,7 @@ export function createAccountEditor({
 
   function operator() {
     show("Add operator", "Issue token", async (data) =>
-      reveal((await send("operators", data)).token, "operator"),
+      reveal((await issueToken("operators", data)).token, "operator"),
     );
     field("Operator name", "name", { pattern: idPattern });
     field("Permission", "permission", {
