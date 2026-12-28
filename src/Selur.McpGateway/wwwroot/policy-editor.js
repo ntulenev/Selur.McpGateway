@@ -109,7 +109,11 @@ export function createPolicyEditor({
   function assign(state, agent, existing, stage) {
     show("Assign role", stage ? "Compare access" : "Assign", async (data) => {
       if (stage) return stage({ ...data, expires: deadline(data) });
-      await send("assign", { ...data, expires: deadline(data) });
+      await send("assign", {
+        ...data,
+        expires: deadline(data),
+        condition: { revision: state.revision, create: !existing },
+      });
     });
     field("Agent", "agent", { items: state.agents, value: agent });
     role(state, existing?.role);
@@ -165,7 +169,10 @@ export function createPolicyEditor({
           expires: deadline(data),
         };
         if (stage) return stage(value);
-        await send("grant", value);
+        await send("grant", {
+          ...value,
+          condition: { revision: state.revision, create: !existing },
+        });
       },
     );
     const roleInput = role(state, existing?.role);

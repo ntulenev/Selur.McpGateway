@@ -93,6 +93,9 @@ public sealed class ApprovalTests
         before = jira.Requests;
         Assert.Equal("Review rejected.", await GatewayTests.ReadAsync(first, "jira"));
         host.Admin.Review(new(new("jira"), new("read")), true);
+        Assert.Equal("Review rejected.", await GatewayTests.ReadAsync(first, "jira"));
+        host.Admin.Allow(new("reporting"), new(new("jira"), new("read")), [],
+            host.Admin.Read().AsOf.AddHours(1));
         Assert.Contains("Approval required", await GatewayTests.ReadAsync(first, "jira"));
         host.Reviews.Decide(Guid.Parse(host.Reviews.Approvals()[0].Id), true, "Verified");
         host.Admin.Assign(new(new("reports"), new("reporting"), new("CORE")), false);

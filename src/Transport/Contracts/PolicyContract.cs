@@ -25,4 +25,11 @@ public sealed record PolicyContract(
     /// Gets the exclusive access deadline, or null for permanent access.
     /// </summary>
     public DateTimeOffset? Expires { get; init; }
+
+    /// <summary>
+    /// Gets the optional precondition for direct policy changes.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public PolicyConditionRequest? Condition { get; init; }
 }

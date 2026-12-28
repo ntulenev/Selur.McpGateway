@@ -23,7 +23,13 @@ public interface IAdministration
     /// <param name="enabled">
     /// Whether access should be enabled.
     /// </param>
-    void Assign(Assignment assignment, bool enabled);
+    /// <param name="condition">
+    /// The observed revision and target state for a conditional write.
+    /// </param>
+    void Assign(
+        Assignment assignment,
+        bool enabled,
+        PolicyCondition? condition = null);
 
     /// <summary>
     /// Approves one tool for a role.
@@ -40,11 +46,15 @@ public interface IAdministration
     /// <param name="expires">
     /// The optional exclusive expiry.
     /// </param>
+    /// <param name="condition">
+    /// The observed revision and target state for a conditional write.
+    /// </param>
     void Allow(
         RoleId role,
         ToolId tool,
         ImmutableArray<ParameterRule> rules,
-        DateTimeOffset? expires = null);
+        DateTimeOffset? expires = null,
+        PolicyCondition? condition = null);
 
     /// <summary>
     /// Withdraws a tool permission.
@@ -55,7 +65,13 @@ public interface IAdministration
     /// <param name="tool">
     /// The qualified tool.
     /// </param>
-    void Deny(RoleId role, ToolId tool);
+    /// <param name="condition">
+    /// The observed revision and target state for a conditional write.
+    /// </param>
+    void Deny(
+        RoleId role,
+        ToolId tool,
+        PolicyCondition? condition = null);
 
     /// <summary>
     /// Updates a tool review requirement.
@@ -69,10 +85,14 @@ public interface IAdministration
     /// <param name="projection">
     /// Approved response fields or a default array to keep existing settings.
     /// </param>
+    /// <param name="condition">
+    /// The observed revision and target state for a conditional write.
+    /// </param>
     void Review(
         ToolId tool,
         bool required,
-        ImmutableArray<ParameterName> projection = default);
+        ImmutableArray<ParameterName> projection = default,
+        PolicyCondition? condition = null);
 
     /// <summary>
     /// Lists the current revision of each policy test suite.

@@ -142,7 +142,8 @@ internal static class AdminEndpoints
         {
             admin.Review(new(new(input.Source), new(input.Tool)), input.Review,
                 input.Projection == null ? default : [.. input.Projection.Distinct()
-                    .Select(field => new ParameterName(field))]);
+                    .Select(field => new ParameterName(field))],
+                input.Condition?.ToCondition());
             return Results.NoContent();
         });
         api.MapPost("/agents/{agent}/budget/{limit:int}",
@@ -351,23 +352,27 @@ internal static class AdminEndpoints
         api.MapPost("/refresh", RefreshAsync);
         api.MapPost("/assign", (AssignmentRequest input, IAdministration admin) =>
         {
-            admin.Assign(AdminMapper.Binding(input), true);
+            admin.Assign(AdminMapper.Binding(input), true,
+                input.Condition?.ToCondition());
             return Results.NoContent();
         });
         api.MapPost("/revoke", (AssignmentRequest input, IAdministration admin) =>
         {
-            admin.Assign(AdminMapper.Binding(input), false);
+            admin.Assign(AdminMapper.Binding(input), false,
+                input.Condition?.ToCondition());
             return Results.NoContent();
         });
         api.MapPost("/grant", (PolicyContract input, IAdministration admin) =>
         {
             admin.Allow(new(input.Role), new(new(input.Source), new(input.Tool)),
-                AdminMapper.Rules(input.Rules), input.Expires);
+                AdminMapper.Rules(input.Rules), input.Expires,
+                input.Condition?.ToCondition());
             return Results.NoContent();
         });
         api.MapPost("/deny", (PolicyContract input, IAdministration admin) =>
         {
-            admin.Deny(new(input.Role), new(new(input.Source), new(input.Tool)));
+            admin.Deny(new(input.Role), new(new(input.Source), new(input.Tool)),
+                input.Condition?.ToCondition());
             return Results.NoContent();
         });
     }

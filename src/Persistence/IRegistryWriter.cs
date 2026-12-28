@@ -32,13 +32,17 @@ public interface IRegistryWriter
     /// <param name="proposal">
     /// A proposal consumed on publication.
     /// </param>
+    /// <param name="direct">
+    /// Conditions and settings for a single immediate policy change.
+    /// </param>
     long Write(
         string action,
         string target,
         Action<SqliteTransaction> change,
         ReviewEvidence? review = null,
         ImmutableArray<PolicyEdit> edits = default,
-        ProposalReference? proposal = null);
+        ProposalReference? proposal = null,
+        DirectPolicyWrite? direct = null);
 
     /// <summary>
     /// Validates and records a quota or capacity change.

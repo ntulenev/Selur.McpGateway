@@ -77,3 +77,35 @@ export function parseValues(text) {
     throw new Error("Enter a value after each comma.");
   return [...new Set(values)];
 }
+
+export function currentPolicy(state, path, target) {
+  const sameTool = (item) => qualified(item) === qualified(target);
+  if (path === "review") {
+    const tool = state.tools.find(sameTool);
+    if (!tool) return "The tool is no longer available.";
+    const output =
+      state.services.find((service) => service.source === target.source)
+        ?.importedFields ?? tool.projection;
+    return (
+      "Current approval: " +
+      (tool.review ? "required" : "off") +
+      ". Output: " +
+      (output?.join(", ") || "trusted text") +
+      "."
+    );
+  }
+  const assignment = path === "assign" || path === "revoke";
+  const item = assignment
+    ? state.assignments.find(
+        (a) =>
+          a.agent === target.agent &&
+          a.role === target.role &&
+          a.project === target.project,
+      )
+    : state.grants.find((g) => sameTool(g) && g.role === target.role);
+  if (!item) return "The permission is no longer present.";
+  const until = item.expires ? "Expires " + item.expires + "." : "No expiry.";
+  return assignment
+    ? "Current assignment: " + until
+    : "Current grant: " + restrictions(item) + ". " + until;
+}

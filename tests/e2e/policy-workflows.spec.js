@@ -385,3 +385,38 @@ test("history shows output changes and offers reversal only for changed approval
   await expect(mixed).toContainText("Reversal changes approval only");
   await expect(mixed.getByRole("checkbox")).toBeVisible();
 });
+
+test("an open grant editor cannot restore revoked access", async ({
+  page,
+  request,
+}) => {
+  const call = api(request);
+  await connect(call, "stale");
+  const grant = {
+    role: "stale",
+    source: "stale",
+    tool: "transition",
+    rules: [{ name: "status", values: ["Done"] }],
+  };
+  await call("grant", grant);
+  await openAccess(page);
+  await page
+    .getByRole("row")
+    .filter({ hasText: "stale__transition" })
+    .first()
+    .getByRole("button", { name: "Edit" })
+    .click();
+  await call("deny", grant);
+  const expiry = page.locator("input[name=expires]");
+  await expiry.fill("2099-12-17T17:01:02");
+  const result = page.waitForResponse("**/api/grant");
+  await click(page, "Save grant");
+  expect((await result).status()).toBe(409);
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText(
+    "no longer present",
+  );
+  await expect(expiry).toHaveValue("2099-12-17T17:01:02");
+  expect((await call("state")).grants.some((g) => g.source === "stale")).toBe(
+    false,
+  );
+});

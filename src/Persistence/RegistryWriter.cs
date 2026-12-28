@@ -44,7 +44,8 @@ public sealed class RegistryWriter : IRegistryWriter
         Action<SqliteTransaction> change,
         ReviewEvidence? review = null,
         ImmutableArray<PolicyEdit> edits = default,
-        ProposalReference? proposal = null)
+        ProposalReference? proposal = null,
+        DirectPolicyWrite? direct = null)
     {
         ArgumentNullException.ThrowIfNull(change);
         using var writer = _database.Writer.EnterScope();
@@ -54,6 +55,8 @@ public sealed class RegistryWriter : IRegistryWriter
         {
             var before = edits.IsDefaultOrEmpty ? null :
                 SnapshotReader.Workspace(tx, _clock.GetUtcNow());
+            if (direct != null && !direct.RequiresWrite(before!, edits.Single()))
+                return before!.Directory.Revision;
             change(tx);
             if (!edits.IsDefaultOrEmpty)
             {

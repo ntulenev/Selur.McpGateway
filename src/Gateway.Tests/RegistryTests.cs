@@ -57,7 +57,7 @@ public sealed class RegistryTests : ICurrentOperator
             var prior = Assert.Single(reopened.Read().Services);
             var moved = prior with { Endpoint = new(new Uri("http://localhost/changed")) };
             Assert.Throws<ServiceException>(() => refreshed.Get(moved));
-            store.Assign(assignment, true);
+            store.Assign(assignment with { Expires = expires.AddHours(1) }, true);
             Assert.Throws<ConflictException>(() => refreshed.Save(prior, new("stale"), [tool], true));
             Assert.Equal("rotated", refreshed.Get(service).Value);
             refreshed.Save(service, new("rotated"), [tool with { Schema = "changed" }], true);
