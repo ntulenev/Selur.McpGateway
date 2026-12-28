@@ -8,6 +8,7 @@ export function createServiceEditor({
   dialog,
   send,
   request,
+  openLatest,
 }) {
   const { node } = view;
   function service(source, imported, revision) {
@@ -42,97 +43,101 @@ export function createServiceEditor({
     dialog.showModal();
   }
 
-  async function monitor(service, revision) {
+  function monitor(service, revision) {
     const path = "services/" + service.source + "/monitor";
-    const status = await request(path);
-    show(
-      "Catalog monitoring · " + service.source,
-      "Save schedule",
-      async (data) => {
-        await send(path + "/" + data.minutes + "?revision=" + revision, {});
+    return openLatest(
+      () => request(path),
+      (status) => {
+        show(
+          "Catalog monitoring · " + service.source,
+          "Save schedule",
+          async (data) => {
+            await send(path + "/" + data.minutes + "?revision=" + revision, {});
+          },
+        );
+        const minutes = field("Check interval (minutes)", "minutes", {
+          type: "number",
+          value: String(status.minutes),
+          help: "Enter 0 to turn off or 5–1440 minutes. Checks use MCP discovery only.",
+        });
+        minutes.min = 0;
+        minutes.max = 1440;
+        const when = (value) =>
+          value ? new Date(value).toLocaleString() : "No checks yet";
+        fields.append(
+          node("strong", "Last attempt"),
+          node("p", when(status.attempted)),
+        );
+        if (status.failed)
+          fields.append(
+            node(
+              "p",
+              "Check failed. The previous comparison is retained.",
+              "error",
+            ),
+          );
+        fields.append(
+          node("strong", "Last successful comparison"),
+          node("p", when(status.succeeded)),
+        );
+        if (status.succeeded)
+          fields.append(
+            node(
+              "small",
+              "Revision " +
+                status.revision +
+                " · " +
+                status.changes.length +
+                " differences",
+            ),
+          );
+        for (const c of status.changes)
+          fields.append(node("p", c.tool + " · " + c.change));
+        fields.append(
+          node(
+            "p",
+            "Use Rediscover for a fresh comparison before applying changes.",
+          ),
+        );
+        dialog.showModal();
       },
     );
-    const minutes = field("Check interval (minutes)", "minutes", {
-      type: "number",
-      value: String(status.minutes),
-      help: "Enter 0 to turn off or 5–1440 minutes. Checks use MCP discovery only.",
-    });
-    minutes.min = 0;
-    minutes.max = 1440;
-    const when = (value) =>
-      value ? new Date(value).toLocaleString() : "No checks yet";
-    fields.append(
-      node("strong", "Last attempt"),
-      node("p", when(status.attempted)),
-    );
-    if (status.failed)
-      fields.append(
-        node(
-          "p",
-          "Check failed. The previous comparison is retained.",
-          "error",
-        ),
-      );
-    fields.append(
-      node("strong", "Last successful comparison"),
-      node("p", when(status.succeeded)),
-    );
-    if (status.succeeded)
-      fields.append(
-        node(
-          "small",
-          "Revision " +
-            status.revision +
-            " · " +
-            status.changes.length +
-            " differences",
-        ),
-      );
-    for (const c of status.changes)
-      fields.append(node("p", c.tool + " · " + c.change));
-    fields.append(
-      node(
-        "p",
-        "Use Rediscover for a fresh comparison before applying changes.",
-      ),
-    );
-    dialog.showModal();
   }
-  async function diff(service) {
+  function diff(service) {
     const path = "services/" + service.source + "/catalog";
-    const { changes, confirmation, examples, revision } = await request(
-      path,
-      "POST",
-      {},
-    );
-    show(
-      "Catalog changes · " + service.source,
-      "Rediscover and apply",
-      async () => {
-        await send(path + "/" + confirmation, {});
+    return openLatest(
+      () => request(path, "POST", {}),
+      ({ changes, confirmation, examples, revision }) => {
+        show(
+          "Catalog changes · " + service.source,
+          "Rediscover and apply",
+          async () => {
+            await send(path + "/" + confirmation, {});
+          },
+        );
+        fields.append(node("small", "Revision " + revision));
+        for (const example of examples)
+          fields.append(node("p", "Policy test · " + example));
+        if (!changes.length) fields.append(node("p", "No changes detected."));
+        for (const c of changes)
+          fields.append(
+            node(
+              "p",
+              c.change +
+                " · " +
+                c.tool +
+                (c.roles.length ? " · Revokes " + c.roles.join(", ") : ""),
+            ),
+          );
+        fields.append(
+          node(
+            "p",
+            "Applying fetches the latest catalog. Changed and removed tools lose their grants.",
+          ),
+        );
+        dialog.showModal();
       },
     );
-    fields.append(node("small", "Revision " + revision));
-    for (const example of examples)
-      fields.append(node("p", "Policy test · " + example));
-    if (!changes.length) fields.append(node("p", "No changes detected."));
-    for (const c of changes)
-      fields.append(
-        node(
-          "p",
-          c.change +
-            " · " +
-            c.tool +
-            (c.roles.length ? " · Revokes " + c.roles.join(", ") : ""),
-        ),
-      );
-    fields.append(
-      node(
-        "p",
-        "Applying fetches the latest catalog. Changed and removed tools lose their grants.",
-      ),
-    );
-    dialog.showModal();
   }
   function destination(service, revision) {
     const path = "services/" + service.source;
@@ -140,8 +145,13 @@ export function createServiceEditor({
       "Manage " + service.source,
       "Confirm",
       async (data) => {
-        if (data.action === "Remove") await send(path + "?revision=" + revision, null, "DELETE");
-        else await send(path + "/suspension/" + !service.disabled + "?revision=" + revision, {});
+        if (data.action === "Remove")
+          await send(path + "?revision=" + revision, null, "DELETE");
+        else
+          await send(
+            path + "/suspension/" + !service.disabled + "?revision=" + revision,
+            {},
+          );
       },
       true,
     );

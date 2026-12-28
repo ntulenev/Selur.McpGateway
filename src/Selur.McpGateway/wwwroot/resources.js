@@ -140,13 +140,17 @@ export function createResources({
         ...(!s.importedFields
           ? [
               button("Monitor", () =>
-                editor.monitor(s, state.revision).catch((e) => notify(e.message, true)),
+                editor
+                  .monitor(s, state.revision)
+                  .catch((e) => notify(e.message, true)),
               ),
             ]
           : []),
         budget(state.capacity, s.source, state.revision, true),
         button("Manage", () => editor.destination(s, state.revision)),
-        button("Rotate key", () => editor.service(s.source, s.importedFields, state.revision)),
+        button("Rotate key", () =>
+          editor.service(s.source, s.importedFields, state.revision),
+        ),
       ),
     ]);
     const header = title(

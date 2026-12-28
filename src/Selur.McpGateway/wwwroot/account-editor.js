@@ -74,8 +74,12 @@ export function createAccountEditor({
       "Confirm",
       async (data) => {
         if (data.action === "Rotate token")
-          return reveal((await send(path + "/rotate" + condition, {})).token, "agent");
-        if (data.action === "Remove") await send(path + condition, null, "DELETE");
+          return reveal(
+            (await send(path + "/rotate" + condition, {})).token,
+            "agent",
+          );
+        if (data.action === "Remove")
+          await send(path + condition, null, "DELETE");
         else await send(path + "/suspension/" + !suspended + condition, {});
       },
       true,
@@ -84,9 +88,11 @@ export function createAccountEditor({
       credentials.disabled = true;
       try {
         const result = await request(path + "/credentials");
-        if (credentials.isConnected) activity(path, result, condition);
+        if (dialog.open && credentials.isConnected)
+          activity(path, result, condition);
       } catch (problem) {
-        error.textContent = problem.message;
+        if (dialog.open && credentials.isConnected)
+          error.textContent = problem.message;
       } finally {
         credentials.disabled = false;
       }

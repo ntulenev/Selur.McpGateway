@@ -58,3 +58,104 @@ test("switching between account, service and policy dialogs clears prior values"
   await cancel();
   expect(errors).toEqual([]);
 });
+
+for (const scenario of [
+  "sign out",
+  "another login",
+  "new form",
+  "late error",
+  "navigate",
+]) {
+  test(
+    "a delayed service dialog does not outlive its owner · " + scenario,
+    async ({ page }) => {
+      let permission = "Administrator";
+      await page.route("**/api/state", (route) =>
+        route.fulfill({
+          json: { ...directory, revision: 1 },
+          headers: { "X-Selur-Permission": permission },
+        }),
+      );
+      await page.route("**/api/alerts", (route) =>
+        route.fulfill({ json: { pending: 0, expiring: 0, unresolved: 0 } }),
+      );
+      const catalog = scenario === "navigate";
+      const path = catalog
+        ? "**/api/services/git/catalog"
+        : "**/api/services/git/monitor";
+      let release;
+      const pending = new Promise((resolve) => (release = resolve));
+      await page.route(path, async (route) => {
+        await pending;
+        await route.fulfill({
+          status: scenario === "late error" ? 500 : 200,
+          headers: { "X-Selur-Permission": "Administrator" },
+          json: {
+            changes: [],
+            examples: [],
+            minutes: 20,
+            detail: "Obsolete error",
+          },
+        });
+      });
+      const button = (name) => page.getByRole("button", { name, exact: true });
+      const login = async (value) => {
+        await page.getByLabel("Operator token").fill(value);
+        await page.getByRole("button", { name: /Open console/ }).click();
+        await expect(
+          page.getByRole("heading", { name: /^(Agents|Services)$/ }),
+        ).toBeVisible();
+      };
+      await page.goto("/");
+      await login("first");
+      await page.getByRole("link", { name: "Services" }).click();
+      const started = page.waitForRequest(path);
+      await button(catalog ? "Rediscover" : "Monitor")
+        .first()
+        .click();
+      await started;
+      const form = scenario === "new form" || scenario === "late error";
+      if (form) {
+        await button("+ Connect service").click();
+        await page.getByLabel("Source prefix").fill("unsaved");
+      } else if (catalog) {
+        await page.getByRole("link", { name: "Agents" }).click();
+        await expect(
+          page.getByRole("heading", { name: "Agents" }),
+        ).toBeVisible();
+      } else {
+        await button("Sign out").click();
+        if (scenario === "another login") {
+          permission = "ReadOnly";
+          await login("second");
+        }
+      }
+      const result = page.waitForResponse(path);
+      release();
+      await (await result).finished();
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      await expect(page.locator("#notice")).not.toContainText("Obsolete error");
+      if (form) {
+        await expect(page.getByLabel("Source prefix")).toHaveValue("unsaved");
+        await expect(page.getByLabel("Source prefix")).toBeFocused();
+        await expect(button("Connect")).toBeEnabled();
+      } else await expect(page.getByRole("dialog")).toHaveCount(0);
+      if (scenario === "sign out") {
+        await expect(page.locator("#console")).not.toHaveAttribute(
+          "data-permission",
+        );
+        await expect(page.locator("#fields")).toBeEmpty();
+      }
+      if (scenario === "another login")
+        await expect(page.locator("#console")).toHaveAttribute(
+          "data-permission",
+          "ReadOnly",
+        );
+    },
+  );
+}
