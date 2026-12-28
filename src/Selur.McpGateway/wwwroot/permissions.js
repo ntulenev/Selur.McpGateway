@@ -72,7 +72,11 @@ export function createPermissions({
                     a.project +
                     ".",
                   "Revoke",
-                  () => send("revoke", a),
+                  () =>
+                    send("revoke", {
+                      ...a,
+                      condition: { revision: state.revision, create: false },
+                    }),
                 ),
               "link danger",
             ),
@@ -101,7 +105,11 @@ export function createPermissions({
                     qualified(g) +
                     ".",
                   "Remove",
-                  () => send("deny", g),
+                  () =>
+                    send("deny", {
+                      ...g,
+                      condition: { revision: state.revision, create: false },
+                    }),
                 ),
               "link danger",
             ),

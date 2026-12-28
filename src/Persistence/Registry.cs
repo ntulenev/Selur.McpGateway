@@ -54,14 +54,18 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     }
 
     /// <inheritdoc/>
-    public void Assign(Assignment assignment, bool enabled)
+    public void Assign(
+        Assignment assignment,
+        bool enabled,
+        PolicyCondition? condition = null)
     {
         ArgumentNullException.ThrowIfNull(assignment);
         _writer.Write(enabled ? "Assign" : "Revoke",
             $"{assignment.Agent.Value}/{assignment.Project.Value}" +
             $"/{assignment.Role.Value}",
             tx => SaveAssignment(tx, assignment, enabled),
-            edits: [new(assignment, null, null, [], null, enabled)]);
+            edits: [new(assignment, null, null, [], null, enabled)],
+            direct: new(condition));
     }
 
     private static void SaveAssignment(
@@ -93,31 +97,39 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     }
 
     /// <inheritdoc/>
-    public void Permit(Grant grant)
+    public void Permit(
+        Grant grant,
+        PolicyCondition? condition = null)
     {
         ArgumentNullException.ThrowIfNull(grant);
         _writer.Write("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}",
             tx => SaveGrant(tx, grant),
             edits: [new(null, grant.Tool.Id, grant.Role,
-                grant.Rules, grant.Expires, true)]);
+                grant.Rules, grant.Expires, true) { Origin = grant.Origin }],
+            direct: new(condition, Schema: grant.Tool.Schema));
     }
 
     /// <inheritdoc/>
-    public void Deny(RoleId role, ToolId tool)
+    public void Deny(
+        RoleId role,
+        ToolId tool,
+        PolicyCondition? condition = null)
     {
         ArgumentNullException.ThrowIfNull(role);
         ArgumentNullException.ThrowIfNull(tool);
         _writer.Write("Withdraw", $"{role.Value}/{tool.Qualified}", tx => tx.Execute(
             "DELETE FROM grants WHERE role=$p0 AND source=$p1 AND tool=$p2",
             role.Value, tool.Source.Value, tool.Name.Value),
-                edits: [new(null, tool, role, [], null, false)]);
+                edits: [new(null, tool, role, [], null, false)],
+            direct: new(condition));
     }
 
     /// <inheritdoc/>
     public void Review(
         ToolId tool,
         bool required,
-        ImmutableArray<ParameterName> projection = default)
+        ImmutableArray<ParameterName> projection = default,
+        PolicyCondition? condition = null)
     {
         ArgumentNullException.ThrowIfNull(tool);
         var action = projection.IsDefault
@@ -133,11 +145,6 @@ public sealed class Registry : IPolicyStore, IBaselineStore
             {
                 throw new ConflictException("This operation always requires review.");
             }
-            if (!projection.IsDefault && mapping != null)
-            {
-                throw new ConflictException(
-                    "Reimport the operation to change selected fields.");
-            }
             if (tx.Execute("UPDATE tools SET review=$p0,projection=COALESCE($p3," +
                 "projection) WHERE source=$p1 AND name=$p2",
                 required, tool.Source.Value, tool.Name.Value,
@@ -145,7 +152,8 @@ public sealed class Registry : IPolicyStore, IBaselineStore
             {
                 throw new ConflictException("Unknown tool.");
             }
-        }, edits: [new(null, tool, null, [], null, required)]);
+        }, edits: [new(null, tool, null, [], null, required)],
+            direct: new(condition, projection));
     }
 
     /// <inheritdoc/>

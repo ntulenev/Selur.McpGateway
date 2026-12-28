@@ -201,6 +201,7 @@ export function createResources({
                             t,
                             state.services.find((s) => s.source === t.source)
                               ?.importedFields,
+                            state.revision,
                           ),
                         ),
                       ),

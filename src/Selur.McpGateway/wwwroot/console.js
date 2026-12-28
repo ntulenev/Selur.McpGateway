@@ -1,3 +1,4 @@
+import { currentPolicy } from "./policy.js";
 import { parsePolicyJson } from "./policy-json.js";
 import { createView } from "./view.js";
 import { createEditor } from "./editor.js";
@@ -76,7 +77,11 @@ export function createConsole(document, window) {
       if (response.status === 401)
         throw new Error("The operator token was not accepted.");
       const problem = await response.json().catch(() => ({}));
-      throw new Error(problem.detail || "Could not complete the request.");
+      const error = new Error(
+        problem.detail || "Could not complete the request.",
+      );
+      error.status = response.status;
+      throw error;
     }
     if (response.status === 204) return null;
     if (path === "suites") return parsePolicyJson(await response.text());
@@ -112,6 +117,7 @@ export function createConsole(document, window) {
       if (name === "audit") await editor.timeline(ref);
       if (name === "approvals") await editor.review(ref).catch(failure);
     }
+    return data;
   }
 
   function showCounts(counts) {
@@ -151,7 +157,21 @@ export function createConsole(document, window) {
   const failure = (error) => notify(error.message, true);
 
   async function send(path, data, method = "POST") {
-    const result = await request(path, method, data);
+    let result;
+    try {
+      result = await request(path, method, data);
+    } catch (error) {
+      if (error.status === 409 && data?.condition) {
+        const latest = await load().catch(() => null);
+        if (latest?.tools) {
+          error.message +=
+            " " +
+            currentPolicy(latest, path, data) +
+            " Close and reopen to edit the latest policy.";
+        }
+      }
+      throw error;
+    }
     try {
       await load();
       if (token)

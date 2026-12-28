@@ -151,11 +151,12 @@ export function createServiceEditor({
     });
     dialog.showModal();
   }
-  function controls(tool, imported) {
+  function controls(tool, imported, revision) {
     show("Controls for " + qualified(tool), "Save controls", async (data) => {
       if (data.mode === "Selected fields" && !data.projection.trim())
         throw new Error("Select at least one result field.");
       await send("review", {
+        condition: { revision, create: false },
         source: tool.source,
         tool: tool.tool,
         review: data.review === "Required",

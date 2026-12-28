@@ -44,8 +44,10 @@ public sealed class AccessReportTests
         await host.RestartAsync();
         var original = host.Admin.Read().Assignments.Single(a => a.Role.Value == "reporting");
         host.Admin.Assign(original, true);
+        Assert.Equal(2, host.Audit.AccessReview(30).Entries.Count(row => row.Usage.Count == 1));
+        host.Admin.Assign(original with { Expires = clock.Now.AddHours(2) }, true);
         Assert.Equal("Grant", Assert.Single(host.Audit.AccessReview(30).Entries, r => r.Usage.Count == 1).Kind);
-        host.Admin.Allow(original.Role, new(new("jira"), new("read")), []);
+        host.Admin.Allow(original.Role, new(new("jira"), new("read")), [], clock.Now.AddHours(2));
         host.Accounts.Remove(agent);
         host.Accounts.Create(agent);
         host.Admin.Assign(original, true);
@@ -158,7 +160,7 @@ public sealed class AccessReportTests
         Assert.Throws<ConflictException>(() => editor.Publish(first.Id));
         var second = editor.StageReview(report.Revision, 1, versions, until);
         Assert.Single(second.Approvals);
-        host.Admin.Assign(member, true);
+        host.Admin.Assign(member with { Expires = clock.Now.AddMinutes(90) }, true);
         Assert.Throws<ConflictException>(() => editor.Publish(second.Id));
         var fresh = host.Audit.AccessReview(1);
         var next = editor.StageReview(fresh.Revision, 1, [.. fresh.Entries.Select(e => e.Version)], until);

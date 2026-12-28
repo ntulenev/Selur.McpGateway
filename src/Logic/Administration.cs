@@ -30,14 +30,16 @@ public sealed class Administration : IAdministration
     /// <inheritdoc/>
     public void Assign(
         Assignment assignment,
-        bool enabled) => _registry.Assign(assignment, enabled);
+        bool enabled,
+        PolicyCondition? condition = null) => _registry.Assign(assignment, enabled, condition);
 
     /// <inheritdoc/>
     public void Allow(
         RoleId role,
         ToolId tool,
         ImmutableArray<ParameterRule> rules,
-        DateTimeOffset? expires = null)
+        DateTimeOffset? expires = null,
+        PolicyCondition? condition = null)
     {
         var definition = Read().Tools.SingleOrDefault(t => t.Id == tool)
             ?? throw new ConflictException("Unknown tool.");
@@ -45,18 +47,23 @@ public sealed class Administration : IAdministration
         {
             throw new ConflictException("This tool has unsupported input constraints.");
         }
-        _registry.Permit(new Grant(role, definition, rules) { Expires = expires });
+        _registry.Permit(new Grant(role, definition, rules) { Expires = expires },
+            condition);
     }
 
     /// <inheritdoc/>
-    public void Deny(RoleId role, ToolId tool) => _registry.Deny(role, tool);
+    public void Deny(
+        RoleId role,
+        ToolId tool,
+        PolicyCondition? condition = null) => _registry.Deny(role, tool, condition);
 
     /// <inheritdoc/>
     public void Review(
         ToolId tool,
         bool required,
-        ImmutableArray<ParameterName> projection = default) =>
-        _registry.Review(tool, required, projection);
+        ImmutableArray<ParameterName> projection = default,
+        PolicyCondition? condition = null) =>
+        _registry.Review(tool, required, projection, condition);
 
     /// <inheritdoc/>
     public ImmutableArray<PolicySuite> Suites() => _registry.Suites();
