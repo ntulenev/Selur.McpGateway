@@ -85,6 +85,12 @@ Service credentials live in a dedicated table as ASP.NET Core Data Protection ci
 updates verify the observed policy revision before committing. A second administrator's concurrent change
 requires a fresh discovery. The administrator chooses trusted downstream destinations. Restrict network egress and protect console access accordingly.
 
+Catalog comparison, confirmation and persistence use the same domain comparison
+for JSON schemas. It sorts object members recursively with ordinal ordering,
+retains array order and numeric tokens, and falls back to exact text for ambiguous
+JSON. Equivalent schemas keep their original bytes so existing template fingerprints
+remain valid.
+
 An unchanged registration still needs a current snapshot. The catalog store verifies
 the directory revision and registration identity inside the writer transaction. For
 a confirmed comparison it also checks the policy suite versions. An identical MCP
@@ -147,6 +153,11 @@ interruption can cause duplicate delivery with the same event ID. See the
 | SEL009 | Check delegate results, direct object returns in mapped lambdas and ASP.NET Core result payloads |
 | SEL010 | Require explicit Boolean decisions in transport contracts |
 | SEL011 | Keep approval reasons typed in review decisions and audit records |
+| SEL012 | Require typed investigation outcomes and evidence references |
+
+SEL012 checks `RecordFinding`, the result and evidence on `Finding`, and the return
+type of destination lookups. `FindingOutcome` determines whether an investigation
+closes. `EvidenceReference` validates the case identifier before persistence.
 
 SEL011 checks the reason parameter of `Decide` methods that take an `ApprovalId`
 first and the `Reason` properties on `Approval` and `Timeline`. The domain value

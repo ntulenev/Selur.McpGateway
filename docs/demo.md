@@ -296,7 +296,7 @@ Return to **Services**. Check the source, endpoint, discovery time and tool coun
 | Goal | Action in the backoffice |
 | --- | --- |
 | Pause a service | Select **Manage → Suspend → Confirm**. Use **Manage → Resume** to restore it. Suspension keeps the credential, tools and grants. |
-| Check for schema changes | Select **Rediscover**. Review affected tools and roles before **Rediscover and apply**. Changed or removed tools lose their grants. |
+| Check for schema changes | Select **Rediscover**. Review affected tools and roles before **Rediscover and apply**. A schema change or removal revokes the listed grants. Description edits keep them. Resume a suspended service before rediscovery. |
 | Schedule checks | Open **Monitor**, set 5 to 1440 minutes and choose **Save schedule**. Use `0` to turn checks off. Checks compare catalogs without applying changes. |
 | Replace a service key | Select **Rotate key**, enter the new service key and choose **Verify and rotate**. Selur requests the catalog to verify the replacement. The agent token stays the same. |
 | Limit concurrent calls | Open **Capacity**, set the service limit and save. Use `0` for unlimited calls. |
