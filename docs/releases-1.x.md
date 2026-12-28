@@ -1,6 +1,6 @@
 # Selur 1.x release notes
 
-[Latest patch](#11514--explicit-decisions-and-credential-handover) · [Operator guide](../README.md#backoffice)
+[Latest patch](#11515--catalog-refresh-and-token-delivery) · [Operator guide](../README.md#backoffice)
 
 Follow [backup and recovery](recovery.md) before upgrading. Keep the original application discriminator,
 database and key ring. Follow the [compatibility contract](compatibility.md) for host and client requirements.
@@ -508,3 +508,10 @@ namespaces. Regression coverage includes the previous storage representations.
 - The backoffice defers Back and Forward within the console while it issues or displays an agent, replacement or operator token. Copy the token and choose **Done** to continue. Leaving the page can still lose the token if you accept the browser warning or the browser suppresses it.
 - A draft with no changes returns HTTP 409 before it can invalidate approvals. Mixed drafts omit unchanged targets from the comparison, policy history and reverse draft.
 - No database migration or configuration changes are required from 1.15.13. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
+
+## 1.15.15 · Catalog refresh and token delivery
+
+- Identical OpenAPI imports and MCP refreshes preserve the directory revision, active approvals, grants, monitoring and staged drafts. Real catalog changes and explicit key rotations still create an audit entry and advance the revision.
+- The backoffice displays new agent, handover and operator tokens immediately. Copy the token and choose **Done** even if the account list is slow or unavailable. Use **Refresh** to retry loading accounts.
+- Approval decisions and audit records use the same validated reason in the domain. SEL011 guards this contract at build time. Existing HTTP labels and stored data remain compatible.
+- No database migration or configuration changes are required from 1.15.14. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
