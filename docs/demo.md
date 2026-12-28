@@ -106,7 +106,7 @@ $env:DemoAgent__Token = Read-Host 'Token for reporter' -MaskInput
 
 1. Open **Agents → + Register agent**, type `reporter` and select **Register**.
 2. Select **Copy token**, paste into the waiting **Agent** prompt and press Enter. The screenshot hides the value.
-3. Select **Done** and clear the clipboard. Selur shows the token only once. If you lose it, run the prompt again, select **Agents → Manage → Rotate token → Confirm** and copy the replacement.
+3. Select **Done** and clear the clipboard. Selur shows the token only once. If you lose it, run the prompt again, open **Agents → Manage**, choose **Rotate token** under **Account action**, then press **Rotate token** and copy the replacement.
 
 | Register the agent | Save its token |
 | --- | --- |

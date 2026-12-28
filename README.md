@@ -8,7 +8,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Current release](docs/releases-1.x.md#11512--concurrent-edits-and-preview-accuracy) · [Try the agent demo](#try-the-agent-demo) · [Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Request flow](#how-selur-handles-requests) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
+[Current release](docs/releases-1.x.md#11513--policy-suites-and-operator-dialogs) · [Try the agent demo](#try-the-agent-demo) · [Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Request flow](#how-selur-handles-requests) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
 
 ## Try the agent demo
 
@@ -392,7 +392,7 @@ This release supports a single self-hosted instance, manually provisioned bearer
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
 including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot)
-and the [1.15.12 maintenance changes](docs/releases-1.x.md#11512--concurrent-edits-and-preview-accuracy).
+and the [1.15.13 maintenance changes](docs/releases-1.x.md#11513--policy-suites-and-operator-dialogs).
 When upgrading, replace the entire published folder so the backoffice loads all browser modules.
 Check the version in the sidebar or request `/version`.
 
@@ -423,7 +423,7 @@ dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
 ./build/Test-Clean.ps1
 npm ci
-./build/Test-Pilot.ps1 -FromVersion v1.15.11
+./build/Test-Pilot.ps1 -FromVersion v1.15.12
 ./demo/Start-Demo.ps1
 npm test
 npx playwright install chromium
@@ -432,7 +432,7 @@ npm run test:e2e
 ```
 
 Use Node.js 24 to match CI. The upgrade drill needs the previous tag in the local Git checkout.
-Fetch it with `git fetch origin tag v1.15.11` if needed. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
+Fetch it with `git fetch origin tag v1.15.12` if needed. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
 
 To refresh the screenshots after publishing, run `npx playwright test guide.spec.js`. The [guide test](tests/e2e/guide.spec.js) supplies synthetic directory and audit responses to the published UI. Review the PNGs in `artifacts/backoffice/` before copying them into `docs/backoffice/`.
 

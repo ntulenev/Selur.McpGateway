@@ -103,9 +103,17 @@ For example, to change a service from 5 to 30 minutes at directory revision 42, 
 the write. Set the interval to 0 to stop or to 5–1440 minutes to enable checks.
 
 On HTTP 409, reload the relevant data and ask the operator to confirm again. Removing
-an absent agent or service also returns 409. An unchanged budget or capacity succeeds
-without advancing the revision after target and revision validation. Changing the
-monitoring interval never advances the policy revision.
+an absent agent or service also returns 409. Repeating the current budget, capacity or
+suspension state succeeds without advancing the revision after target and revision
+validation. Changing the monitoring interval never advances the policy revision.
+
+## Saved policy tests
+
+Send `name`, `version`, `required` and `cases` to `POST /api/suites`. For a new suite,
+use version `0`. To edit one, keep the name and current version from `GET /api/suites`.
+Supply `required` explicitly. Set it to `true` to block publication when a case fails
+or `false` for advisory results. Every case needs `agent`, `tool`, an `arguments`
+object and `expected`. Missing fields return HTTP 400 and leave the saved suite intact.
 
 ## Policy simulations
 

@@ -34,7 +34,10 @@ the existing property names and nulls, including string registration and version
 `PolicyPoint` distinguishes a registration from a permission version and a tool control
 version. SQLite reads those identifiers as typed values. The persistence-only
 `PolicyJson` converters keep them as strings in stored proposals, journal entries,
-baselines and exceptions. No database conversion is needed.
+baselines and exceptions. `ApprovalId` identifies a reviewed call and `CredentialId`
+identifies an agent credential. Their distinct types prevent accidental substitution
+when deciding a review or closing a handover. Both keep the existing 32 hexadecimal
+digits in storage and HTTP responses. No database conversion is needed.
 
 ## Use-case boundaries
 
@@ -129,16 +132,17 @@ interruption can cause duplicate delivery with the same event ID. See the
 | SEL008 | Public transport contract properties and fields cannot contain domain types, including nested records, collections and child namespaces |
 | SEL009 | Check delegate results, direct object returns in mapped lambdas and ASP.NET Core result payloads |
 
-SEL009 follows anonymous members, array elements, collection expressions and the
-argument to `Task.FromResult` or `ValueTask.FromResult`. It checks return values in
+SEL009 follows anonymous members, array elements, collection expressions, values
+passed to implicit `Add` calls in collection initializers and the argument to
+`Task.FromResult` or `ValueTask.FromResult`. It checks return values in
 synchronous and async mapped lambdas, including the branches of conditional, switch
 and null-coalescing expressions. Reading a model to compute a scalar is allowed.
 
-For local object, delegate, anonymous, array and task variables, the check follows
-the initializer when data flow shows no subsequent write in the block. Reassigned
-variables, custom untyped results and values erased across arbitrary method calls
-still need review. JSON compatibility tests cover access reports, usage, metrics and
-policy identifiers.
+For local objects, delegates, anonymous types, arrays, generic collections and tasks,
+the check follows the initializer when data flow shows no subsequent write in the
+block. Reassigned variables, later mutations, custom untyped results and values
+erased across arbitrary method calls still need review. JSON compatibility tests
+cover access reports, usage, metrics and policy identifiers.
 
 `build/Verify-Rules.ps1` inserts temporary source files and checks compiler diagnostics. Run it separately from normal compilation. Supply `-MSBuild` with the full path to Visual Studio MSBuild to repeat the checks there.
 
@@ -186,9 +190,9 @@ the operation vulnerable to changes made under the same name. On HTTP 409, load
 the current record and ask for confirmation again. Removing a missing agent or
 service also returns HTTP 409 and leaves the revision and history unchanged.
 
-The writer checks a limit's stored value after validating the revision and target.
-An identical budget or capacity skips the update and change record. This preserves
-the validity of pending approvals and drafts.
+The writer checks the stored value after validating the revision and target in the
+same transaction. Repeating the current budget, capacity or suspension state skips
+the update and change record. Pending and approved calls and staged drafts remain valid.
 
 Scheduling is independent of policy changes. The schedule editor also sends
 `expectedMinutes` from the monitor response. Inside a single SQLite write transaction,
