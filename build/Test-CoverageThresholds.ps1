@@ -24,10 +24,11 @@ function Assert-Rejected([xml]$Report, [xml]$Merged, [string]$Expected) {
 
 $check = Join-Path $PSScriptRoot 'Assert-Coverage.ps1'
 $common = (New-Layer Abstractions 100) + (New-Layer Models 98) + (New-Layer Logic 98) +
-    (New-Layer Transport 95) + (New-Layer Host 85)
-$unit = [xml]"<coverage><packages>$common$(New-Layer Persistence 20)</packages></coverage>"
-$full = [xml]("<coverage branches-covered='87' branches-valid='100'>" +
-    "<packages>$common$(New-Layer Persistence 95)</packages></coverage>")
+    (New-Layer Transport 95) + (New-Layer Host 95)
+$unit = [xml]("<coverage branches-covered='83' branches-valid='100'>" +
+    "<packages>$common$(New-Layer Persistence 93)</packages></coverage>")
+$full = [xml]("<coverage branches-covered='88' branches-valid='100'>" +
+    "<packages>$common$(New-Layer Persistence 97)</packages></coverage>")
 $null = & $check -Unit $unit -Combined $full
 foreach ($layer in 'Abstractions', 'Models', 'Logic', 'Transport', 'Persistence', 'Host') {
     $below = $unit.Clone()
@@ -37,8 +38,13 @@ foreach ($layer in 'Abstractions', 'Models', 'Logic', 'Transport', 'Persistence'
 $below = $full.Clone()
 $below.SelectSingleNode("//class[@filename='Persistence.cs']//line").hits = '0'
 Assert-Rejected $unit $below 'Coverage failed. Persistence combined lines'
+$below = $unit.Clone()
+$below.coverage.'branches-covered' = '82'
+Assert-Rejected $below $full 'Coverage failed. Unit branches'
+$below.coverage.'branches-valid' = '0'
+Assert-Rejected $below $full 'invalid coverage counts'
 $below = $full.Clone()
-$below.coverage.'branches-covered' = '86'
+$below.coverage.'branches-covered' = '87'
 Assert-Rejected $unit $below 'Coverage failed. Combined branches'
 $below.coverage.'branches-valid' = '0'
 Assert-Rejected $unit $below 'invalid coverage counts'
