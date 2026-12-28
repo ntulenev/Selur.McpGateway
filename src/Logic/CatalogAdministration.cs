@@ -74,7 +74,8 @@ public sealed class CatalogAdministration : ICatalogAdministration
         CancellationToken cancellationToken,
         long? revision = null)
     {
-        var service = _directory.Read().Services.SingleOrDefault(s => s.Id == source)
+        var current = _directory.Read();
+        var service = current.Services.SingleOrDefault(s => s.Id == source)
             ?? throw new ConflictException("Unknown source.");
         if (revision.HasValue && service.Revision != revision)
             throw new ConflictException(
@@ -82,7 +83,10 @@ public sealed class CatalogAdministration : ICatalogAdministration
         var key = replacement ?? _secrets.Get(service);
         var tools = await _servers.DiscoverAsync(service,
             key, cancellationToken).ConfigureAwait(false);
-        _registry.Save(service, key, tools, true);
+        if (replacement == null && Differences(current, source, tools).Length == 0)
+            _registry.ConfirmUnchanged(service);
+        else
+            _registry.Save(service, key, tools, true);
     }
 
     /// <inheritdoc/>
@@ -171,7 +175,11 @@ public sealed class CatalogAdministration : ICatalogAdministration
             changed ? "Replaces " + previous.Binding!.Operation : "Unchanged",
             changed ? [.. state.Grants.Where(g =>
                 g.Tool.Id.Source == service.Id).Select(g => g.Role.Value)] : []);
-        if (apply)
+        if (apply && previous != null && !changed)
+        {
+            _registry.ConfirmUnchanged(previous);
+        }
+        else if (apply)
         {
             var key = previous != null ? _secrets.Get(previous) :
                 replacement ?? throw new ArgumentException("Supply a key.");
@@ -264,7 +272,10 @@ public sealed class CatalogAdministration : ICatalogAdministration
                 throw new ConflictException(
                     "The catalog or local policy changed. Rediscover before applying.");
             }
-            _registry.Save(service, key, tools, true, suites);
+            if (changes.Length == 0)
+                _registry.ConfirmUnchanged(service, suites);
+            else
+                _registry.Save(service, key, tools, true, suites);
         }
         return new(fingerprint, state.Revision, changes, references);
     }

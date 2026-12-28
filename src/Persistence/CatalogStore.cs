@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Data.Sqlite;
 
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
@@ -80,17 +81,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         var encrypted = _protection.CreateProtector(source).Protect(key.Value);
         _writer.Write(replace ? "Refresh service" : "Connect service", source, tx =>
         {
-            if (!compared.IsDefault &&
-                !tx.Query("SELECT name,version FROM current_suites ORDER BY name",
-                r => (r.GetString(0), r.GetInt64(1)))
-                    .SequenceEqual(compared.Select(s => (s.Name, s.Version))))
-            {
-                throw new ConflictException("Policy tests changed. Repeat discovery.");
-            }
-            if (replace && service.Revision is { } revision && revision != tx.Revision())
-            {
-                throw new ConflictException("The writer changed. Repeat discovery.");
-            }
+            VerifyComparison(tx, replace ? service.Revision : null, compared);
             if (!replace)
             {
                 tx.Execute("INSERT INTO services(id,endpoint) VALUES ($p0,$p1)",
@@ -303,6 +294,51 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
                     _clock.GetUtcNow().ToUnixTimeMilliseconds(), json, job.Revision);
         }
         tx.Commit();
+    }
+
+    /// <inheritdoc/>
+    public void ConfirmUnchanged(
+        Service service,
+        ImmutableArray<PolicySuite> compared = default)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        using var writer = _database.Writer.EnterScope();
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        var revision = service.Revision ??
+            throw new ConflictException("Repeat discovery with a current revision.");
+        VerifyComparison(tx, revision, compared);
+        if (!tx.Query("""
+            SELECT 1 FROM services WHERE id=$p0 AND endpoint=$p1 AND binding_id IS $p2
+            """, _ => true, service.Id.Value,
+            service.Endpoint.Address.AbsoluteUri, service.BindingId).SingleOrDefault())
+        {
+            throw new ConflictException("The registration changed during discovery.");
+        }
+        if (service.Binding == null)
+        {
+            tx.Execute("UPDATE services SET discovered=$p0 WHERE id=$p1",
+                _clock.GetUtcNow().ToUnixTimeMilliseconds(), service.Id.Value);
+        }
+        tx.Commit();
+    }
+
+    private static void VerifyComparison(
+        SqliteTransaction tx,
+        long? revision,
+        ImmutableArray<PolicySuite> compared)
+    {
+        if (!compared.IsDefault &&
+            !tx.Query("SELECT name,version FROM current_suites ORDER BY name",
+            r => (r.GetString(0), r.GetInt64(1)))
+                .SequenceEqual(compared.Select(s => (s.Name, s.Version))))
+        {
+            throw new ConflictException("Policy tests changed. Repeat discovery.");
+        }
+        if (revision.HasValue && revision != tx.Revision())
+        {
+            throw new ConflictException("The writer changed. Repeat discovery.");
+        }
     }
 
     private readonly IRegistryWriter _writer;
