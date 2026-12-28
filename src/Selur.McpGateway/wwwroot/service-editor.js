@@ -10,13 +10,13 @@ export function createServiceEditor({
   request,
 }) {
   const { node } = view;
-  function service(source, imported) {
+  function service(source, imported, revision) {
     show(
       source ? "Rotate key for " + source : "Connect service",
       imported ? "Rotate key" : source ? "Verify and rotate" : "Connect",
       async (data) => {
         await send(
-          source ? "refresh" : "services",
+          source ? "refresh?revision=" + revision : "services",
           source ? { source, key: data.key } : data,
         );
       },
@@ -42,14 +42,14 @@ export function createServiceEditor({
     dialog.showModal();
   }
 
-  async function monitor(service) {
+  async function monitor(service, revision) {
     const path = "services/" + service.source + "/monitor";
     const status = await request(path);
     show(
       "Catalog monitoring · " + service.source,
       "Save schedule",
       async (data) => {
-        await send(path + "/" + data.minutes, {});
+        await send(path + "/" + data.minutes + "?revision=" + revision, {});
       },
     );
     const minutes = field("Check interval (minutes)", "minutes", {
@@ -141,7 +141,7 @@ export function createServiceEditor({
       "Confirm",
       async (data) => {
         if (data.action === "Remove") await send(path + "?revision=" + revision, null, "DELETE");
-        else await send(path + "/suspension/" + !service.disabled, {});
+        else await send(path + "/suspension/" + !service.disabled + "?revision=" + revision, {});
       },
       true,
     );

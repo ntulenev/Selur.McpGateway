@@ -94,7 +94,7 @@ export function createResources({
                 : preview,
               group(
                 button("Assign role", () => editor.assign(state, name)),
-                budget(state.budgets, name),
+                budget(state.budgets, name, state.revision),
                 button("Manage", () => editor.manage(state, name)),
               ),
             ];
@@ -140,13 +140,13 @@ export function createResources({
         ...(!s.importedFields
           ? [
               button("Monitor", () =>
-                editor.monitor(s).catch((e) => notify(e.message, true)),
+                editor.monitor(s, state.revision).catch((e) => notify(e.message, true)),
               ),
             ]
           : []),
-        budget(state.capacity, s.source, true),
+        budget(state.capacity, s.source, state.revision, true),
         button("Manage", () => editor.destination(s, state.revision)),
-        button("Rotate key", () => editor.service(s.source, s.importedFields)),
+        button("Rotate key", () => editor.service(s.source, s.importedFields, state.revision)),
       ),
     ]);
     const header = title(

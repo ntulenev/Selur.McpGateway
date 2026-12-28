@@ -95,11 +95,17 @@ public sealed class RegistryWriter : IRegistryWriter
     }
 
     /// <inheritdoc/>
-    public void SetLimit(string action, string id, int limit, string sql)
+    public void SetLimit(
+        string action,
+        string id,
+        int limit,
+        string sql,
+        long? revision = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(limit);
         Write(action, id, tx =>
         {
+            tx.RequireRevision(revision);
             if (tx.Execute(sql, limit, id) == 0)
             {
                 throw new ConflictException("Unknown target.");

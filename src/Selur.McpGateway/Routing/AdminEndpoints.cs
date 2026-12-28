@@ -109,15 +109,18 @@ internal static class AdminEndpoints
                     return Results.NoContent();
                 });
         api.MapPost("/agents/{agent}/handover",
-            (string agent, HandoverRequest input, IAccountAdministration admin) =>
-                new TokenResponse(admin.StartHandover(new(agent), new(input.Until))));
+            (string agent, long? revision, HandoverRequest input,
+                IAccountAdministration admin) =>
+                new TokenResponse(admin.StartHandover(
+                    new(agent), new(input.Until), revision)));
         api.MapPost("/agents/{agent}/rotate",
-            (string agent, IAccountAdministration admin) =>
-            new TokenResponse(admin.Rotate(new(agent))));
+            (string agent, long? revision, IAccountAdministration admin) =>
+            new TokenResponse(admin.Rotate(new(agent), revision)));
         api.MapPost("/agents/{agent}/suspension/{suspended:bool}",
-            (string agent, bool suspended, IAccountAdministration admin) =>
+            (string agent, bool suspended, long? revision,
+                IAccountAdministration admin) =>
             {
-                admin.Suspend(new(agent), suspended);
+                admin.Suspend(new(agent), suspended, revision);
                 return Results.NoContent();
             });
         read.MapGet("/deliveries",
@@ -150,24 +153,27 @@ internal static class AdminEndpoints
             return Results.NoContent();
         });
         api.MapPost("/agents/{agent}/budget/{limit:int}",
-            (string agent, int limit, IAccountAdministration admin) =>
+            (string agent, int limit, long? revision,
+                IAccountAdministration admin) =>
             {
-                admin.Budget(new(agent), limit);
+                admin.Budget(new(agent), limit, revision);
                 return Results.NoContent();
             });
         api.MapPost("/services/{source}/capacity/{limit:int}",
-            (string source, int limit, ICatalogAdministration admin) =>
+            (string source, int limit, long? revision,
+                ICatalogAdministration admin) =>
             {
-                admin.Capacity(new(source), limit);
+                admin.Capacity(new(source), limit, revision);
                 return Results.NoContent();
             });
         api.MapGet("/services/{source}/monitor",
             (string source, ICatalogAdministration admin) =>
             CatalogStatusResponse.From(admin.Monitor(new(source))));
         api.MapPost("/services/{source}/monitor/{minutes:int}",
-            (string source, int minutes, ICatalogAdministration admin) =>
+            (string source, int minutes, long? revision,
+                ICatalogAdministration admin) =>
             {
-                admin.Schedule(new(source), minutes);
+                admin.Schedule(new(source), minutes, revision);
                 return Results.NoContent();
             });
         api.MapPost("/services/{source}/catalog",
@@ -186,9 +192,10 @@ internal static class AdminEndpoints
                 (await admin.CompareAsync(new(source), token))
                     .Select(CatalogChangeResponse.From).ToArray());
         api.MapPost("/services/{source}/suspension/{disabled:bool}",
-            (string source, bool disabled, ICatalogAdministration admin) =>
+            (string source, bool disabled, long? revision,
+                ICatalogAdministration admin) =>
             {
-                admin.Disable(new(source), disabled);
+                admin.Disable(new(source), disabled, revision);
                 return Results.NoContent();
             });
         api.MapDelete("/services/{source}",
@@ -393,11 +400,13 @@ internal static class AdminEndpoints
 
     private static async Task<IResult> RefreshAsync(
         RefreshRequest input,
+        long? revision,
         ICatalogAdministration admin,
         CancellationToken cancellationToken)
     {
         var replacement = input.Key == null ? null : new ServiceKey(input.Key);
-        await admin.RefreshAsync(new(input.Source), replacement, cancellationToken);
+        await admin.RefreshAsync(new(input.Source), replacement,
+            cancellationToken, revision);
         return Results.NoContent();
     }
 }

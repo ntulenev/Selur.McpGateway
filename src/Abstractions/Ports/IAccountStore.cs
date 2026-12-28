@@ -48,7 +48,10 @@ public interface IAccountStore
     /// <param name="suspended">
     /// Whether to block access.
     /// </param>
-    void Suspend(AgentId agent, bool suspended);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Suspend(AgentId agent, bool suspended, long? revision = null);
 
     /// <summary>
     /// Invalidates the old token and replaces its verifier.
@@ -59,7 +62,10 @@ public interface IAccountStore
     /// <param name="digest">
     /// The replacement token digest.
     /// </param>
-    void Rotate(AgentId agent, string digest);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Rotate(AgentId agent, string digest, long? revision = null);
 
     /// <summary>
     /// Lists named operators without their credentials.
@@ -105,7 +111,10 @@ public interface IAccountStore
     /// <param name="limit">
     /// The maximum, zero to disable.
     /// </param>
-    void Budget(AgentId agent, int limit);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Budget(AgentId agent, int limit, long? revision = null);
 
     /// <summary>
     /// Atomically moves the current credential into a bounded overlap.
@@ -119,7 +128,14 @@ public interface IAccountStore
     /// <param name="digest">
     /// The verifier for the new credential.
     /// </param>
-    void StartHandover(AgentId agent, HandoverWindow window, string digest);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void StartHandover(
+        AgentId agent,
+        HandoverWindow window,
+        string digest,
+        long? revision = null);
 
     /// <summary>
     /// Returns the active credentials and their last use.

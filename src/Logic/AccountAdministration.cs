@@ -42,14 +42,14 @@ public sealed class AccountAdministration : IAccountAdministration, IAgentIdenti
         _registry.Remove(agent, revision);
 
     /// <inheritdoc/>
-    public void Suspend(AgentId agent, bool suspended) =>
-        _registry.Suspend(agent, suspended);
+    public void Suspend(AgentId agent, bool suspended, long? revision = null) =>
+        _registry.Suspend(agent, suspended, revision);
 
     /// <inheritdoc/>
-    public string Rotate(AgentId agent)
+    public string Rotate(AgentId agent, long? revision = null)
     {
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(TOKEN_BYTES));
-        _registry.Rotate(agent, CredentialDigest.Compute(token));
+        _registry.Rotate(agent, CredentialDigest.Compute(token), revision);
         return token;
     }
 
@@ -79,13 +79,18 @@ public sealed class AccountAdministration : IAccountAdministration, IAgentIdenti
     }
 
     /// <inheritdoc/>
-    public void Budget(AgentId agent, int limit) => _registry.Budget(agent, limit);
+    public void Budget(AgentId agent, int limit, long? revision = null) =>
+        _registry.Budget(agent, limit, revision);
 
     /// <inheritdoc/>
-    public string StartHandover(AgentId agent, HandoverWindow window)
+    public string StartHandover(
+        AgentId agent,
+        HandoverWindow window,
+        long? revision = null)
     {
         var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(TOKEN_BYTES));
-        _registry.StartHandover(agent, window, CredentialDigest.Compute(token));
+        _registry.StartHandover(agent, window, CredentialDigest.Compute(token),
+            revision);
         return token;
     }
 

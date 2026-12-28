@@ -59,5 +59,13 @@ public interface IRegistryWriter
     /// <param name="sql">
     /// The store's parameterized update.
     /// </param>
-    void SetLimit(string action, string id, int limit, string sql);
+    /// <param name="revision">
+    /// The observed revision of the affected directory.
+    /// </param>
+    void SetLimit(
+        string action,
+        string id,
+        int limit,
+        string sql,
+        long? revision = null);
 }

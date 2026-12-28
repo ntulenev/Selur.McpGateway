@@ -187,7 +187,7 @@ export function createConsole(document, window) {
         notify(
           method === "DELETE"
             ? "Access removed."
-            : path === "refresh" && data.key
+            : path.startsWith("refresh?") && data.key
               ? "Service key rotated."
               : messages[path] || "",
         );
