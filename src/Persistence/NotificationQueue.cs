@@ -42,8 +42,7 @@ public sealed class NotificationQueue : INotificationQueue, IDeliveryMonitor
             return null;
         }
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         var now = _clock.GetUtcNow();
         var ready = tx.Query($"""
             SELECT id,kind,reference,attempts FROM notifications n WHERE {ACTIONABLE}
@@ -69,8 +68,7 @@ public sealed class NotificationQueue : INotificationQueue, IDeliveryMonitor
     public void Complete(string eventId)
     {
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         tx.Execute("DELETE FROM notifications WHERE id=$p0 AND destination=$p1",
             eventId, _destination);
         tx.Commit();
@@ -83,8 +81,7 @@ public sealed class NotificationQueue : INotificationQueue, IDeliveryMonitor
         {
             return new(false, 0, 0, 0);
         }
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query($"""
             SELECT count(*) FILTER(WHERE attempts=0) AS scheduled,
                 count(*) FILTER(WHERE attempts>0 AND attempts<$p3) AS retrying,

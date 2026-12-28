@@ -45,8 +45,7 @@ public sealed class ApprovalStore : IApprovalStore
     /// <inheritdoc/>
     public OperatorAlerts Alerts()
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         var now = _clock.GetUtcNow();
         return tx.Query("""
             SELECT count(*) AS pending, count(*) FILTER(WHERE expires<=$p2) AS expiring,
@@ -69,8 +68,7 @@ public sealed class ApprovalStore : IApprovalStore
 
     private ImmutableArray<Approval> ReadApprovals(bool active)
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query("""
             SELECT *, CASE WHEN status IN ('Approved','Waiting')
             AND (expires<=$p0 OR revision<>$p1)
@@ -93,8 +91,7 @@ public sealed class ApprovalStore : IApprovalStore
         ArgumentNullException.ThrowIfNull(id);
         ArgumentNullException.ThrowIfNull(reason);
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         if (tx.Execute("""
             UPDATE approvals SET status=$p0,reviewer=$p1,reason=$p2,decided=$p3
             WHERE id=$p4 AND status='Waiting' AND expires>$p3 AND revision=$p5

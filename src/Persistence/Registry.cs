@@ -1,8 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 
-using Microsoft.Data.Sqlite;
-
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
 using Selur.McpGateway.Models.Audit;
@@ -48,8 +46,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     /// <inheritdoc/>
     public DirectorySnapshot Read()
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return SnapshotReader.Read(tx, _clock.GetUtcNow());
     }
 
@@ -60,7 +57,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         PolicyCondition? condition = null)
     {
         ArgumentNullException.ThrowIfNull(assignment);
-        _writer.Write(enabled ? "Assign" : "Revoke",
+        _writer.Mutate(enabled ? "Assign" : "Revoke",
             $"{assignment.Agent.Value}/{assignment.Project.Value}" +
             $"/{assignment.Role.Value}",
             tx => SaveAssignment(tx, assignment, enabled),
@@ -69,7 +66,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     }
 
     private static void SaveAssignment(
-        SqliteTransaction tx,
+        IStorageTransaction tx,
         Assignment assignment,
         bool enabled) =>
         tx.Execute(enabled
@@ -79,7 +76,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
             assignment.Agent.Value, assignment.Role.Value, assignment.Project.Value,
             assignment.Expires?.ToUnixTimeMilliseconds());
 
-    private static void SaveGrant(SqliteTransaction tx, Grant grant)
+    private static void SaveGrant(IStorageTransaction tx, Grant grant)
     {
         var rules = grant.Rules.Select(r => new StoredRule(r.Name.Value, [.. r.Values]));
         var written = tx.Execute("""
@@ -102,7 +99,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         PolicyCondition? condition = null)
     {
         ArgumentNullException.ThrowIfNull(grant);
-        _writer.Write("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}",
+        _writer.Mutate("Grant", $"{grant.Role.Value}/{grant.Tool.Id.Qualified}",
             tx => SaveGrant(tx, grant),
             edits: [new(null, grant.Tool.Id, grant.Role,
                 grant.Rules, grant.Expires, true) { Origin = grant.Origin }],
@@ -117,7 +114,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     {
         ArgumentNullException.ThrowIfNull(role);
         ArgumentNullException.ThrowIfNull(tool);
-        _writer.Write("Withdraw", $"{role.Value}/{tool.Qualified}", tx => tx.Execute(
+        _writer.Mutate("Withdraw", $"{role.Value}/{tool.Qualified}", tx => tx.Execute(
             "DELETE FROM grants WHERE role=$p0 AND source=$p1 AND tool=$p2",
             role.Value, tool.Source.Value, tool.Name.Value),
                 edits: [new(null, tool, role, [], null, false)],
@@ -135,7 +132,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         var action = projection.IsDefault
             ? required ? "Require approval" : "Disable approval"
             : "Update approval and output settings";
-        _writer.Write(action,
+        _writer.Mutate(action,
             tool.Qualified, tx =>
         {
             var mapping = tx.Query("SELECT binding FROM services WHERE id=$p0",
@@ -176,7 +173,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
             target += $" | proposal {saved.Id.Value:N} v{saved.Version}";
         if (draft.Preview.Proposal?.Author is string author)
             target += $" | submitted by {author}";
-        return _writer.Write("Publish policy", target, tx =>
+        return _writer.Mutate("Publish policy", target, tx =>
         {
             var now = _clock.GetUtcNow();
             var suites = tx.Query("SELECT name,version FROM current_suites ORDER BY name",
@@ -231,8 +228,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     /// <inheritdoc/>
     public ImmutableArray<PolicySuite> Suites()
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query("SELECT * FROM current_suites ORDER BY name",
             r => new PolicySuite((string)r["name"],
                 (long)r["version"], (long)r["required"] != 0,
@@ -248,8 +244,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         const int maxSuites = 20;
         var examples = JsonSerializer.Serialize(suite.Cases);
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         var current = tx.Query("SELECT version FROM current_suites WHERE name=$p0",
             r => r.GetInt64(0), suite.Name).SingleOrDefault();
         if (current != suite.Version)
@@ -272,28 +267,25 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     /// <inheritdoc/>
     public PolicyWorkspace Workspace()
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return Workspace(tx);
     }
 
-    private PolicyWorkspace Workspace(SqliteTransaction tx) =>
+    private PolicyWorkspace Workspace(IStorageTransaction tx) =>
         SnapshotReader.Workspace(tx, _clock.GetUtcNow());
 
     /// <inheritdoc/>
     public ImmutableArray<PolicyRevision> History(HistoryQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return PolicyJournal.Search(tx, query);
     }
 
     /// <inheritdoc/>
     public ImmutableArray<BaselineVersion> Baselines()
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query("SELECT name,version,role,author,revision " +
             "FROM role_baselines ORDER BY name,version DESC",
             r => new BaselineVersion((string)r["name"], (long)r["version"],
@@ -305,8 +297,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     {
         ArgumentNullException.ThrowIfNull(role);
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         var current = LatestBaseline(tx, name);
         if (revision != tx.Revision() || current != replace ||
             (replace != 0 && ReadBaseline(tx, name, replace).Role != role))
@@ -321,12 +312,12 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         return baseline;
     }
 
-    private static long LatestBaseline(SqliteTransaction tx, string name) =>
+    private static long LatestBaseline(IStorageTransaction tx, string name) =>
         tx.Query("SELECT COALESCE(MAX(version),0) FROM role_baselines WHERE name=$p0",
             r => r.GetInt64(0), name).Single();
 
     private static RoleBaseline ReadBaseline(
-        SqliteTransaction tx,
+        IStorageTransaction tx,
         string name,
         long version) =>
         tx.Query("SELECT detail FROM role_baselines WHERE name=$p0 AND version=$p1",
@@ -337,12 +328,11 @@ public sealed class Registry : IPolicyStore, IBaselineStore
     /// <inheritdoc/>
     public RoleComparison CompareRole(string name, long version)
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return CompareRole(tx, name, version);
     }
 
-    private RoleComparison CompareRole(SqliteTransaction tx, string name, long version)
+    private RoleComparison CompareRole(IStorageTransaction tx, string name, long version)
     {
         var baseline = ReadBaseline(tx, name, version);
         var live = Workspace(tx);
@@ -379,8 +369,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         DateTimeOffset until)
     {
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         var report = CompareRole(tx, name, version);
         var diff = report.Differences.SingleOrDefault(d => d.Observed.Edit.Key == key);
         if (!report.Current || report.Revision != revision ||
@@ -393,7 +382,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
         tx.Commit();
     }
 
-    private void VerifyCorrections(SqliteTransaction tx, ImmutableArray<PolicyEdit> edits)
+    private void VerifyCorrections(IStorageTransaction tx, ImmutableArray<PolicyEdit> edits)
     {
         var corrections = edits.Where(e => e.Correction != null)
             .GroupBy(e => (e.Correction!.Name, e.Correction.Version));

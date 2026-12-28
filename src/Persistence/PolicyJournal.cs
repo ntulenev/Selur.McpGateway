@@ -1,8 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
 
-using Microsoft.Data.Sqlite;
-
 using Selur.McpGateway.Models.Access;
 using Selur.McpGateway.Models.Audit;
 
@@ -32,7 +30,7 @@ internal static class PolicyJournal
     /// The affected policy targets.
     /// </param>
     internal static void Record(
-        SqliteTransaction tx,
+        IStorageTransaction tx,
         long revision,
         PolicyWorkspace before,
         PolicyWorkspace after,
@@ -60,7 +58,7 @@ internal static class PolicyJournal
     /// The cursor and filters.
     /// </param>
     internal static ImmutableArray<PolicyRevision> Search(
-        SqliteTransaction tx,
+        IStorageTransaction tx,
         HistoryQuery query)
     {
         const int pageSize = 25;

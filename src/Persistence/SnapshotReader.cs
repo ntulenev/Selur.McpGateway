@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
+using System.Data.Common;
 using System.Text.Json;
-
-using Microsoft.Data.Sqlite;
 
 using Selur.McpGateway.Models.Access;
 using Selur.McpGateway.Models.Audit;
@@ -22,7 +21,7 @@ internal static class SnapshotReader
     /// <param name="now">
     /// The time used for policy and usage windows.
     /// </param>
-    internal static PolicyWorkspace Workspace(SqliteTransaction tx, DateTimeOffset now)
+    internal static PolicyWorkspace Workspace(IStorageTransaction tx, DateTimeOffset now)
     {
         var ids = tx.Query("""
             SELECT 'agent/'||id,registration FROM agents
@@ -46,7 +45,7 @@ internal static class SnapshotReader
     /// <param name="now">
     /// The time used for policy and usage windows.
     /// </param>
-    internal static DirectorySnapshot Read(SqliteTransaction tx, DateTimeOffset now)
+    internal static DirectorySnapshot Read(IStorageTransaction tx, DateTimeOffset now)
     {
         var agents = tx.Query("SELECT id FROM agents ORDER BY id",
             r => new AgentId(r.GetString(0)));
@@ -115,17 +114,17 @@ internal static class SnapshotReader
         };
     }
 
-    private static Usage ReadUsage(SqliteDataReader row)
+    private static Usage ReadUsage(DbDataReader row)
     {
         const int usedColumn = 2;
         return new(row.GetString(0), row.GetInt32(1), row.GetInt32(usedColumn));
     }
 
-    private static DateTimeOffset? Expiry(SqliteDataReader row) =>
+    private static DateTimeOffset? Expiry(DbDataReader row) =>
         row["expires"] is long value ?
             DateTimeOffset.FromUnixTimeMilliseconds(value) : null;
 
-    private static ToolDefinition ReadTool(SqliteDataReader row) =>
+    private static ToolDefinition ReadTool(DbDataReader row) =>
         new(new(new((string)row["source"]), new((string)row["name"])),
             (string)row["description"], (string)row["schema"],
             Decode((string)row["parameters"]), Decode((string)row["required"]))

@@ -37,8 +37,7 @@ public sealed class AuditTrail : IAuditTrail
     {
         ArgumentNullException.ThrowIfNull(entry);
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         Insert(tx, entry);
         tx.Commit();
     }
@@ -49,8 +48,7 @@ public sealed class AuditTrail : IAuditTrail
         ArgumentNullException.ThrowIfNull(entry);
         ArgumentNullException.ThrowIfNull(intent);
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         var now = _clock.GetUtcNow();
         var outcome = "Denied";
         string? blocked = null;
@@ -136,7 +134,7 @@ public sealed class AuditTrail : IAuditTrail
     }
 
     private static string? CheckLimits(
-        Microsoft.Data.Sqlite.SqliteTransaction tx,
+        IStorageTransaction tx,
         CallRecord entry,
         DateTimeOffset now)
     {
@@ -164,7 +162,7 @@ public sealed class AuditTrail : IAuditTrail
     }
 
     private static void Insert(
-        Microsoft.Data.Sqlite.SqliteTransaction tx,
+        IStorageTransaction tx,
         CallRecord entry,
         string? review = null)
     {
@@ -188,8 +186,7 @@ public sealed class AuditTrail : IAuditTrail
     public void Finish(string correlation, string outcome, TimeSpan duration)
     {
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         if (tx.Execute("""
             UPDATE calls SET outcome=$p1,duration=$p2
             WHERE correlation=$p0 AND outcome='Pending'
@@ -214,8 +211,7 @@ public sealed class AuditTrail : IAuditTrail
         {
             throw new ArgumentException("Query too long.");
         }
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query("""
             SELECT * FROM calls WHERE ($p3=0 OR id IN (SELECT id FROM unresolved))
             AND ($p1 IS NULL OR id<$p1) AND ($p2='' OR
@@ -237,8 +233,7 @@ public sealed class AuditTrail : IAuditTrail
     /// <inheritdoc/>
     public ImmutableArray<ServiceMetric> Metrics()
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query("""
             SELECT source,count(*) AS total,
             sum(outcome<>'Succeeded') AS failures,avg(duration) AS mean
@@ -253,8 +248,7 @@ public sealed class AuditTrail : IAuditTrail
     public int Purge(DateTimeOffset cutoff)
     {
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         var rows = tx.Execute("""
             DELETE FROM calls WHERE started<$p0 AND outcome<>'Pending'
             AND id NOT IN (SELECT id FROM unresolved)
@@ -280,8 +274,7 @@ public sealed class AuditTrail : IAuditTrail
     public Timeline Timeline(string correlation)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(correlation);
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         var findings =
             tx.Query("SELECT * FROM findings WHERE correlation=$p0 ORDER BY id",
             r => new Finding((string)r["at"], (string)r["actor"],
@@ -334,8 +327,7 @@ public sealed class AuditTrail : IAuditTrail
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(evidence);
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         if (tx.Execute("""
             INSERT INTO findings(correlation,at,actor,result,evidence)
             SELECT correlation,$p1,$p2,$p3,$p4 FROM unresolved WHERE correlation=$p0
@@ -354,8 +346,7 @@ public sealed class AuditTrail : IAuditTrail
     /// <inheritdoc/>
     public string LookupBinding(string correlation)
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query("SELECT binding_id FROM unresolved " +
             "WHERE correlation=$p0 AND lookup_until>$p1",
             r => r.GetString(0), correlation,

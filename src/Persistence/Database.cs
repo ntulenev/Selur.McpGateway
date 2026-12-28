@@ -35,34 +35,49 @@ public sealed class Database : IDatabase
         }.ToString();
         using var connection = Open();
         using var command = connection.CreateCommand();
-        using (var tx = connection.BeginTransaction())
+        using (var transaction = connection.BeginTransaction())
         {
-            var version = tx.Query("PRAGMA user_version", r => r.GetInt32(0)).Single();
-            if (version > _upgrades.Length || version < 0)
-            {
-                throw new InvalidOperationException(
-                    "Unsupported Selur database version. Use a compatible release.");
-            }
-
-            while (version < _upgrades.Length)
-            {
-                tx.Execute(_upgrades[version]);
-                version++;
-                tx.Execute($"PRAGMA user_version = {version}");
-            }
-            tx.Execute("DELETE FROM notification_target");
-            if (destination != null)
-            {
-                tx.Execute("INSERT INTO notification_target VALUES ($p0,$p1)",
-                    destination,
-                    (long)OperatorAlerts.Reminder.TotalMilliseconds);
-            }
-            tx.Execute(
-                "UPDATE calls SET outcome='Outcome unknown' WHERE outcome='Pending'");
-            tx.Commit();
+            Upgrade(new SqliteSession(transaction), destination);
         }
         command.CommandText = "PRAGMA journal_mode = WAL";
         command.ExecuteNonQuery();
+    }
+
+    /// <summary>
+    /// Applies schema upgrades and recovers interrupted work atomically.
+    /// </summary>
+    /// <param name="tx">
+    /// The startup transaction.
+    /// </param>
+    /// <param name="destination">
+    /// The configured notification destination identifier, if enabled.
+    /// </param>
+    internal static void Upgrade(IStorageTransaction tx, string? destination)
+    {
+        ArgumentNullException.ThrowIfNull(tx);
+        var version = tx.Query("PRAGMA user_version", r => r.GetInt32(0)).Single();
+        if (version > _upgrades.Length || version < 0)
+        {
+            throw new InvalidOperationException(
+                "Unsupported Selur database version. Use a compatible release.");
+        }
+
+        while (version < _upgrades.Length)
+        {
+            tx.Execute(_upgrades[version]);
+            version++;
+            tx.Execute($"PRAGMA user_version = {version}");
+        }
+        tx.Execute("DELETE FROM notification_target");
+        if (destination != null)
+        {
+            tx.Execute("INSERT INTO notification_target VALUES ($p0,$p1)",
+                destination,
+                (long)OperatorAlerts.Reminder.TotalMilliseconds);
+        }
+        tx.Execute(
+            "UPDATE calls SET outcome='Outcome unknown' WHERE outcome='Pending'");
+        tx.Commit();
     }
 
     /// <inheritdoc/>
