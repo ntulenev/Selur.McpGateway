@@ -17,7 +17,12 @@ export function createConsole(document, window) {
   const notice = get("#notice");
   const endpoint = window.location.origin + "/mcp";
   const copy = (text) => window.navigator.clipboard.writeText(text);
-  const editor = createEditor(document, view, send, copy, request);
+  let navigationDeferred = false;
+  const editor = createEditor(document, view, send, copy, request, () => {
+    if (!navigationDeferred) return;
+    navigationDeferred = false;
+    navigate();
+  });
   let token = "",
     generation = 0,
     session = 0,
@@ -144,7 +149,7 @@ export function createConsole(document, window) {
     const ref = new URLSearchParams(window.location.hash.split("?")[1]).get(
       "reference",
     );
-    if (ref && /^[a-f0-9]{32}$/.test(ref)) {
+    if (!editor.protectsToken() && ref && /^[a-f0-9]{32}$/.test(ref)) {
       window.history.replaceState(null, "", "#" + name);
       if (name === "audit") await editor.timeline(ref);
       if (name === "approvals") await editor.review(ref).catch(failure);
@@ -206,6 +211,7 @@ export function createConsole(document, window) {
       }
       throw error;
     }
+    if (navigationDeferred) return result;
     try {
       await load();
       if (token)
@@ -244,6 +250,7 @@ export function createConsole(document, window) {
   get("#logout").onclick = () => {
     ++generation;
     ++session;
+    navigationDeferred = false;
     editor.reset();
     token = "";
     workspace.hidden = true;
@@ -279,9 +286,18 @@ export function createConsole(document, window) {
       button.disabled = false;
     }
   };
-  window.addEventListener("hashchange", () => {
+  function navigate() {
+    if (editor.protectsToken()) {
+      // The URL already reflects the latest Back or Forward action.
+      navigationDeferred = true;
+      return;
+    }
     editor.reset();
     if (token && !workspace.hidden) load().catch(failure);
+  }
+  window.addEventListener("hashchange", navigate);
+  window.addEventListener("beforeunload", (event) => {
+    if (editor.protectsToken()) event.preventDefault();
   });
   for (const item of document.querySelectorAll(".server"))
     item.textContent = window.location.host;

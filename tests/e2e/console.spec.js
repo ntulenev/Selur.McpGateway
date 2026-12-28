@@ -483,3 +483,53 @@ for (const rotate of [true, false]) {
     },
   );
 }
+
+test("Back and Forward preserve a pending rotation and its one-time result", async ({
+  operator,
+}) => {
+  const { page, click, signIn, register, nav } = operator;
+  await register();
+  await signIn();
+  await nav("Access");
+  await nav("Agents");
+  await click("Manage");
+  await page.getByLabel("Account action").selectOption("Rotate token");
+  let release, committed;
+  const hold = new Promise((resolve) => (release = resolve));
+  const rotated = new Promise((resolve) => (committed = resolve));
+  await page.route("**/api/agents/dev/rotate?*", async (route) => {
+    const response = await route.fetch();
+    committed(response.status());
+    await hold;
+    await route.fulfill({ response });
+  });
+  const dialog = page.getByRole("dialog");
+  await click("Rotate token");
+  try {
+    expect(await rotated).toBe(200);
+    await page.goBack();
+    await expect(page).toHaveURL(/#access$/);
+    await expect(dialog).toBeVisible();
+    await expect(page.locator("#submit")).toBeDisabled();
+  } finally {
+    release();
+  }
+  const output = page.locator("output");
+  await expect(output).toHaveText(/^[0-9A-F]{64}$/);
+  const token = await output.innerText();
+  await page.goForward();
+  await expect(page).toHaveURL(/#agents$/);
+  await expect(output).toHaveText(token);
+  await page.goBack();
+  await expect(page).toHaveURL(/#access$/);
+  await expect(output).toHaveText(token);
+  await click("Done");
+  await expect(output).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Access", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await nav("Agents");
+  await click("Manage");
+  await page.goBack();
+  await expect(dialog).toBeHidden();
+});
