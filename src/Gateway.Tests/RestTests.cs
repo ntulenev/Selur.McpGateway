@@ -29,7 +29,7 @@ public sealed class RestTests
         var revision = host.Admin.Read().Revision;
         await host.RestartAsync();
         using var next = host.Client(host.OperatorToken);
-        var changed = request with { Fields = ["project"], Revision = revision };
+        var changed = request with { Fields = ["project"], Key = null, Revision = revision };
         (await next.PostAsJsonAsync("/api/openapi", changed)).EnsureSuccessStatusCode();
         using var history = JsonDocument.Parse(await next.GetStringAsync("/api/policy-history?revision=" + revision));
         var entry = history.RootElement[0].GetProperty("changes")[0];
