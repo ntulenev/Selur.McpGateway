@@ -652,12 +652,10 @@ test("an assignment expiring while alerts load is absent from the first tool cou
 
 test("New suite cannot replace an existing required suite", async ({
   page,
-  request,
 }) => {
-  const call = api(request);
-  const original = await call("suites", {
+  const original = {
     name: "protected",
-    version: 0,
+    version: 1,
     required: true,
     cases: [
       {
@@ -667,6 +665,11 @@ test("New suite cannot replace an existing required suite", async ({
         expected: "Allow",
       },
     ],
+  };
+  const requests = [];
+  await page.route("**/api/suites", (route) => {
+    requests.push(route.request().method());
+    return route.fulfill({ json: [original] });
   });
   await openAccess(page);
   await click(page, "Policy tests");
@@ -677,7 +680,5 @@ test("New suite cannot replace an existing required suite", async ({
   await click(page, "Save suite");
   await expect(page.getByRole("dialog")).toContainText("Use Edit tests");
   await expect(input).toHaveValue(replacement);
-  expect((await call("suites")).find((s) => s.name === original.name)).toEqual(
-    original,
-  );
+  expect(requests).toEqual(["GET"]);
 });
