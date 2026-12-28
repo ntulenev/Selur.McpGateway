@@ -159,3 +159,60 @@ for (const scenario of [
     },
   );
 }
+
+for (const status of [200, 409]) {
+  test(
+    "a queued close preserves the next Monitor response · " + status,
+    async ({ page }) => {
+      await page.route("**/api/state", (route) =>
+        route.fulfill({
+          json: { ...directory, revision: 1 },
+          headers: { "X-Selur-Permission": "Administrator" },
+        }),
+      );
+      await page.route("**/api/alerts", (route) =>
+        route.fulfill({ json: { pending: 0, expiring: 0, unresolved: 0 } }),
+      );
+      await page.goto("/#services");
+      await page.getByLabel("Operator token").fill("example");
+      await page.getByRole("button", { name: /Open console/ }).click();
+      await page.getByRole("button", { name: "+ Connect service" }).click();
+      const path = "**/api/services/git/monitor";
+      let release;
+      const pending = new Promise((resolve) => (release = resolve));
+      await page.route(path, async (route) => {
+        await pending;
+        await route.fulfill({
+          status,
+          json: { minutes: 20, changes: [], detail: "Catalog changed." },
+        });
+      });
+      // Start the next request in the same turn. The browser queues the native
+      // close event until after the second click, before the response arrives.
+      const request = page.waitForRequest(path);
+      await page
+        .getByText("Monitor", { exact: true })
+        .first()
+        .evaluate((monitor) => {
+          const dialog = document.querySelector("#changes");
+          const closed = new Promise((resolve) =>
+            dialog.addEventListener("close", () => resolve(), { once: true }),
+          );
+          dialog.querySelector("#cancel").click();
+          monitor.click();
+          return closed;
+        });
+      await request;
+      release();
+      if (status === 200) {
+        await expect(page.getByLabel("Check interval (minutes)")).toHaveValue(
+          "20",
+        );
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toBeHidden();
+        await expect(page.locator("#fields")).toBeEmpty();
+      } else
+        await expect(page.locator("#notice")).toHaveText("Catalog changed.");
+    },
+  );
+}
