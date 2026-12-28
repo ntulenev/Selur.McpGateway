@@ -167,6 +167,21 @@ public sealed class TransportDispatchTests
         await Assert.ThrowsAsync<ObjectDisposedException>(() => buffer.ReadAsByteArrayAsync());
     }
 
+    [Fact]
+    public async Task CancelledDiscoveryPropagatesCancellationWithoutDispatchAsync()
+    {
+        var attempts = 0;
+        var server = Create((_, token) =>
+        {
+            token.ThrowIfCancellationRequested();
+            attempts++;
+            throw new InvalidOperationException("Unexpected discovery request.");
+        });
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            server.DiscoverAsync(_service with { Binding = null }, _key, new CancellationToken(true)));
+        Assert.Equal(0, attempts);
+    }
+
     private static ToolServer Create(
         Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
     {
