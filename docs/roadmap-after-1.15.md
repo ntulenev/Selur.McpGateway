@@ -1,6 +1,9 @@
 # Selur feature roadmap after 1.15.0
 
-**Proposed · 1.16.0–1.20.0** · [Shipped behavior through 1.15.0](releases-1.x.md#1150--role-comparison-and-reconciliation)
+**Proposed · 1.16.0–1.20.0** · [Current maintenance release](releases-1.x.md#11512--concurrent-edits-and-preview-accuracy)
+
+The 1.15 series is in maintenance. The milestones below describe possible future work.
+For features available today, see the [operator guide](../README.md#backoffice).
 
 Can a developer give Codex 30 minutes to read Jira issues in `CORE` without also handing it
 the agent's access to `OTHER`, Wiki or status changes? Can an operator later tell exactly

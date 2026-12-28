@@ -1,5 +1,7 @@
 # Selur 1.x release notes
 
+[Latest patch](#11512--concurrent-edits-and-preview-accuracy) · [Operator guide](../README.md#backoffice)
+
 Follow [backup and recovery](recovery.md) before upgrading. Keep the original application discriminator,
 database and key ring. Follow the [compatibility contract](compatibility.md) for host and client requirements.
 Cumulative upgrade checks use `./build/Test-Pilot.ps1 -FromVersion v1.0.0`.
@@ -482,3 +484,11 @@ namespaces. Regression coverage includes the previous storage representations.
 - Closing a dialog now clears its state immediately. In 1.15.10, a delayed close event could discard the next dialog or hide an error when you reopened an approval link or switched tasks quickly.
 - Browser tests cover both successful and conflicting responses arriving after the previous dialog closes. Escape clears a dismissed form and stays disabled while a submission is in progress.
 - No database migration or configuration changes are required.
+
+## 1.15.12 · Concurrent edits and preview accuracy
+
+- Saving an unchanged agent budget or service capacity preserves the directory revision, change history, waiting and approved calls, and staged drafts. Stale revisions and missing targets still return HTTP 409.
+- **Services → Monitor** checks the interval you opened. If another administrator changes it, reopen Monitor and review the current schedule. API clients can include [`expectedMinutes` and `revision`](compatibility.md#concurrent-edits). An unchanged interval leaves the next check and any active scan intact.
+- Live and draft policy samples clear results on input changes and ignore late replies for older inputs. Rapidly reopening the agent inspector preserves the new agent's details.
+- SEL009 detects domain values wrapped in anonymous object members, array and collection initializers, and task result factories. Compiler probes also check that scalar projections remain valid.
+- No database migration or configuration changes are required from 1.15.11. Replace the complete publish directory so the backoffice loads the new policy sample module. Follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).

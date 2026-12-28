@@ -45,8 +45,8 @@ The response to an invalid credential is HTTP 401. Insufficient permission retur
 
 | Method and path | Contract |
 | --- | --- |
-| GET `/state` | Accounts, suspension, sources, tools, grants, assignments and usage |
-| GET `/audit?before=123&query=CORE` | Up to 200 rows, newest first. Both parameters are optional. Search agent, qualified tool or correlation ID. Use the last sequence as the exclusive next cursor. |
+| GET `/state` | Directory revision, observation time (`asOf`), agents, suspension, sources, tools, grants, assignments and usage |
+| GET `/audit?before=123&query=jira__read` | Up to 200 rows, newest first. Both parameters are optional. Search agent, qualified tool or correlation ID. Use the last sequence as the exclusive next cursor. |
 | GET `/metrics`, `/operators`, `/changes`, `/approvals` | Service aggregates, named operators, recent changes and redacted review records |
 | GET `/audit?unresolved=true`, `/audit/{correlation}` | Open investigations and individual timelines |
 | GET `/alerts`, `/approvals?expiring=true`, `/deliveries` | Actionable counts, expiring requests and current webhook delivery status. Use `expiring=false` for all waiting requests. |
@@ -73,7 +73,7 @@ The remaining routes require Administrator. See the [request types](../src/Trans
 | Saved tests | GET and POST `/suites`. Supply the current version on update. Required failures block draft publication. |
 | Policy history | GET `/policy-history` by actor, agent, tool, role, revision or permission version. POST `/policy-history/{revision}/reverse` with selected keys. |
 | Named administrator proposals | GET `/proposals`, `/proposals/inbox` or `/proposals/{id}/{version}`. POST `/proposals/save/{draftId}`. Use the versioned URL for DELETE or POST subroutes `/rename`, `/resume`, `/submit`, `/review` and `/actions/{action}`. |
-| Role templates | POST `/role-templates/export` or `/role-templates/import`. [Version 1 file format](releases-1.x.md#1140--portable-mcp-roles). |
+| Role templates | POST `/role-templates/export`, `/role-templates/inspect` or `/role-templates/import`. [Version 1 file format](releases-1.x.md#1140--portable-mcp-roles). |
 | Role comparison | GET or POST `/baselines`. GET `/baselines/{name}/{version}` to compare. POST `/exceptions` or `/correct` under that version. |
 | Standing access | POST `/access-review/drafts` with `revision`, `days`, `versions` and optional `until`. Use the usual draft endpoints for publication or reversal. |
 | Investigations | POST `/audit/{correlation}/lookup` to check a transition or `/audit/{correlation}/findings` to append evidence. |
@@ -83,3 +83,33 @@ The [minor release notes](releases-1.x.md) include sample payloads, required per
 Account creation and agent rotation return the token once. Keep tokens out of URLs and request logs.
 An operator cannot revoke their own named identity. Use the [bootstrap recovery procedure](../README.md#named-operators)
 to replace a lost administrator.
+
+## Concurrent edits
+
+Read the directory from `GET /api/state` and keep its `revision` with the form. Use the
+following optional preconditions to match the backoffice. Older clients that omit them
+can overwrite intervening changes.
+
+| Operation | Precondition |
+| --- | --- |
+| Assign, revoke, grant, deny or edit tool controls | Include a [condition in the JSON body](architecture.md#immediate-policy-writes). |
+| Remove an agent or service, suspend or resume, change a limit, rotate credentials or start handover | Send `?revision=42` on the [corresponding route](architecture.md#registration-changes). |
+| Revoke an operator | Pass the opaque `registration` from `GET /api/operators` as a query parameter. |
+| Change an MCP monitoring schedule | Send the directory revision and the `minutes` from `GET /api/services/{source}/monitor`. |
+
+For example, to change a service from 5 to 30 minutes at directory revision 42, send
+`POST /api/services/jira/monitor/30?revision=42&expectedMinutes=5`. The monitor's own
+`revision` describes its last successful comparison. Use the directory revision for
+the write. Set the interval to 0 to stop or to 5–1440 minutes to enable checks.
+
+On HTTP 409, reload the relevant data and ask the operator to confirm again. Removing
+an absent agent or service also returns 409. An unchanged budget or capacity succeeds
+without advancing the revision after target and revision validation. Changing the
+monitoring interval never advances the policy revision.
+
+## Policy simulations
+
+Send a JSON object with `agent`, `tool` and a flat `arguments` object. Repeated properties
+return HTTP 400. Read `result` from `POST /api/preview` or `beforeResult` and `afterResult`
+from `POST /api/drafts/{id}/test`. Each decision is `Allow`, `Deny` or `Require review`.
+A matching grant alone does not establish that the call can proceed without approval.

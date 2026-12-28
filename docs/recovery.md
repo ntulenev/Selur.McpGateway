@@ -25,7 +25,16 @@ working directory, service account, token source and Data Protection settings. K
 Run `dotnet test src -c Release --filter FullyQualifiedName~RecoveryTests` for the offline restore drill.
 It moves an isolated database and key ring to two clean host directories and performs authenticated reads.
 
-## Policy workspaces in 1.11.0–1.15.0
+## Backoffice verification after an upgrade
+
+Deploy the entire publish directory, including `wwwroot`. Confirm that the sign-in screen
+and sidebar match `GET /version`. Reload any open tabs and reopen management forms
+against the restored directory. Check **Services → Monitor** for each scheduled source.
+The interval belongs to the service and is independent of policy revision history.
+
+For a local rehearsal with synthetic data, see the [upgrade drill](pilot.md#repeat-the-checks).
+
+## Policy workspaces from 1.11.0
 
 A pre-upgrade change can have a summary without reversible details. After restoring, verify
 the pinned role versions and exception deadlines in **Access → Role comparison**. Verify private
