@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using Selur.McpGateway.Models.Access;
 
 namespace Selur.McpGateway.Transport.Contracts;
@@ -22,7 +24,7 @@ namespace Selur.McpGateway.Transport.Contracts;
 /// </param>
 public sealed record DraftEdit(
     string Kind,
-    bool Enabled,
+    [property: JsonRequired] bool Enabled,
     AssignmentRequest? Assignment,
     PolicyContract? Grant,
     ReviewRequest? Review)

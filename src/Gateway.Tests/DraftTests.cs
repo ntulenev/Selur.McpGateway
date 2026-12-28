@@ -100,4 +100,40 @@ public sealed class DraftTests
         Assert.Null(Assert.Single(host.Admin.Read().Assignments).Expires);
         Assert.Equal(state.Revision, host.Admin.Read().Revision);
     }
+
+    [Fact]
+    public async Task MissingEditIntentCannotReplaceAnExistingComparisonAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        await host.RegisterAsync(jira);
+        using var admin = host.Client(host.OperatorToken);
+        var revision = host.Admin.Read().Revision;
+        var assignment = new { agent = "reports", role = "reporting", project = "CORE" };
+        var remove = new { kind = "assignment", enabled = false, assignment };
+        const string url = "/api/drafts";
+        using var response = await admin.PostAsJsonAsync(url, new { revision, edits = new[] { remove } });
+        var draft = await response.EnsureSuccessStatusCode().Content.ReadFromJsonAsync<PolicyPreviewResponse>();
+        Assert.Contains("Loses", Assert.Single(draft!.Impact));
+
+        var incomplete = new { kind = "assignment", assignment };
+        var grant = new { role = "reporting", source = "jira", tool = "read", rules = Array.Empty<object>() };
+        var review = new { source = "jira", tool = "read" };
+        foreach (var edits in new object[][]
+        {
+            [incomplete],
+            [remove, new { kind = "grant", grant }],
+            [new { kind = "review", enabled = false, review }]
+        })
+        {
+            using var invalid = await admin.PostAsJsonAsync(url, new { revision, edits });
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        }
+
+        Assert.Equal(revision, host.Admin.Read().Revision);
+        (await admin.PostAsync($"{url}/{draft.Id}/publish", null)).EnsureSuccessStatusCode();
+        Assert.Empty(host.Admin.Read().Assignments);
+    }
 }
