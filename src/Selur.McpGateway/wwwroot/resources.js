@@ -14,18 +14,14 @@ export function createResources({
   notify,
 }) {
   const { node, button, group, title, section, table } = view;
-  function agents(state) {
-    const accounts = state.agents.map((name) => ({
-      name,
-      ...agentAccess(state, name),
-    }));
+  function agents(state, counts, clock) {
     const header = title(
       "Agents",
       "Register MCP clients and inspect their access by project.",
       button("+ Register agent", editor.newAgent, "primary"),
     );
     const columns = ["Agent", "Role / project", "Tool access", ""];
-    if (!accounts.length)
+    if (!state.agents.length)
       return [
         header,
         table(
@@ -39,6 +35,7 @@ export function createResources({
       header,
       ...explore({
         key: "agents",
+        clock,
         label: "Search agents, roles or projects",
         options: {
           label: "Tool access",
@@ -49,6 +46,12 @@ export function createResources({
           ],
         },
         render({ includes, filter }) {
+          const now = clock.now();
+          const accounts = state.agents.map((name) => ({
+            name,
+            ...agentAccess(state, name, now),
+          }));
+          inspector.refresh(accounts, now);
           const visible = accounts.filter(
             ({ name, bindings, tools }) =>
               (!filter || Boolean(tools.size) === (filter === "enabled")) &&
@@ -70,7 +73,12 @@ export function createResources({
               : "No tools";
             const preview = button(
               count,
-              () => inspector.open(name, bindings),
+              () =>
+                inspector.open(
+                  name,
+                  agentAccess(state, name, clock.now()).bindings,
+                  clock.now(),
+                ),
               "link inspect",
             );
             preview.setAttribute(

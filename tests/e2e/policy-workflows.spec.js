@@ -501,36 +501,102 @@ test("REST approval history shows imported fields and labels missing legacy data
 });
 
 for (const status of [200, 500]) {
-  test("a delayed policy suite response preserves the next editor · " + status, async ({
-    page,
-    request,
-  }) => {
-    const agent = "delayed" + status;
-    await api(request)("agents", { agent });
-    let release;
-    const pending = new Promise((resolve) => (release = resolve));
-    await page.route("**/api/suites", async (route) => {
-      await pending;
-      await route.fulfill({ status, json: [] });
-    });
-    await openAccess(page);
-    const started = page.waitForRequest("**/api/suites");
-    await click(page, "Policy tests");
-    await started;
-    await click(page, "Cancel");
-    await click(page, "Assign role");
-    await page.locator("#editor select[name=agent]").selectOption(agent);
-    await page.locator("#editor input[name=project]").fill("OPS");
-    const role = page.locator("#editor input[name=role]");
-    await role.fill("unsaved");
-    const response = page.waitForResponse("**/api/suites");
-    release();
-    await (await response).finished();
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    await expect(role).toBeFocused();
-    await expect(role).toHaveValue("unsaved");
-    const saved = page.waitForResponse("**/api/assign");
-    await click(page, "Assign");
-    expect((await saved).status()).toBe(204);
-  });
+  test(
+    "a delayed policy suite response preserves the next editor · " + status,
+    async ({ page, request }) => {
+      const agent = "delayed" + status;
+      await api(request)("agents", { agent });
+      let release;
+      const pending = new Promise((resolve) => (release = resolve));
+      await page.route("**/api/suites", async (route) => {
+        await pending;
+        await route.fulfill({ status, json: [] });
+      });
+      await openAccess(page);
+      const started = page.waitForRequest("**/api/suites");
+      await click(page, "Policy tests");
+      await started;
+      await click(page, "Cancel");
+      await click(page, "Assign role");
+      await page.locator("#editor select[name=agent]").selectOption(agent);
+      await page.locator("#editor input[name=project]").fill("OPS");
+      const role = page.locator("#editor input[name=role]");
+      await role.fill("unsaved");
+      const response = page.waitForResponse("**/api/suites");
+      release();
+      await (await response).finished();
+      await page.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(done)),
+          ),
+      );
+      await expect(role).toBeFocused();
+      await expect(role).toHaveValue("unsaved");
+      const saved = page.waitForResponse("**/api/assign");
+      await click(page, "Assign");
+      expect((await saved).status()).toBe(204);
+    },
+  );
 }
+
+test("open agent details and filters follow grant and assignment deadlines on server time", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2040-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2040-01-01T01:00:00Z"));
+  const state = {
+    ...directory,
+    asOf: "2030-01-01T00:00:00Z",
+    agents: ["observer"],
+    assignments: [
+      { agent: "observer", role: "first", project: "CORE" },
+      {
+        agent: "observer",
+        role: "second",
+        project: "CORE",
+        expires: "2030-01-01T00:00:20Z",
+      },
+    ],
+    grants: [
+      {
+        role: "first",
+        source: "jira",
+        tool: "read",
+        rules: [],
+        expires: "2030-01-01T00:00:10Z",
+      },
+      { role: "second", source: "jira", tool: "read", rules: [] },
+    ],
+  };
+  await page.route("**/api/state", (route) =>
+    route.fulfill({
+      json: state,
+      headers: { "X-Selur-Permission": "Administrator" },
+    }),
+  );
+  await page.goto("/");
+  await page.getByLabel("Operator token").fill(process.env.SELUR_TEST_TOKEN);
+  await page.getByRole("button", { name: /Open console/ }).click();
+  const filter = page.getByLabel("Tool access", { exact: true });
+  await filter.selectOption("enabled");
+  const inspect = page.getByRole("button", {
+    name: "Inspect observer · 1 tool",
+  });
+  await inspect.click();
+  const panel = page.locator("#inspector");
+  const grants = panel.locator(".permission");
+  await expect(grants).toHaveCount(2);
+  await page.clock.runFor(10000);
+  await expect(grants).toHaveCount(1);
+  await expect(page.locator("#work")).toContainText("1 tool");
+  await page.clock.runFor(10000);
+  await expect(grants).toHaveCount(0);
+  await expect(panel).toContainText("Expired");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#work")).toContainText("No matches");
+  await filter.selectOption("empty");
+  await expect(
+    page.getByRole("button", { name: "Inspect observer · No tools" }),
+  ).toBeVisible();
+});

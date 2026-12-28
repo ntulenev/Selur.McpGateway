@@ -17,17 +17,17 @@ export function restrictions(grant) {
   );
 }
 
-export function remaining(item) {
+export function remaining(item, now = Date.now()) {
   if (!item.expires) return "";
-  const minutes = Math.ceil((Date.parse(item.expires) - Date.now()) / 60000);
+  const minutes = Math.ceil((Date.parse(item.expires) - now) / 60000);
   return minutes <= 0
     ? " · Expired"
     : " · " +
         (minutes < 60 ? minutes + "m" : Math.ceil(minutes / 60) + "h") +
         " left";
 }
-const active = (item) => !item.expires || Date.parse(item.expires) > Date.now();
-export function agentAccess(state, agent) {
+const active = (item, now) => !item.expires || Date.parse(item.expires) > now;
+export function agentAccess(state, agent, now = Date.now()) {
   const bindings = state.assignments
     .filter((assignment) => assignment.agent === agent)
     .map((assignment) => ({
@@ -36,7 +36,7 @@ export function agentAccess(state, agent) {
         (grant) =>
           !state.services?.some(
             (s) => s.source === grant.source && s.disabled,
-          ) && matches(assignment, grant, state.tools),
+          ) && matches(assignment, grant, state.tools, now),
       ),
     }));
   if (state.suspended?.includes(agent))
@@ -58,14 +58,14 @@ export function auditRows(entries, includes, outcome, sort) {
   return rows;
 }
 
-export function matches(binding, policy, tools) {
+export function matches(binding, policy, tools, now = Date.now()) {
   const definition = tools.find((t) => qualified(t) === qualified(policy));
   return (
     binding.role === policy.role &&
     definition &&
     definition.supported !== false &&
-    active(binding) &&
-    active(policy) &&
+    active(binding, now) &&
+    active(policy, now) &&
     definition.parameters.includes("project") === (binding.project !== "global")
   );
 }
@@ -108,4 +108,44 @@ export function currentPolicy(state, path, target) {
   return assignment
     ? "Current assignment: " + until
     : "Current grant: " + restrictions(item) + ". " + until;
+}
+
+// Keep one timer per visible directory, anchored to the server's observation time.
+export function accessClock(state, window, document) {
+  const started = Date.now();
+  const observed = state.asOf ? Date.parse(state.asOf) : started;
+  const now = () => observed + (Date.now() - started);
+  const deadlines = [...state.assignments, ...state.grants]
+    .map((item) => Date.parse(item.expires))
+    .filter((time) => time > observed)
+    .sort((a, b) => a - b);
+  const longestTimeout = 2 ** 31 - 1;
+  let timer, update;
+  let next = 0;
+  function check() {
+    window.clearTimeout(timer);
+    if (document.hidden) return;
+    const time = now();
+    if (deadlines[next] <= time) {
+      while (deadlines[next] <= time) next++;
+      update();
+    }
+    if (next < deadlines.length)
+      timer = window.setTimeout(
+        check,
+        Math.min(longestTimeout, deadlines[next] - time),
+      );
+  }
+  return {
+    now,
+    listen(refresh) {
+      update = refresh;
+      document.addEventListener("visibilitychange", check);
+      check();
+    },
+    stop() {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", check);
+    },
+  };
 }

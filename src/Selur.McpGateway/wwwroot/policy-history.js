@@ -114,7 +114,9 @@ export function createHistory(workspace) {
                     "p",
                     "Output · " +
                       (point.projection?.join(", ") ||
-                        (point.trustedText === true ? "Trusted text" : "Not recorded")),
+                        (point.trustedText === true
+                          ? "Trusted text"
+                          : "Not recorded")),
                   ),
                 );
               if (point.version) line.append(node("code", point.version));

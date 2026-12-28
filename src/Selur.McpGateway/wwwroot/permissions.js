@@ -12,7 +12,7 @@ export function createPermissions({
   send,
 }) {
   const { node, button, group, title, section, table } = view;
-  function access(state) {
+  function access(state, counts, clock) {
     const actions = [];
     const canGrant = state.tools.some(supportedTool);
     const workspace = [
@@ -48,6 +48,7 @@ export function createPermissions({
     const toolsMenu = group(...workspace);
     toolsMenu.classList.add("policy-menu");
     const render = ({ includes, filter }) => {
+      const now = clock.now();
       const assignments = state.assignments
         .filter(
           (a) =>
@@ -56,7 +57,7 @@ export function createPermissions({
         )
         .map((a) => [
           agentLabel(a.agent),
-          a.role + remaining(a),
+          a.role + remaining(a, now),
           node("code", a.project, "project"),
           group(
             button("Edit", () => editor.assign(state, a.agent, a)),
@@ -91,7 +92,7 @@ export function createPermissions({
         .map((g) => [
           node("strong", g.role),
           code(qualified(g)),
-          node("span", restrictions(g) + remaining(g), "rule-summary"),
+          node("span", restrictions(g) + remaining(g, now), "rule-summary"),
           group(
             button("Edit", () => editor.policy(state, g, g)),
             button(
@@ -163,6 +164,7 @@ export function createPermissions({
       ...(roles.length
         ? explore({
             key: "access",
+            clock,
             label: "Search assignments and grants",
             options: fields(roles, "Roles"),
             render,

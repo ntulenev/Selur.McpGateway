@@ -3,7 +3,7 @@ export function createExplorer(document, view) {
   const { node, button } = view;
   const filters = new Map();
 
-  function explore({ key, label, options, secondary, render }) {
+  function explore({ key, label, options, secondary, render, clock }) {
     const saved = filters.get(key) || {};
     const bar = node("div", null, "filters");
     const search = node("input");
@@ -60,6 +60,7 @@ export function createExplorer(document, view) {
       output.replaceChildren(...result.content);
     }
     update();
+    clock?.listen(update);
     search.oninput = update;
     return [bar, output];
   }

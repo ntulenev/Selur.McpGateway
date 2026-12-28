@@ -44,4 +44,9 @@ public sealed record DirectoryResponse(
     /// Gets the version used to detect stale changes.
     /// </summary>
     public long Revision { get; init; }
+
+    /// <summary>
+    /// Gets the server time used to evaluate access in this snapshot.
+    /// </summary>
+    public DateTimeOffset AsOf { get; init; }
 }

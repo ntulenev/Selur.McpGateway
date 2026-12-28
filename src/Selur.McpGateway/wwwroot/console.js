@@ -1,4 +1,4 @@
-import { currentPolicy } from "./policy.js";
+import { accessClock, currentPolicy } from "./policy.js";
 import { parsePolicyJson } from "./policy-json.js";
 import { createView } from "./view.js";
 import { createEditor } from "./editor.js";
@@ -20,6 +20,7 @@ export function createConsole(document, window) {
   const editor = createEditor(document, view, send, copy, request);
   let token = "",
     generation = 0,
+    clock,
     timer;
   const pages = createDirectory(
     view,
@@ -112,7 +113,11 @@ export function createConsole(document, window) {
     }
     showCounts(counts);
     inspector.close();
-    work.replaceChildren(...pages[name](data, counts));
+    clock?.stop();
+    clock = ["agents", "access"].includes(name)
+      ? accessClock(data, window, document)
+      : null;
+    work.replaceChildren(...pages[name](data, counts, clock));
     const ref = new URLSearchParams(window.location.hash.split("?")[1]).get(
       "reference",
     );
@@ -217,6 +222,8 @@ export function createConsole(document, window) {
     workspace.hidden = true;
     delete workspace.dataset.permission;
     delete workspace.dataset.named;
+    clock?.stop();
+    clock = null;
     explorer.reset();
     inspector.close();
     work.replaceChildren();
