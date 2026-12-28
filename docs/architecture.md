@@ -20,7 +20,9 @@ table helpers. Its resource, permission, audit and review modules render the rel
 views. Audit search state belongs to the active history view so late responses cannot
 replace the current export. Account, service and policy editors share one dialog. Closing it
 clears the fields and submit handler before the next operation. Token issuance defers
-in-page history navigation until dismissal. Sign-out still clears the editor immediately.
+in-page history navigation until dismissal. The one-time token can be copied while
+the account list refreshes. A failed refresh leaves the token visible and removes
+stale controls until the operator reloads. Sign-out clears the editor immediately.
 The gateway enforces access rules and decisions on every request.
 
 The [sample editor](../src/Selur.McpGateway/wwwroot/policy-sample.js) tracks changes
@@ -83,6 +85,12 @@ Service credentials live in a dedicated table as ASP.NET Core Data Protection ci
 updates verify the observed policy revision before committing. A second administrator's concurrent change
 requires a fresh discovery. The administrator chooses trusted downstream destinations. Restrict network egress and protect console access accordingly.
 
+An unchanged registration still needs a current snapshot. The catalog store verifies
+the directory revision and registration identity inside the writer transaction. For
+a confirmed comparison it also checks the policy suite versions. An identical MCP
+catalog updates only the discovery time. Reapplying an identical REST mapping changes
+nothing. Neither operation resets monitoring, writes secrets or invalidates reviews.
+
 Only the source, local name, description, schema and input field names are cached from discovery. Operators can schedule read-only catalog comparisons for MCP services. A comparison reports drift and leaves the published catalog and grants unchanged. Review the impact and refresh the service to apply changes. Granting a tool assumes that its implementation respects the declared scope. Operators should avoid unrestricted query parameters for scoped roles.
 
 ## Imported services, reviews and delivery
@@ -138,6 +146,11 @@ interruption can cause duplicate delivery with the same event ID. See the
 | SEL008 | Public transport contract properties and fields cannot contain domain types, including nested records, collections and child namespaces |
 | SEL009 | Check delegate results, direct object returns in mapped lambdas and ASP.NET Core result payloads |
 | SEL010 | Require explicit Boolean decisions in transport contracts |
+| SEL011 | Keep approval reasons typed in review decisions and audit records |
+
+SEL011 checks the reason parameter of `Decide` methods that take an `ApprovalId`
+first and the `Reason` properties on `Approval` and `Timeline`. The domain value
+`ApprovalReason` validates the label. HTTP and SQLite still use strings.
 
 SEL010 checks writable public `bool` properties named `Approve`, `Review` or `Enabled`
 in transport contracts, excluding types ending in `Response`. Use `[property: JsonRequired]`

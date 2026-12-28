@@ -96,6 +96,11 @@ Send either `true` or `false`. A missing decision returns HTTP 400 and leaves th
 settings, waiting review or active draft intact. Clients that suppress default values
 must include explicit `false` values on these requests.
 
+Send the exact `reason` label with each approval decision. Selur accepts `Verified`,
+`Scheduled change`, `Outside scope` and `Insufficient evidence`. Other values return
+HTTP 400 and leave the request pending. The approval history and timeline return the
+same label as a string, or `null` before a decision.
+
 When staging a draft, Selur skips unchanged targets. If every edit matches the stored
 policy, the gateway returns HTTP 409 and keeps the previous comparison. A mixed draft
 includes only changes in its preview, publication history and reversal. An empty
@@ -123,6 +128,11 @@ On HTTP 409, reload the relevant data and ask the operator to confirm again. Rem
 an absent agent or service also returns 409. Repeating the current budget, capacity or
 suspension state succeeds without advancing the revision after target and revision
 validation. Changing the monitoring interval never advances the policy revision.
+
+An unchanged OpenAPI import, confirmed MCP rediscovery or refresh without a key
+change keeps the revision when the catalog matches. A stale revision or confirmation
+still returns HTTP 409. Supplying a replacement key counts as a change even if the
+tool definitions match.
 
 ## Saved policy tests
 
