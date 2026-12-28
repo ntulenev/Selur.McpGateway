@@ -144,8 +144,14 @@ public sealed class ProposalStorageTests
         tx.Revision();
         tx.Rows("JOIN operators", new
         {
-            id = _id.Value.ToString("N"), version = 1L, title = "revoke", author = "alice", updated = 0L,
-            plan = PolicyJson.Serialize(Plan()), status = "Submitted", submission = PolicyJson.Serialize(evidence)
+            id = _id.Value.ToString("N"),
+            version = 1L,
+            title = "revoke",
+            author = "alice",
+            updated = 0L,
+            plan = PolicyJson.Serialize(Plan()),
+            status = "Submitted",
+            submission = PolicyJson.Serialize(evidence)
         });
         tx.Revision();
         tx.Revision(8);
@@ -185,8 +191,13 @@ public sealed class ProposalStorageTests
 
     private object Row(long version = 1, string title = "revoke", bool submitted = false) => new
     {
-        id = _id.Value.ToString("N"), version, title, author = "alice", updated = 0L,
-        plan = PolicyJson.Serialize(Plan()), status = submitted ? "Submitted" : "Private",
+        id = _id.Value.ToString("N"),
+        version,
+        title,
+        author = "alice",
+        updated = 0L,
+        plan = PolicyJson.Serialize(Plan()),
+        status = submitted ? "Submitted" : "Private",
         submission = submitted ? PolicyJson.Serialize(Evidence()) : null
     };
 

@@ -20,7 +20,9 @@ public sealed class RegistryTests : ICurrentOperator
         var writer = new RegistryWriter(db, this, TimeProvider.System);
         var registry = new Registry(writer, db, this, TimeProvider.System);
         var before = registry.Read().Revision;
-        long Register(bool interrupt) => writer.Write("Register agent", "bot", tx =>
+        long Register(bool interrupt)
+        {
+            return writer.Write("Register agent", "bot", tx =>
         {
             using var command = tx.Connection!.CreateCommand();
             command.Transaction = tx;
@@ -29,6 +31,7 @@ public sealed class RegistryTests : ICurrentOperator
             if (interrupt)
                 throw new InvalidOperationException("Interrupted before commit.");
         });
+        }
 
         Assert.Throws<InvalidOperationException>(() => Register(true));
         Assert.Equal(before, registry.Read().Revision);

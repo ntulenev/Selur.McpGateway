@@ -75,7 +75,11 @@ public sealed class StorageUpgradeTests
                 tx.Revision(committed ? 8 : 7);
         }
         tx.Affected = _ => affected;
-        void Set() => writer.SetRegistrationValue("Budget", "bot", 5, "read budget", "write budget", revision);
+        void Set()
+        {
+            writer.SetRegistrationValue("Budget", "bot", 5, "read budget", "write budget", revision);
+        }
+
         if (revision != 7 || affected == 0)
             Assert.Throws<ConflictException>(Set);
         else

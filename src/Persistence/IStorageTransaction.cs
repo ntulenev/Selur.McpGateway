@@ -4,7 +4,7 @@ using System.Data.Common;
 namespace Selur.McpGateway.Persistence;
 
 /// <summary>
-/// Executes commands against one snapshot. Disposal rolls back uncommitted changes.
+/// Executes commands against one snapshot. Its owner rolls back uncommitted work.
 /// </summary>
 internal interface IStorageTransaction : IDisposable
 {
