@@ -41,6 +41,10 @@ export function createSuites({ show, field, fields, view, dialog, request }) {
           "Save suite",
           async () => {
             const body = parsePolicyJson(input.value);
+            if (!current && body?.version !== 0)
+              throw new Error(
+                "Set version to 0 for a new suite. Use Edit tests to update an existing suite.",
+              );
             if (
               current &&
               (body.name !== current.name || body.version !== current.version)

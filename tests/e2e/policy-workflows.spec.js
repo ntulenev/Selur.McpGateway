@@ -649,3 +649,35 @@ test("an assignment expiring while alerts load is absent from the first tool cou
   await expect(page.locator("#inspector")).toContainText("Expired");
   await expect(page.locator("#inspector .permission")).toHaveCount(0);
 });
+
+test("New suite cannot replace an existing required suite", async ({
+  page,
+  request,
+}) => {
+  const call = api(request);
+  const original = await call("suites", {
+    name: "protected",
+    version: 0,
+    required: true,
+    cases: [
+      {
+        agent: "reports",
+        tool: "jira__read",
+        arguments: { project: "CORE" },
+        expected: "Allow",
+      },
+    ],
+  });
+  await openAccess(page);
+  await click(page, "Policy tests");
+  await click(page, "New suite");
+  const input = page.getByLabel("Suite JSON");
+  const replacement = JSON.stringify({ ...original, required: false });
+  await input.fill(replacement);
+  await click(page, "Save suite");
+  await expect(page.getByRole("dialog")).toContainText("Use Edit tests");
+  await expect(input).toHaveValue(replacement);
+  expect((await call("suites")).find((s) => s.name === original.name)).toEqual(
+    original,
+  );
+});

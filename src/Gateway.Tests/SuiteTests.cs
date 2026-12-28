@@ -108,4 +108,31 @@ public sealed class SuiteTests
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync(url, content)).StatusCode);
         Assert.Equal(before, await admin.GetStringAsync(url));
     }
+
+    [Theory]
+    [InlineData("\"required\":true,")]
+    [InlineData("\"arguments\":{},")]
+    [InlineData("\"version\":1,")]
+    public async Task IncompleteUpdatesKeepTheRequiredSuiteAsync(string omitted)
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        using var admin = host.Client(host.OperatorToken);
+        const string url = "/api/suites";
+        const string update = """
+            {"name":"scope","version":1,"required":true,"cases":[{"agent":"reports",
+            "tool":"jira__read","arguments":{},"expected":"Allow"}]}
+            """;
+        using var create = new StringContent(update.Replace("\"version\":1", "\"version\":0"),
+            System.Text.Encoding.UTF8, "application/json");
+        using var saved = await admin.PostAsync(url, create);
+        saved.EnsureSuccessStatusCode();
+        var before = await admin.GetStringAsync(url);
+        using var incomplete = new StringContent(update.Replace(omitted, ""),
+            System.Text.Encoding.UTF8, "application/json");
+        using var reply = await admin.PostAsync(url, incomplete);
+        Assert.Equal(HttpStatusCode.BadRequest, reply.StatusCode);
+        Assert.Equal(before, await admin.GetStringAsync(url));
+        Assert.True(Assert.Single(host.Admin.Suites()).Required);
+    }
 }

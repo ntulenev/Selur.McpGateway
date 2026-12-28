@@ -32,8 +32,8 @@ public sealed record SuiteRequest(
     {
         ArgumentNullException.ThrowIfNull(Cases);
         const int maxBytes = 64 * 1024;
-        if (JsonSerializer.SerializeToUtf8Bytes(this).Length > maxBytes ||
-            Cases.Any(c => c == null))
+        if (Cases.Any(c => c == null || c.Arguments.ValueKind != JsonValueKind.Object)
+            || JsonSerializer.SerializeToUtf8Bytes(this).Length > maxBytes)
         {
             throw new ArgumentException("Check suite size and cases.");
         }
