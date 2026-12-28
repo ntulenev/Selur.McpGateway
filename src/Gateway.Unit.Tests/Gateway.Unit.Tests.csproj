@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="../Logic/Logic.csproj" />
     <ProjectReference Include="../Persistence/Persistence.csproj" />
+    <ProjectReference Include="../Selur.McpGateway/Selur.McpGateway.csproj" />
     <ProjectReference Include="../Transport/Transport.csproj" />
     <PackageReference Include="Moq" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
