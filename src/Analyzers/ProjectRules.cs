@@ -19,7 +19,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
         [_documentation, _ordering, _logging,
             _configuration, _literal, _typeCount, _routes,
-            _contracts, _responses];
+            _contracts, _responses, _decisions];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -177,6 +177,17 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         var type = member is IPropertySymbol property
             ? property.Type
             : ((IFieldSymbol)member).Type;
+        if (type.SpecialType == SpecialType.System_Boolean &&
+            member.Name is "Approve" or "Review" or "Enabled" &&
+            !member.ContainingType.Name.EndsWith("Response", StringComparison.Ordinal) &&
+            member is IPropertySymbol { SetMethod: not null, IsRequired: false } &&
+            !member.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() ==
+                "System.Text.Json.Serialization.JsonRequiredAttribute"))
+        {
+            context.ReportDiagnostic(Diagnostic.Create(_decisions,
+                member.Locations.FirstOrDefault(),
+                $"Require an explicit {member.Name} decision with JsonRequired or required."));
+        }
         if (ContainsModel(type))
             context.ReportDiagnostic(Diagnostic.Create(_contracts,
                 member.Locations.FirstOrDefault(),
@@ -568,6 +579,8 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         Rule("SEL008", "Transport contract");
     private static readonly DiagnosticDescriptor _responses =
         Rule("SEL009", "HTTP response");
+    private static readonly DiagnosticDescriptor _decisions =
+        Rule("SEL010", "Explicit JSON decision");
     private static readonly DiagnosticDescriptor _routes =
         Rule("SEL007", "Route dependency");
     private static readonly DiagnosticDescriptor _typeCount =

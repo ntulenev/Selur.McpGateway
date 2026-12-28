@@ -1,3 +1,11 @@
+## Release 1.15.14
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SEL010 | Selur | Error | Explicit JSON decision
+
 ## Release 1.15.5
 
 ### New Rules
