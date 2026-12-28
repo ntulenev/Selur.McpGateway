@@ -142,7 +142,7 @@ internal static class AdminEndpoints
         read.MapPost("/approvals/{id:guid}",
             (Guid id, DecisionRequest input, IApprovalAdministration admin) =>
             {
-                admin.Decide(new(id), input.Approve, input.Reason);
+                admin.Decide(new(id), input.Approve, new(input.Reason));
                 return Results.NoContent();
             }).RequireAuthorization(OperatorAccount.REVIEW);
         api.MapPost("/review", (ReviewRequest input, IAdministration admin) =>

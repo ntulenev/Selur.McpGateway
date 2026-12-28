@@ -32,7 +32,7 @@ public sealed class HandoverTests
         {
             var args = new Dictionary<string, object?> { ["project"] = "CORE", ["status"] = "Done" };
             Assert.True((await a.CallToolAsync("jira__transition", args)).IsError);
-            host.Reviews.Decide(Assert.Single(host.Reviews.Waiting(false)).Id, true, "Verified");
+            host.Reviews.Decide(Assert.Single(host.Reviews.Waiting(false)).Id, true, new("Verified"));
             async Task<bool> SendAsync(ModelContextProtocol.Client.McpClient client)
             {
                 return (await client.CallToolAsync("jira__transition", args)).IsError != true;

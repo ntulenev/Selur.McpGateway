@@ -39,4 +39,4 @@ public sealed record Approval(
     DateTimeOffset Expires,
     string Status,
     string? Reviewer,
-    string? Reason);
+    ApprovalReason? Reason);

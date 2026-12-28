@@ -33,7 +33,7 @@ public sealed class SuspensionTests
         Assert.Equal(revision, host.Admin.Read().Revision);
         Assert.Equal("Waiting", Assert.Single(host.Reviews.Approvals()).Status);
         Assert.Equal(approval.Id, Assert.Single(host.Reviews.Waiting(false)).Id);
-        host.Reviews.Decide(approval.Id, true, "Verified");
+        host.Reviews.Decide(approval.Id, true, new("Verified"));
         var editor = host.Resolve<IPolicyEditor>();
         var draft = editor.Stage(revision,
             [new(new(new("reports"), new("other"), new("OPS")), null, null, [], null, true)]);

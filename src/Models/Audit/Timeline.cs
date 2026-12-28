@@ -48,7 +48,7 @@ public sealed record Timeline(
     ApprovalId? Reference,
     string? Reviewer,
     string? Decision,
-    string? Reason,
+    ApprovalReason? Reason,
     long? Decided,
     string? Dispatch,
     string? DispatchOutcome)

@@ -31,7 +31,7 @@ public sealed class ApprovalAdministration : IApprovalAdministration
     public void Decide(
         ApprovalId id,
         bool approve,
-        string reason) => _registry.Decide(id, approve, reason);
+        ApprovalReason reason) => _registry.Decide(id, approve, reason);
 
     /// <inheritdoc/>
     public OperatorAlerts Alerts() => _registry.Alerts();

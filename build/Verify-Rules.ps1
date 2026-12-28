@@ -122,7 +122,7 @@ internal static class MixedIdentifiers
     private static void Wrong(IApprovalAdministration reviews, IAccountAdministration accounts,
         AgentId agent, ApprovalId approval, CredentialId credential)
     {
-        reviews.Decide(credential, true, "Verified");
+        reviews.Decide(credential, true, new ApprovalReason("Verified"));
         accounts.CloseHandover(agent, approval, true);
     }
 }

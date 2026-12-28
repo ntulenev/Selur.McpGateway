@@ -44,7 +44,7 @@ public sealed class CatalogPublicationTests
         Assert.Equal(approval.Id, Assert.Single(host.Reviews.Waiting(false)).Id);
         Assert.Equal(clock.Now, host.Admin.Read().Services.Single(s => s.Id == source).Discovered);
 
-        host.Reviews.Decide(approval.Id, true, "Verified");
+        host.Reviews.Decide(approval.Id, true, new("Verified"));
         clock.Now = clock.Now.AddMinutes(1);
         await host.Catalog.RefreshAsync(source, null, default);
         var current = host.Admin.Read();

@@ -82,19 +82,16 @@ public sealed class ApprovalStore : IApprovalStore
             (string)r["agent"], (string)r["tool"], (string)r["project"],
             (string)r["fields"],
             DateTimeOffset.FromUnixTimeMilliseconds((long)r["expires"]),
-            (string)r["current_state"], r["reviewer"] as string, r["reason"] as string),
+            (string)r["current_state"], r["reviewer"] as string,
+            r["reason"] is string reason ? new(reason) : null),
             _clock.GetUtcNow().ToUnixTimeMilliseconds(), tx.Revision(), active);
     }
 
     /// <inheritdoc/>
-    public void Decide(ApprovalId id, bool approve, string reason)
+    public void Decide(ApprovalId id, bool approve, ApprovalReason reason)
     {
         ArgumentNullException.ThrowIfNull(id);
-        if (reason is not ("Verified" or "Scheduled change"
-            or "Outside scope" or "Insufficient evidence"))
-        {
-            throw new ArgumentException("Select a review reason.");
-        }
+        ArgumentNullException.ThrowIfNull(reason);
         using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
@@ -102,7 +99,7 @@ public sealed class ApprovalStore : IApprovalStore
             UPDATE approvals SET status=$p0,reviewer=$p1,reason=$p2,decided=$p3
             WHERE id=$p4 AND status='Waiting' AND expires>$p3 AND revision=$p5
             """, approve ? "Approved" : "Rejected", _actor.Name,
-            reason, _clock.GetUtcNow().ToUnixTimeMilliseconds(),
+            reason.Value, _clock.GetUtcNow().ToUnixTimeMilliseconds(),
             id.Value.ToString("N"), tx.Revision()) != 1)
         {
             throw new ConflictException("This request is no longer waiting.");

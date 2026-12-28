@@ -89,7 +89,7 @@ public sealed record TimelineResponse(
             item.Reference?.Value.ToString("N"),
             item.Reviewer,
             item.Decision,
-            item.Reason,
+            item.Reason?.Value,
             item.Decided,
             item.Dispatch,
             item.DispatchOutcome,
