@@ -219,7 +219,11 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     }
 
     /// <inheritdoc/>
-    public void Schedule(SourceId source, int minutes, long? revision = null)
+    public void Schedule(
+        SourceId source,
+        int minutes,
+        long? revision = null,
+        int? expectedMinutes = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         const int minimum = 5;
@@ -232,14 +236,23 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
         tx.RequireRevision(revision);
-        if (tx.Execute("""
+        // Worker observations are independent of the operator's chosen interval.
+        var current = tx.Query("""
+            SELECT COALESCE(c.minutes, 0)
+            FROM services s LEFT JOIN catalog_checks c ON c.source=s.id
+            WHERE s.id=$p0 AND s.binding IS NULL
+            """, row => (int?)row.GetInt32(0), source.Value).SingleOrDefault()
+            ?? throw new ConflictException("Select a registered MCP service.");
+        if (expectedMinutes.HasValue && expectedMinutes != current)
+            throw new ConflictException(
+                "The schedule changed. Reopen Monitor to review the current interval.");
+        if (minutes == current)
+            return;
+        tx.Execute("""
             INSERT INTO catalog_checks(source,minutes,due,actor)
-                SELECT id,$p1,0,$p2 FROM services WHERE id=$p0 AND binding IS NULL
+                VALUES ($p0,$p1,0,$p2)
             ON CONFLICT(source) DO UPDATE SET minutes=$p1,due=0,actor=$p2,ticket=NULL
-            """, source.Value, minutes, _actor.Name) != 1)
-        {
-            throw new ConflictException("Select a registered MCP service.");
-        }
+            """, source.Value, minutes, _actor.Name);
         tx.Commit();
     }
 

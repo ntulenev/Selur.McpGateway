@@ -93,7 +93,14 @@ public interface ICatalogStore
     /// <param name="revision">
     /// The directory revision seen by the editor, if supplied.
     /// </param>
-    void Schedule(SourceId source, int minutes, long? revision = null);
+    /// <param name="expectedMinutes">
+    /// The interval shown when editing began, if supplied.
+    /// </param>
+    void Schedule(
+        SourceId source,
+        int minutes,
+        long? revision = null,
+        int? expectedMinutes = null);
 
     /// <summary>
     /// Claims one due check outside the policy revision.

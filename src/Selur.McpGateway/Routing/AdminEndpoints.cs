@@ -171,10 +171,10 @@ internal static class AdminEndpoints
             (string source, ICatalogAdministration admin) =>
             CatalogStatusResponse.From(admin.Monitor(new(source))));
         api.MapPost("/services/{source}/monitor/{minutes:int}",
-            (string source, int minutes, long? revision,
+            (string source, int minutes, long? revision, int? expectedMinutes,
                 ICatalogAdministration admin) =>
             {
-                admin.Schedule(new(source), minutes, revision);
+                admin.Schedule(new(source), minutes, revision, expectedMinutes);
                 return Results.NoContent();
             });
         api.MapPost("/services/{source}/catalog",
