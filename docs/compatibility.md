@@ -84,6 +84,23 @@ Account creation and agent rotation return the token once. Keep tokens out of UR
 An operator cannot revoke their own named identity. Use the [bootstrap recovery procedure](../README.md#named-operators)
 to replace a lost administrator.
 
+## Explicit policy decisions
+
+| Request | Required Boolean |
+| --- | --- |
+| `POST /api/review` | `review`, even when only changing the output projection |
+| `POST /api/approvals/{id}` | `approve`, alongside the decision reason |
+| `POST /api/drafts` | `enabled` on each edit. For a review edit, the nested `review` flag must match it. |
+
+Send either `true` or `false`. A missing decision returns HTTP 400 and leaves the existing
+settings, waiting review or active draft intact. Clients that suppress default values
+must include explicit `false` values on these requests.
+
+When staging a draft, Selur skips unchanged targets. If every edit matches the stored
+policy, the gateway returns HTTP 409 and keeps the previous comparison. A mixed draft
+includes only changes in its preview, publication history and reversal. An empty
+`impact` list can still accompany a real policy change, such as a grant to an unused role.
+
 ## Concurrent edits
 
 Read the directory from `GET /api/state` and keep its `revision` with the form. Use the
