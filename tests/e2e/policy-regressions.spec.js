@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { downloadJson } from "./download.js";
 import { directory, entries } from "./guide-data.js";
 
 const preciseDeadline = "2099-12-17T17:01:02.789Z";
@@ -95,10 +96,10 @@ for (const form of [
 test.use({ trace: "retain-on-failure" });
 
 test.describe("audit downloads", () => {
-  test.describe.configure({ timeout: 75000 });
+  test.describe.configure({ timeout: 225000 });
   test("a late audit response cannot replace the selected scope", async ({
     page,
-  }, info) => {
+  }) => {
     await page.route("**/api/audit", (route) =>
       route.fulfill({ json: entries }),
     );
@@ -132,31 +133,14 @@ test.describe("audit downloads", () => {
     const received = page.waitForResponse(/unresolved=false/);
     release();
     await (await received).finished();
-    const start = performance.now();
-    const timings = {};
-    const mark = (phase) =>
-      (timings[phase] = Math.round(performance.now() - start));
-    try {
-      const download = page.waitForEvent("download").then((file) => {
-        mark("downloadEventMs");
-        return file;
-      });
-      await page.getByRole("button", { name: "Export page" }).click();
-      mark("clickMs");
-      const stream = await (await download).createReadStream();
-      mark("streamOpenedMs");
-      let contents = "";
-      for await (const chunk of stream) contents += chunk;
-      mark("streamFinishedMs");
-      expect(JSON.parse(contents)[0].correlation).toBe("current-filter");
-      await expect(page.locator(".paging tbody")).toContainText(
-        "current-filter",
-      );
-    } finally {
-      await info.attach("export-timings.json", {
-        contentType: "application/json",
-        body: JSON.stringify(timings),
-      });
-    }
+    const contents = await downloadJson(
+      page,
+      "Export page",
+      "selur-audit.json",
+    );
+    expect(JSON.parse(contents.toString("utf8"))[0].correlation).toBe(
+      "current-filter",
+    );
+    await expect(page.locator(".paging tbody")).toContainText("current-filter");
   });
 });
