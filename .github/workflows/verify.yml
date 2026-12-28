@@ -33,7 +33,9 @@ jobs:
           if ("v$version" -cne $env:GITHUB_REF_NAME) { throw 'Version does not match tag' }
       - run: dotnet restore src
       - run: dotnet build src -c Release --no-restore
-      - run: dotnet test src -c Release --no-build --logger trx --results-directory artifacts/test
+      - run: ./build/Test-CoverageThresholds.ps1
+      - name: Test unit and integration projects and verify coverage
+        run: ./build/Coverage.ps1
       - run: dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
       - run: ./build/Verify-Rules.ps1
       - run: ./build/Test-Clean.ps1
@@ -62,7 +64,10 @@ jobs:
         with:
           name: checks-${{ matrix.os }}
           path: |
-            artifacts/test/*.trx
+            artifacts/test/**/*.trx
+            artifacts/test/**/coverage.cobertura.xml
+            artifacts/test/**/html/**
+            artifacts/test/**/thresholds.txt
             playwright-report/
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: success() && github.ref_type == 'tag'
