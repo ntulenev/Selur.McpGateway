@@ -17,4 +17,15 @@ namespace Selur.McpGateway.Transport.Contracts;
 public sealed record PreviewRequest(
     string Agent,
     string Tool,
-    Dictionary<string, JsonElement> Arguments);
+    Dictionary<string, JsonElement> Arguments)
+{
+
+    /// <summary>
+    /// Reads the preview before repeated fields can be collapsed.
+    /// </summary>
+    /// <param name="input">
+    /// The original live or draft sample.
+    /// </param>
+    public static PreviewRequest Read(JsonElement input) =>
+        PolicyJsonReader.Read<PreviewRequest>(input);
+}

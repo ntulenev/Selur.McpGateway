@@ -58,8 +58,9 @@ internal static class AdminEndpoints
                 admin.Changes().Select(ChangeResponse.From).ToArray());
         read.MapGet("/operators", (IAccountAdministration admin) => admin.Operators()
             .Select(o => new { Name = o.Id.Value, o.Permission, o.Registration }));
-        read.MapPost("/preview", (PreviewRequest input, IAdministration admin) =>
+        read.MapPost("/preview", (JsonElement sample, IAdministration admin) =>
         {
+            var input = PreviewRequest.Read(sample);
             var state = admin.Read();
             var decision = state.Evaluate(new(input.Agent),
                 input.Tool, AdminMapper.Arguments(input.Arguments));
@@ -328,8 +329,9 @@ internal static class AdminEndpoints
                 (edit ?? throw new ArgumentException("Supply an edit.")).ToEdit())]));
         });
         api.MapPost("/drafts/{id:guid}/test",
-            (Guid id, PreviewRequest input, IPolicyEditor editor) =>
+            (Guid id, JsonElement sample, IPolicyEditor editor) =>
         {
+            var input = PreviewRequest.Read(sample);
             var (before, after) = editor.Compare(new(id), new(input.Agent),
                 input.Tool, AdminMapper.Arguments(input.Arguments));
             return Results.Ok(new
