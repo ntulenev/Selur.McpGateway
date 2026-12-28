@@ -196,4 +196,36 @@ public sealed class ProposalTests
         Assert.Equal(shorter, Assert.Single(host.Admin.Read().Grants).Expires);
         Assert.Equal(revision, host.Admin.Read().Revision);
     }
+
+    [Fact]
+    public async Task SubmittedApprovalReferencesKeepTheirStoredAndWireFormatAfterRestartAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        var owner = host.Accounts.Issue(new(new("author"), "Administrator"));
+        var peer = host.Accounts.Issue(new(new("peer"), "Administrator"));
+        host.Admin.Review(new(new("jira"), new("read")), true);
+        await using (var client = await GatewayTests.ClientAsync(host.Endpoint, token))
+            Assert.Contains("Approval required", await GatewayTests.ReadAsync(client, "jira"));
+
+        var reference = Assert.Single(host.Reviews.Waiting(false)).Id.Value.ToString("N");
+        using var author = host.Client(owner);
+        var saved = await SaveAsync(author, host.Admin.Read().Revision);
+        (await author.PostAsync($"/api/proposals/{saved.Id}/1/submit", null)).EnsureSuccessStatusCode();
+        using (var connection = host.Resolve<Persistence.IDatabase>().Open())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT submission FROM proposals";
+            using var document = System.Text.Json.JsonDocument.Parse((string)command.ExecuteScalar()!);
+            Assert.Equal(reference, document.RootElement.GetProperty("Approvals")[0].GetString());
+        }
+
+        await host.RestartAsync();
+        using var reviewer = host.Client(peer);
+        var inbox = await reviewer.GetFromJsonAsync<ProposalResponse[]>("/api/proposals/inbox");
+        Assert.Equal(reference, Assert.Single(Assert.Single(inbox!).Submission!.Approvals));
+    }
 }

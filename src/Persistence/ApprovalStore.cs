@@ -78,8 +78,8 @@ public sealed class ApprovalStore : IApprovalStore
             FROM approvals WHERE $p2=0 OR (revision=$p1 AND expires>$p0
             AND status IN ('Approved','Waiting'))
             ORDER BY rowid DESC LIMIT CASE WHEN $p2=0 THEN 200 ELSE -1 END
-            """, r => new Approval((string)r["id"], (string)r["agent"],
-            (string)r["tool"], (string)r["project"],
+            """, r => new Approval(new(Guid.ParseExact((string)r["id"], "N")),
+            (string)r["agent"], (string)r["tool"], (string)r["project"],
             (string)r["fields"],
             DateTimeOffset.FromUnixTimeMilliseconds((long)r["expires"]),
             (string)r["current_state"], r["reviewer"] as string, r["reason"] as string),
@@ -87,8 +87,9 @@ public sealed class ApprovalStore : IApprovalStore
     }
 
     /// <inheritdoc/>
-    public void Decide(Guid id, bool approve, string reason)
+    public void Decide(ApprovalId id, bool approve, string reason)
     {
+        ArgumentNullException.ThrowIfNull(id);
         if (reason is not ("Verified" or "Scheduled change"
             or "Outside scope" or "Insufficient evidence"))
         {
@@ -102,7 +103,7 @@ public sealed class ApprovalStore : IApprovalStore
             WHERE id=$p4 AND status='Waiting' AND expires>$p3 AND revision=$p5
             """, approve ? "Approved" : "Rejected", _actor.Name,
             reason, _clock.GetUtcNow().ToUnixTimeMilliseconds(),
-            id.ToString("N"), tx.Revision()) != 1)
+            id.Value.ToString("N"), tx.Revision()) != 1)
         {
             throw new ConflictException("This request is no longer waiting.");
         }

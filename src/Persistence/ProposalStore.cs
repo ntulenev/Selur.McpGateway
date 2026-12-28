@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Text.Json;
 
 using Microsoft.Data.Sqlite;
 
@@ -176,7 +175,7 @@ public sealed class ProposalStore : IProposalStore
         tx.Execute("UPDATE proposals SET status=$p1,version=version+1," +
             "updated=$p2,submission=$p3 WHERE id=$p0",
             id, status, now,
-            submission == null ? null : JsonSerializer.Serialize(submission));
+            submission == null ? null : PolicyJson.Serialize(submission));
         tx.Execute("DELETE FROM proposal_activity WHERE at<=$p0",
             DateTimeOffset.FromUnixTimeMilliseconds(now)
                 .AddDays(-RETENTION_DAYS).ToUnixTimeMilliseconds());
@@ -206,7 +205,7 @@ public sealed class ProposalStore : IProposalStore
         {
             Status = (string)r["status"],
             Submission = r["submission"] is string json
-            ? JsonSerializer.Deserialize<Submission>(json) : null
+            ? PolicyJson.Deserialize<Submission>(json) : null
         };
 
     private T Write<T>(Func<SqliteTransaction, string, long, T> action)

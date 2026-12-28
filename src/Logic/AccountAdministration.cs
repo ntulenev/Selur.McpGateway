@@ -98,7 +98,7 @@ public sealed class AccountAdministration : IAccountAdministration, IAgentIdenti
     public CredentialActivity Credentials(AgentId agent) => _registry.Credentials(agent);
 
     /// <inheritdoc/>
-    public void CloseHandover(AgentId agent, Guid current, bool cancel) =>
+    public void CloseHandover(AgentId agent, CredentialId current, bool cancel) =>
         _registry.CloseHandover(agent, current, cancel);
 
     private const int TOKEN_BYTES = 32;

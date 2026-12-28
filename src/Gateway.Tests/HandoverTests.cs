@@ -32,7 +32,7 @@ public sealed class HandoverTests
         {
             var args = new Dictionary<string, object?> { ["project"] = "CORE", ["status"] = "Done" };
             Assert.True((await a.CallToolAsync("jira__transition", args)).IsError);
-            host.Reviews.Decide(Guid.Parse(Assert.Single(host.Reviews.Waiting(false)).Id), true, "Verified");
+            host.Reviews.Decide(Assert.Single(host.Reviews.Waiting(false)).Id, true, "Verified");
             async Task<bool> SendAsync(ModelContextProtocol.Client.McpClient client)
             {
                 return (await client.CallToolAsync("jira__transition", args)).IsError != true;
@@ -71,7 +71,7 @@ public sealed class HandoverTests
         var window = new HandoverWindow(clock.Now.AddHours(1));
         var oldId = host.Accounts.Credentials(agent).Current;
         var cancelled = host.Accounts.StartHandover(agent, window);
-        var id = Guid.Parse(host.Accounts.Credentials(agent).Current);
+        var id = host.Accounts.Credentials(agent).Current;
         host.Accounts.CloseHandover(agent, id, true);
         Assert.Equal(oldId, host.Accounts.Credentials(agent).Current);
         using var invalid = host.Client(cancelled);
@@ -84,13 +84,17 @@ public sealed class HandoverTests
         clock.Now = clock.Now.AddMinutes(2);
         Assert.Equal(HttpStatusCode.Forbidden, (await second.GetAsync("/api/state")).StatusCode);
         var pair = host.Accounts.Credentials(agent);
+        using var admin = host.Client(host.OperatorToken);
+        var activity = await admin.GetFromJsonAsync<CredentialActivityResponse>(url);
+        Assert.Equal(pair.Current.Value.ToString("N"), activity!.Current);
+        Assert.Equal(oldId.Value.ToString("N"), activity.Previous);
         Assert.Equal(oldUse, pair.PreviousUsed);
         Assert.Equal(clock.Now.ToUnixTimeMilliseconds(), pair.CurrentUsed);
         host.Accounts.Suspend(agent, true);
         Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/api/state")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await second.GetAsync("/api/state")).StatusCode);
         host.Accounts.Suspend(agent, false);
-        host.Accounts.CloseHandover(agent, Guid.Parse(pair.Current), false);
+        host.Accounts.CloseHandover(agent, pair.Current, false);
         Assert.Equal(HttpStatusCode.Unauthorized, (await first.GetAsync("/api/state")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await second.GetAsync("/api/state")).StatusCode);
         using var third = host.Client(host.Accounts.StartHandover(agent, window));
@@ -98,7 +102,7 @@ public sealed class HandoverTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await second.GetAsync("/api/state")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await third.GetAsync("/api/state")).StatusCode);
         host.Accounts.StartHandover(agent, window);
-        var active = Guid.Parse(host.Accounts.Credentials(agent).Current);
+        var active = host.Accounts.Credentials(agent).Current;
         clock.Now = window.Until;
         Assert.Throws<ConflictException>(() => host.Accounts.CloseHandover(agent, active, true));
         Assert.Null(host.Accounts.Credentials(agent).Previous);

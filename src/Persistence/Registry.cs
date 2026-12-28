@@ -190,7 +190,7 @@ public sealed class Registry : IPolicyStore, IBaselineStore
                 SELECT id FROM approvals WHERE revision=$p0 AND expires>$p1
                 AND status IN ('Approved','Waiting')
                 ORDER BY rowid DESC
-                """, r => r.GetString(0),
+                """, r => new ApprovalId(Guid.ParseExact(r.GetString(0), "N")),
                     draft.Before.Revision, now.ToUnixTimeMilliseconds());
             if (draft.Before.Revision != tx.Revision() || draft.Preview.Until <= now ||
                 !active.SequenceEqual(draft.Preview.Approvals))

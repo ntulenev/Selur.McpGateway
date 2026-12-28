@@ -90,20 +90,20 @@ public sealed class TransitionTests
         }
         await AttemptAsync(first);
         var review = Assert.Single(host.Reviews.Approvals());
-        host.Reviews.Decide(Guid.Parse(review.Id), true, "Verified");
+        host.Reviews.Decide(review.Id, true, "Verified");
         await AttemptAsync(first, "OTHER");
         await AttemptAsync(first, "CORE", "Open");
         Assert.Equal(0, attempts);
         await Task.WhenAll(AttemptAsync(first), AttemptAsync(second));
         Assert.Equal(1, attempts);
         var operation = Assert.Single(effects).Key;
-        Assert.Equal(operation, host.Audit.Timeline(review.Id).Dispatch);
+        Assert.Equal(operation, host.Audit.Timeline(review.Id.Value.ToString("N")).Dispatch);
         Assert.Equal(expected, host.Audit.Timeline(operation).Outcome);
         Assert.Equal(operation, Assert.Single(host.Audit.Search(null, null, true)).Correlation);
         await host.RestartAsync();
         Assert.True(host.Audit.Timeline(operation).Unresolved);
         var pending = host.Reviews.Approvals().First(a => a.Status == "Waiting");
-        host.Reviews.Decide(Guid.Parse(pending.Id), true, "Verified");
+        host.Reviews.Decide(pending.Id, true, "Verified");
         using var reconnected = host.Client(host.OperatorToken);
         var check = "/api/audit/" + operation + "/lookup";
         Assert.Equal(0, lookups);

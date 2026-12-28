@@ -160,7 +160,7 @@ public sealed class LatencyTests
             {
                 Assert.True((await client.CallToolAsync(tool, arguments)).IsError);
                 var approval = Assert.Single(host.Reviews.Waiting(false));
-                host.Reviews.Decide(Guid.Parse(approval.Id), true, "Verified");
+                host.Reviews.Decide(approval.Id, true, "Verified");
             }
             var start = Stopwatch.GetTimestamp();
             var response = await client.CallToolAsync(tool, arguments);

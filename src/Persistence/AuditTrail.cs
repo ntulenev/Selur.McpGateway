@@ -300,7 +300,9 @@ public sealed class AuditTrail : IAuditTrail
             WHERE c.correlation=$p0
             """, r => new Timeline(correlation, (string)r["started"], (string)r["agent"],
                 r["source"] is string source ? source + "__" + r["tool"] : "Unknown tool",
-                (string)r["outcome"], r["reference"] as string, r["reviewer"] as string,
+                (string)r["outcome"],
+                r["reference"] is string review ? new(Guid.ParseExact(review, "N")) : null,
+                r["reviewer"] as string,
                 r["decision"] as string, r["reason"] as string, r["decided"] as long?,
                 r["dispatch"] as string, r["result"] as string)
         {

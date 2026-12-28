@@ -53,7 +53,7 @@ public sealed record ApprovalResponse(
     {
         ArgumentNullException.ThrowIfNull(item);
         return new(
-            item.Id,
+            item.Id.Value.ToString("N"),
             item.Agent,
             item.Tool,
             item.Project,

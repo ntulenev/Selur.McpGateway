@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 
+using Selur.McpGateway.Models.Audit;
+
 namespace Selur.McpGateway.Models.Access;
 
 /// <summary>
@@ -24,7 +26,7 @@ public sealed record Submission(
     long Revision,
     DateTimeOffset Until,
     ImmutableArray<string> Impact,
-    ImmutableArray<string> Approvals,
+    ImmutableArray<ApprovalId> Approvals,
     ImmutableArray<SuiteResult> Checks)
 {
 

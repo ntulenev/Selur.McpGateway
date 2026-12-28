@@ -106,7 +106,7 @@ internal static class AdminEndpoints
                     {
                         throw new ArgumentException("Choose finish or cancel.");
                     }
-                    admin.CloseHandover(new(agent), current, action == "cancel");
+                    admin.CloseHandover(new(agent), new(current), action == "cancel");
                     return Results.NoContent();
                 });
         api.MapPost("/agents/{agent}/handover",
@@ -135,14 +135,14 @@ internal static class AdminEndpoints
                 .Select(ApprovalResponse.From).ToArray());
         read.MapGet("/approvals/{id:guid}", (Guid id, IApprovalAdministration admin) =>
             ApprovalResponse.From(admin.Waiting(false)
-                .SingleOrDefault(a => a.Id == id.ToString("N"))
+                .SingleOrDefault(a => a.Id.Value == id)
                 ?? throw new ConflictException(
                     "This operation no longer awaits a decision.")))
             .RequireAuthorization(OperatorAccount.REVIEW);
         read.MapPost("/approvals/{id:guid}",
             (Guid id, DecisionRequest input, IApprovalAdministration admin) =>
             {
-                admin.Decide(id, input.Approve, input.Reason);
+                admin.Decide(new(id), input.Approve, input.Reason);
                 return Results.NoContent();
             }).RequireAuthorization(OperatorAccount.REVIEW);
         api.MapPost("/review", (ReviewRequest input, IAdministration admin) =>
