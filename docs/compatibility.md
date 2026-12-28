@@ -101,6 +101,18 @@ Send the exact `reason` label with each approval decision. Selur accepts `Verifi
 HTTP 400 and leave the request pending. The approval history and timeline return the
 same label as a string, or `null` before a decision.
 
+The tools in `GET /api/state` include `constraints` for the grant editor. Each
+entry identifies a field and its scalar type, with string choices and length bounds
+when declared. The optional `incompatible` flag on a stored grant indicates that
+no allowed value can satisfy a required field. Existing rules remain readable.
+An exact list containing a value outside the schema returns HTTP 400 on a new
+grant or draft. Use an empty list only to allow every schema-valid scalar.
+
+Finding responses still use `result` and `evidence` strings. A result of `Applied`
+or `Not applied` closes the investigation. `Still unknown` keeps it open. Supply
+a case reference such as `OPS-14` with 1–12 uppercase ASCII letters, a hyphen
+and 1–12 digits.
+
 When staging a draft, Selur skips unchanged targets. If every edit matches the stored
 policy, the gateway returns HTTP 409 and keeps the previous comparison. A mixed draft
 includes only changes in its preview, publication history and reversal. An empty
@@ -132,7 +144,7 @@ validation. Changing the monitoring interval never advances the policy revision.
 An unchanged OpenAPI import, confirmed MCP rediscovery or refresh without a key
 change keeps the revision when the catalog matches. A stale revision or confirmation
 still returns HTTP 409. Supplying a replacement key counts as a change even if the
-tool definitions match.
+tool definitions match. Reordering JSON object members alone does not count as a schema change.
 
 ## Saved policy tests
 

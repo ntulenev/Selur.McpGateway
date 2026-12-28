@@ -8,7 +8,7 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 - **Liveness** — `/health`
 - **Readiness** — `/ready` reads the local registry without contacting upstream services.
 
-[Current release](docs/releases-1.x.md#11515--catalog-refresh-and-token-delivery) · [Try the agent demo](#try-the-agent-demo) · [Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Request flow](#how-selur-handles-requests) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
+[Current release](docs/releases-1.x.md#11516--catalog-comparison-and-grant-validation) · [Try the agent demo](#try-the-agent-demo) · [Start locally](#start-locally) · [Connect a client](#connect-a-client) · [Request flow](#how-selur-handles-requests) · [Access rules](#access-rules) · [Deployment](#deployment-and-storage) · [Compatibility](docs/compatibility.md) · [1.x release notes](docs/releases-1.x.md) · [Feature roadmap](docs/roadmap-after-1.15.md)
 
 ## Try the agent demo
 
@@ -126,7 +126,7 @@ and disable bootstrap again. Keep the token out of command history.
 ## Connect a client
 
 1. Open **Services** and choose **Connect service**. Enter a permanent source prefix such as `jira`, the full HTTP MCP endpoint, and the service bearer key. Discovery must succeed before Selur saves anything. Use a separate service credential for each integration.
-2. Open **Agents** and register a client. The token appears as soon as issuance succeeds. Save it before selecting **Done**, even if the account list fails to refresh. Back and Forward within the console wait until you dismiss the token dialog. Selur keeps a SHA-256 digest and cannot show the token again. Use **Manage** to rotate or suspend the token. Removing the agent also deletes its assignments.
+2. Open **Agents** and register a client. The token appears as soon as issuance succeeds. Save it before selecting **Done**, even if the account list fails to refresh. Use **Refresh** to retry the page after copying the token. Back and Forward within the console wait until you dismiss the token dialog. Selur keeps a SHA-256 digest and cannot show the token again. Use **Manage** to rotate or suspend the token. Removing the agent also deletes its assignments.
 3. Choose **Assign role**. For example, assign `reporting` in project `CORE`. Role and project names are case-sensitive. A role is created by using its name in an assignment or a grant.
 4. Open **Access** and choose **Grant tool**. Allow `jira__read` for `reporting`. For a development role, grant read separately and grant `jira__transition` with `status` restricted to `Done`. Every role starts without tools.
 5. Copy the MCP URL from the toolbar. Configure the client for Streamable HTTP with the header `Authorization: Bearer <agent-token>`. Keep the operator token and service keys out of client configuration.
@@ -253,7 +253,10 @@ credential, definitions and grants. **Rediscover** previews catalog changes and 
 fetches the catalog again and records the last successful discovery time.
 If the definitions are identical, applying the result keeps the directory revision,
 approvals and drafts intact. The same applies to importing an unchanged OpenAPI
-mapping. Rotating a service key still advances the revision.
+mapping. Changing only the order of properties in a JSON object preserves the
+published schema. Selur compares array order and constraint values. A description
+change keeps the grants and advances the revision. Rotating a service key still
+advances the revision. Resume a suspended service before using **Rediscover**.
 
 For MCP services, the console separates **Rediscover** from **Rotate key**. Both fetch the catalog before committing a change. Failed discovery leaves the previous registration intact. An unchanged schema keeps its grants. Agent tokens are independent of service key rotation. Refresh the catalog after upstream changes.
 
@@ -272,6 +275,13 @@ If another administrator changes the interval while the form is open, close it a
 Review exact grant values as JSON arrays. `["Open or Done"]` allows one literal.
 `["Open", "Done"]` allows two choices. **Any scalar** means that the rule accepts
 every value permitted by the tool schema. Duplicate choices count once.
+
+Exact values must be strings that satisfy the field's enum and length constraints.
+For integer, number and Boolean fields, explicitly select **Allow any scalar** or
+leave the optional field disabled. The tool schema still limits allowed values.
+If an older grant is marked **Needs review**, a required field cannot match any
+stored choice. Selur excludes that grant from effective access. Review the intended
+scope under **Access** before editing or removing it.
 
 Roles and tool grants accept independent UTC deadlines with millisecond precision.
 Selur rejects deadlines with finer precision. At the deadline the permission expires, even in a
@@ -398,7 +408,7 @@ This release supports a single self-hosted instance, manually provisioned bearer
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
 including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot)
-and the [1.15.15 maintenance changes](docs/releases-1.x.md#11515--catalog-refresh-and-token-delivery).
+and the [1.15.16 maintenance changes](docs/releases-1.x.md#11516--catalog-comparison-and-grant-validation).
 When upgrading, replace the entire published folder so the backoffice loads all browser modules.
 Check the version in the sidebar or request `/version`.
 
@@ -429,7 +439,7 @@ dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
 ./build/Test-Clean.ps1
 npm ci
-./build/Test-Pilot.ps1 -FromVersion v1.15.14
+./build/Test-Pilot.ps1 -FromVersion v1.15.15
 ./demo/Start-Demo.ps1
 npm test
 npx playwright install chromium
@@ -438,7 +448,7 @@ npm run test:e2e
 ```
 
 Use Node.js 24 to match CI. The upgrade drill needs the previous tag in the local Git checkout.
-Fetch it with `git fetch origin tag v1.15.14` if needed. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
+Fetch it with `git fetch origin tag v1.15.15` if needed. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
 
 To refresh the screenshots after publishing, run `npx playwright test guide.spec.js`. The [guide test](tests/e2e/guide.spec.js) supplies synthetic directory and audit responses to the published UI. Review the PNGs in `artifacts/backoffice/` before copying them into `docs/backoffice/`.
 

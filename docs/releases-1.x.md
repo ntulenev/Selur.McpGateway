@@ -1,6 +1,6 @@
 # Selur 1.x release notes
 
-[Latest patch](#11515--catalog-refresh-and-token-delivery) · [Operator guide](../README.md#backoffice)
+[Latest patch](#11516--catalog-comparison-and-grant-validation) · [Operator guide](../README.md#backoffice)
 
 Follow [backup and recovery](recovery.md) before upgrading. Keep the original application discriminator,
 database and key ring. Follow the [compatibility contract](compatibility.md) for host and client requirements.
@@ -515,3 +515,11 @@ namespaces. Regression coverage includes the previous storage representations.
 - The backoffice displays new agent, handover and operator tokens immediately. Copy the token and choose **Done** even if the account list is slow or unavailable. Use **Refresh** to retry loading accounts.
 - Approval decisions and audit records use the same validated reason in the domain. SEL011 guards this contract at build time. Existing HTTP labels and stored data remain compatible.
 - No database migration or configuration changes are required from 1.15.14. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
+
+## 1.15.16 · Catalog comparison and grant validation
+
+- Reordering JSON object members in an MCP schema or OpenAPI mapping preserves grants, active approvals and drafts. Changes to constraints still require review.
+- New grants and draft edits reject exact values that the field schema cannot accept. The backoffice shows string constraints and requires explicit consent for unrestricted scalar values. Older impossible grants stay visible for repair without granting access.
+- The backoffice shows a retry message when navigation after token rotation fails. Rediscovery lists affected grants and remains disabled while the service is suspended.
+- Audit findings use validated outcomes and case references internally. SEL012 enforces the typed contracts. HTTP and SQLite retain the same labels.
+- No database migration or configuration changes are required from 1.15.15. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
