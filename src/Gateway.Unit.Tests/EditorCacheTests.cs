@@ -5,6 +5,19 @@ namespace Selur.McpGateway.Gateway.Unit.Tests;
 public sealed class EditorCacheTests
 {
     [Fact]
+    public void ExpiredReplacementCannotDisplaceAnotherLiveComparison()
+    {
+        var clock = new TestClock();
+        using var cache = new EditorCache<object>(clock);
+        var current = new object();
+        cache.Put("admin", clock.Now.AddMinutes(1), current);
+        cache.Put("admin", clock.Now, new object());
+        Assert.Same(current, cache.Get("admin"));
+        clock.Now = clock.Now.AddMinutes(1);
+        Assert.Null(cache.Get("admin"));
+    }
+
+    [Fact]
     public void EvictsIdleRegistrationsAndProtectsNewDrafts()
     {
         var clock = new TestClock();

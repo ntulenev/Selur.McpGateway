@@ -145,6 +145,34 @@ public sealed class GatewayDispatchTests
         _audit.Verify(a => a.RecordFinding(reference, outcome, evidence), Times.Once);
     }
 
+    [Fact]
+    public void AuditViewsKeepTheRequestedWindowCursorAndCorrelation()
+    {
+        var reports = new Mock<IAccessReportReader>(MockBehavior.Strict);
+        var audit = new AuditAdministration(_audit.Object, _directory.Object,
+            _secrets.Object, _server.Object, reports.Object);
+        var time = _case.State.AsOf;
+        var recent = new CallRecord(time, _case.Agent, _case.Tool.Id, true,
+            "Succeeded", TimeSpan.FromSeconds(1)) { Sequence = 42 };
+        var older = recent with { Sequence = 41, Outcome = "Outcome unknown", Correlation = "previous" };
+        _audit.Setup(a => a.History()).Returns([recent, older]);
+        _audit.Setup(a => a.Search(42, "bot", true)).Returns([older]);
+        _audit.Setup(a => a.Metrics()).Returns([new("jira", 2, 1, 1000)]);
+        var timeline = new Timeline(older.Correlation, "now", "bot", _case.Name,
+            older.Outcome, null, null, null, null, null, null, null) { Unresolved = true };
+        _audit.Setup(a => a.Timeline("previous")).Returns(timeline);
+        reports.Setup(r => r.Changes()).Returns([new(time, "alice", "Grant", _case.Name)]);
+        reports.Setup(r => r.AccessReview(30))
+            .Returns(new AccessReport(7, time.AddDays(-30), time, time, false, []));
+        var cursor = audit.History()[0].Sequence;
+        var row = Assert.Single(audit.Search(cursor, "bot", true));
+        Assert.True(audit.Timeline(row.Correlation).Unresolved);
+        Assert.Equal(1, Assert.Single(audit.Metrics()).Failures);
+        Assert.Equal("alice", Assert.Single(audit.Changes()).Actor);
+        Assert.False(audit.AccessReview(30).Complete);
+        _server.VerifyNoOtherCalls();
+    }
+
     private Logic.Gateway Create() =>
         new(_directory.Object, _secrets.Object, _server.Object, _audit.Object);
 
