@@ -158,8 +158,14 @@ public sealed class AuditStorageTests
         var search = _storage.ExpectTransaction();
         search.Rows("FROM calls", new
         {
-            started = _clock.Now.ToString("O"), agent = "bot", source = DBNull.Value,
-            allowed = 0L, outcome = "Denied", duration = 10L, id = 12L, correlation = DBNull.Value
+            started = _clock.Now.ToString("O"),
+            agent = "bot",
+            source = DBNull.Value,
+            allowed = 0L,
+            outcome = "Denied",
+            duration = 10L,
+            id = 12L,
+            correlation = DBNull.Value
         });
         var legacy = Assert.Single(trail.Search(14, " bot ", true));
         Assert.Equal("legacy-12", legacy.Correlation);
@@ -169,8 +175,15 @@ public sealed class AuditStorageTests
         var history = _storage.ExpectTransaction();
         history.Rows("FROM calls", new
         {
-            started = _clock.Now.ToString("O"), agent = "bot", source = "jira", tool = "move",
-            allowed = 1L, outcome = "Succeeded", duration = 50L, id = 13L, correlation = "trace"
+            started = _clock.Now.ToString("O"),
+            agent = "bot",
+            source = "jira",
+            tool = "move",
+            allowed = 1L,
+            outcome = "Succeeded",
+            duration = 50L,
+            id = 13L,
+            correlation = "trace"
         });
         Assert.Equal("jira__move", Assert.Single(trail.History()).Tool!.Qualified);
         history.Verify();
@@ -190,11 +203,25 @@ public sealed class AuditStorageTests
         tx.Revision();
         tx.Rows("FROM calls", new
         {
-            started = "now", agent = "bot", source = "jira", tool = "move", outcome = "Outcome unknown",
-            reference = reference.ToString("N"), reviewer = "alice", decision = "Consumed", reason = "Verified",
-            decided = 1L, dispatch = "dispatch", result = "Succeeded", investigate = 0L, lookup_until = 100L,
-            policy_revision = 7L, policy_reason = "Granted", policy_role = "reader",
-            assignment_version = policy.AssignmentVersion!.Value, grant_version = policy.GrantVersion!.Value,
+            started = "now",
+            agent = "bot",
+            source = "jira",
+            tool = "move",
+            outcome = "Outcome unknown",
+            reference = reference.ToString("N"),
+            reviewer = "alice",
+            decision = "Consumed",
+            reason = "Verified",
+            decided = 1L,
+            dispatch = "dispatch",
+            result = "Succeeded",
+            investigate = 0L,
+            lookup_until = 100L,
+            policy_revision = 7L,
+            policy_reason = "Granted",
+            policy_role = "reader",
+            assignment_version = policy.AssignmentVersion!.Value,
+            grant_version = policy.GrantVersion!.Value,
             reservation = DBNull.Value
         });
         var trace = Trail().Timeline("trace");

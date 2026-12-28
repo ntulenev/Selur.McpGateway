@@ -31,11 +31,22 @@ public sealed class ReviewQueueTests
     public void ReviewQueueOrdersWaitingItemsAndIncludesTheReminderBoundary()
     {
         var deadline = (long)OperatorAlerts.Reminder.TotalMilliseconds;
-        static object Row(long expires, string state) => new
+        static object Row(long expires, string state)
         {
-            id = Guid.NewGuid().ToString("N"), agent = "bot", tool = "jira__move", project = "global",
-            fields = "status", expires, current_state = state, reviewer = "alice", reason = "Verified"
-        };
+            return new
+            {
+                id = Guid.NewGuid().ToString("N"),
+                agent = "bot",
+                tool = "jira__move",
+                project = "global",
+                fields = "status",
+                expires,
+                current_state = state,
+                reviewer = "alice",
+                reason = "Verified"
+            };
+        }
+
         var tx = _storage.ExpectTransaction();
         tx.Revision();
         tx.Rows("FROM approvals", Row(deadline + 1, "Waiting"), Row(deadline, "Waiting"),

@@ -24,26 +24,43 @@ internal sealed class DirectoryRows
         tx.Revision(revision);
         tx.Rows("FROM services", new
         {
-            id = "jira", endpoint = Case.Service.Endpoint.Address.AbsoluteUri, disabled = 0L,
-            discovered = -50L, binding_id = imported ? "binding" : null,
+            id = "jira",
+            endpoint = Case.Service.Endpoint.Address.AbsoluteUri,
+            disabled = 0L,
+            discovered = -50L,
+            binding_id = imported ? "binding" : null,
             binding = imported ? JsonSerializer.Serialize(binding) : null
         });
         tx.Rows("FROM tools", new
         {
-            source = "jira", name = "move", description = "Move issue", schema = Case.Tool.Schema,
-            parameters = """["status"]""", required = """["status"]""", projection = "[]", review = 0L
+            source = "jira",
+            name = "move",
+            description = "Move issue",
+            schema = Case.Tool.Schema,
+            parameters = """["status"]""",
+            required = """["status"]""",
+            projection = "[]",
+            review = 0L
         });
         tx.Rows("FROM assignments", new
         {
-            agent = "bot", role = "reader", project = "global",
-            version = Case.Member.Version!.Value, expires = DBNull.Value
+            agent = "bot",
+            role = "reader",
+            project = "global",
+            version = Case.Member.Version!.Value,
+            expires = DBNull.Value
         });
         if (granted)
         {
             tx.Rows("FROM grants", new
             {
-                role = "reader", source = "jira", tool = "move", version = Case.Grant.Version!.Value,
-                expires = 3600000L, origin = "source__move", rules = """[{"Name":"status","Values":["Open"]}]"""
+                role = "reader",
+                source = "jira",
+                tool = "move",
+                version = Case.Grant.Version!.Value,
+                expires = 3600000L,
+                origin = "source__move",
+                rules = """[{"Name":"status","Values":["Open"]}]"""
             });
         }
         else

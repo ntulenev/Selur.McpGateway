@@ -75,7 +75,11 @@ public sealed class CatalogStorageTests
         var tx = _storage.ExpectTransaction();
         tx.Revision();
         tx.Rows("LEFT JOIN catalog_checks", new { current = 30 });
-        void Schedule() => Catalog().Schedule(_case.Service.Id, minutes, 7, expected);
+        void Schedule()
+        {
+            Catalog().Schedule(_case.Service.Id, minutes, 7, expected);
+        }
+
         if (expected != 30)
             Assert.Throws<ConflictException>(Schedule);
         else
@@ -112,8 +116,12 @@ public sealed class CatalogStorageTests
             var monitor = _storage.ExpectTransaction();
             monitor.Rows("FROM catalog_checks", new
             {
-                minutes = 5L, attempted = 0L, succeeded = 1L, failed = 0L,
-                differences = update.Values[3], observed = update.Values[4]
+                minutes = 5L,
+                attempted = 0L,
+                succeeded = 1L,
+                failed = 0L,
+                differences = update.Values[3],
+                observed = update.Values[4]
             });
             var status = catalog.Monitor(_case.Service.Id);
             Assert.Equal(7, status.Revision);
@@ -143,6 +151,48 @@ public sealed class CatalogStorageTests
         removed.Affected = sql => sql.Contains("DELETE FROM services") ? 0 : 1;
         Assert.Throws<ConflictException>(() => catalog.Disconnect(_case.Service.Id, 7));
         Assert.Equal(3, removed.Writes.Count);
+        removed.Verify();
+    }
+
+    [Fact]
+    public void DiscoveryCannotReplaceAChangedRegistrationOrEmbedAKeyInTheMapping()
+    {
+        var catalog = Catalog();
+        var changed = _storage.ExpectTransaction();
+        changed.Revision();
+        changed.Affected = _ => 0;
+        Assert.Throws<ConflictException>(() => catalog.Save(_case.Service, new("service-key"), [], true));
+        Assert.Contains("UPDATE services", Assert.Single(changed.Writes).Sql);
+        changed.Verify();
+        var unsafeDefinition = _case.Service with
+        {
+            Binding = new("move", "/items/{id}", "id", ["status"], "{}", 24)
+        };
+        var embedded = _storage.ExpectTransaction();
+        Assert.Throws<ConflictException>(() => catalog.Save(unsafeDefinition, new("status"), [], false));
+        Assert.DoesNotContain(embedded.Writes, w => w.Sql.Contains("SET binding="));
+        embedded.Verify();
+    }
+
+    [Fact]
+    public void NoDueWorkOrStaleConfirmationsNeverAdvanceDiscoveryTime()
+    {
+        var catalog = Catalog();
+        var idle = _storage.ExpectTransaction();
+        idle.Rows("FROM catalog_checks");
+        Assert.Null(catalog.ReserveComparison());
+        Assert.Empty(idle.Writes);
+        idle.Verify();
+        var stale = _storage.ExpectTransaction();
+        stale.Revision(8);
+        Assert.Throws<ConflictException>(() => catalog.ConfirmUnchanged(_case.Service));
+        Assert.Empty(stale.Writes);
+        stale.Verify();
+        var removed = _storage.ExpectTransaction();
+        removed.Revision();
+        removed.Rows("FROM services");
+        Assert.Throws<ConflictException>(() => catalog.ConfirmUnchanged(_case.Service));
+        Assert.Empty(removed.Writes);
         removed.Verify();
     }
 

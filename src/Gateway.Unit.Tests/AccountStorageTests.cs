@@ -18,8 +18,11 @@ public sealed class AccountStorageTests
         var tx = _storage.ExpectTransaction();
         tx.Rows("FROM agents", new
         {
-            credential = current.Value.ToString("N"), last_used = -2L, previous_id = previous.Value.ToString("N"),
-            previous_used = -3L, retire_at = until
+            credential = current.Value.ToString("N"),
+            last_used = -2L,
+            previous_id = previous.Value.ToString("N"),
+            previous_used = -3L,
+            retire_at = until
         });
         var result = Accounts().Credentials(_agent);
         Assert.Equal(new CredentialActivity(current, -2, active ? previous : null, active ? -3 : null,

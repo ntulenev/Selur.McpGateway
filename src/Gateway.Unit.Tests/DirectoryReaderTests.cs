@@ -47,7 +47,10 @@ public sealed class DirectoryReaderTests
         var changes = _storage.ExpectTransaction();
         changes.Rows("FROM changes", new
         {
-            at = _clock.Now.ToString("O"), actor = "alice", action = "Review", target = "bot",
+            at = _clock.Now.ToString("O"),
+            actor = "alice",
+            action = "Review",
+            target = "bot",
             review_evidence = PolicyJson.Serialize(evidence)
         });
         var review = Assert.Single(new AccessReportReader(_clock, _storage).Changes()).Review;
