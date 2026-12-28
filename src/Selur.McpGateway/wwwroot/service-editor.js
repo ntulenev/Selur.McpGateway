@@ -134,13 +134,13 @@ export function createServiceEditor({
     );
     dialog.showModal();
   }
-  function destination(service) {
+  function destination(service, revision) {
     const path = "services/" + service.source;
     show(
       "Manage " + service.source,
       "Confirm",
       async (data) => {
-        if (data.action === "Remove") await send(path, null, "DELETE");
+        if (data.action === "Remove") await send(path + "?revision=" + revision, null, "DELETE");
         else await send(path + "/suspension/" + !service.disabled, {});
       },
       true,

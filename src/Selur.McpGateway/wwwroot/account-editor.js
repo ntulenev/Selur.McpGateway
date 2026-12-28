@@ -74,7 +74,7 @@ export function createAccountEditor({
       async (data) => {
         if (data.action === "Rotate token")
           return reveal((await send(path + "/rotate", {})).token, "agent");
-        if (data.action === "Remove") await send(path, null, "DELETE");
+        if (data.action === "Remove") await send(path + "?revision=" + state.revision, null, "DELETE");
         else await send(path + "/suspension/" + !suspended, {});
       },
       true,

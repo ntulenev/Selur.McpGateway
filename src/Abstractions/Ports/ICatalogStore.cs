@@ -62,7 +62,10 @@ public interface ICatalogStore
     /// <param name="source">
     /// The service.
     /// </param>
-    void Disconnect(SourceId source);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Disconnect(SourceId source, long? revision = null);
 
     /// <summary>
     /// Reads the latest scheduled discovery result.

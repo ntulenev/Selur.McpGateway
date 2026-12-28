@@ -188,14 +188,16 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     }
 
     /// <inheritdoc/>
-    public void Disconnect(SourceId source)
+    public void Disconnect(SourceId source, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         _writer.Write("Remove service", source.Value, tx =>
         {
+            tx.RequireRevision(revision);
             tx.Execute("DELETE FROM tools WHERE source=$p0", source.Value);
             tx.Execute("DELETE FROM secrets WHERE source=$p0", source.Value);
-            tx.Execute("DELETE FROM services WHERE id=$p0", source.Value);
+            if (tx.Execute("DELETE FROM services WHERE id=$p0", source.Value) != 1)
+                throw new ConflictException("The service no longer exists.");
         });
     }
 

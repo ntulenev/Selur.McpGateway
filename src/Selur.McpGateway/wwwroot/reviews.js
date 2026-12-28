@@ -33,7 +33,7 @@ export function createReviews({
                 "Revoke",
                 () =>
                   send(
-                    "operators/" + encodeURIComponent(o.name),
+                    "operators/" + encodeURIComponent(o.name) + "?registration=" + encodeURIComponent(o.registration),
                     null,
                     "DELETE",
                   ),

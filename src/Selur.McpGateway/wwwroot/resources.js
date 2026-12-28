@@ -145,7 +145,7 @@ export function createResources({
             ]
           : []),
         budget(state.capacity, s.source, true),
-        button("Manage", () => editor.destination(s)),
+        button("Manage", () => editor.destination(s, state.revision)),
         button("Rotate key", () => editor.service(s.source, s.importedFields)),
       ),
     ]);

@@ -73,11 +73,16 @@ public sealed class AccountStore : IAccountStore
     }
 
     /// <inheritdoc/>
-    public void Remove(AgentId agent)
+    public void Remove(AgentId agent, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(agent);
         _writer.Write("Remove agent", agent.Value,
-            tx => tx.Execute("DELETE FROM agents WHERE id=$p0", agent.Value));
+            tx =>
+            {
+                tx.RequireRevision(revision);
+                if (tx.Execute("DELETE FROM agents WHERE id=$p0", agent.Value) != 1)
+                    throw new ConflictException("The agent no longer exists.");
+            });
     }
 
     /// <inheritdoc/>
@@ -118,15 +123,16 @@ public sealed class AccountStore : IAccountStore
     }
 
     /// <inheritdoc/>
-    public void RevokeOperator(OperatorId id)
+    public void RevokeOperator(OperatorId id, RegistrationId? registration = null)
     {
         ArgumentNullException.ThrowIfNull(id);
         _writer.Write("Revoke operator", id.Value, tx =>
     {
         if (_actor.Name == id.Value ||
-            tx.Execute("DELETE FROM operators WHERE id=$p0", id.Value) == 0)
+            tx.Execute("DELETE FROM operators WHERE id=$p0 AND " +
+                "($p1 IS NULL OR registration=$p1)", id.Value, registration?.Value) == 0)
         {
-            throw new ConflictException("Choose another active operator.");
+            throw new ConflictException("Refresh and choose another active operator.");
         }
     });
     }

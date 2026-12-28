@@ -2,6 +2,8 @@ using System.Collections.Immutable;
 
 using Microsoft.Data.Sqlite;
 
+using Selur.McpGateway.Models.Access;
+
 namespace Selur.McpGateway.Persistence;
 
 /// <summary>
@@ -87,4 +89,22 @@ internal static class Sql
     internal static long Revision(this SqliteTransaction transaction) =>
         transaction.Query("SELECT COALESCE(MAX(id),0) FROM changes",
             r => r.GetInt64(0)).Single();
+
+    /// <summary>
+    /// Checks the revision before a change to an existing registration.
+    /// </summary>
+    /// <param name="transaction">
+    /// The transaction that will apply the change.
+    /// </param>
+    /// <param name="revision">
+    /// The revision observed by the editor, if supplied.
+    /// </param>
+    internal static void RequireRevision(
+        this SqliteTransaction transaction,
+        long? revision)
+    {
+        if (revision.HasValue && transaction.Revision() != revision)
+            throw new ConflictException(
+                "Directory changed. Refresh and review the current registration.");
+    }
 }

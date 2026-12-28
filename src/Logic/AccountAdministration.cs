@@ -38,7 +38,8 @@ public sealed class AccountAdministration : IAccountAdministration, IAgentIdenti
     }
 
     /// <inheritdoc/>
-    public void Remove(AgentId agent) => _registry.Remove(agent);
+    public void Remove(AgentId agent, long? revision = null) =>
+        _registry.Remove(agent, revision);
 
     /// <inheritdoc/>
     public void Suspend(AgentId agent, bool suspended) =>
@@ -60,7 +61,8 @@ public sealed class AccountAdministration : IAccountAdministration, IAgentIdenti
     public ImmutableArray<OperatorAccount> Operators() => _registry.Operators();
 
     /// <inheritdoc/>
-    public void RevokeOperator(OperatorId id) => _registry.RevokeOperator(id);
+    public void RevokeOperator(OperatorId id, RegistrationId? registration = null) =>
+        _registry.RevokeOperator(id, registration);
 
     /// <inheritdoc/>
     public string Issue(OperatorAccount account)
