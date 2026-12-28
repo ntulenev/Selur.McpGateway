@@ -303,7 +303,9 @@ public sealed class AuditTrail : IAuditTrail
                 (string)r["outcome"],
                 r["reference"] is string review ? new(Guid.ParseExact(review, "N")) : null,
                 r["reviewer"] as string,
-                r["decision"] as string, r["reason"] as string, r["decided"] as long?,
+                r["decision"] as string,
+                r["reason"] is string reason ? new(reason) : null,
+                r["decided"] as long?,
                 r["dispatch"] as string, r["result"] as string)
         {
             Findings = [.. findings],

@@ -90,7 +90,7 @@ public sealed class TransitionTests
         }
         await AttemptAsync(first);
         var review = Assert.Single(host.Reviews.Approvals());
-        host.Reviews.Decide(review.Id, true, "Verified");
+        host.Reviews.Decide(review.Id, true, new("Verified"));
         await AttemptAsync(first, "OTHER");
         await AttemptAsync(first, "CORE", "Open");
         Assert.Equal(0, attempts);
@@ -103,7 +103,7 @@ public sealed class TransitionTests
         await host.RestartAsync();
         Assert.True(host.Audit.Timeline(operation).Unresolved);
         var pending = host.Reviews.Approvals().First(a => a.Status == "Waiting");
-        host.Reviews.Decide(pending.Id, true, "Verified");
+        host.Reviews.Decide(pending.Id, true, new("Verified"));
         using var reconnected = host.Client(host.OperatorToken);
         var check = "/api/audit/" + operation + "/lookup";
         Assert.Equal(0, lookups);

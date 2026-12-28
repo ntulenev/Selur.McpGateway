@@ -26,7 +26,7 @@ public interface IApprovalAdministration
     /// <param name="reason">
     /// The reason code.
     /// </param>
-    void Decide(ApprovalId id, bool approve, string reason);
+    void Decide(ApprovalId id, bool approve, ApprovalReason reason);
 
     /// <summary>
     /// Counts actionable items beyond the first history page.

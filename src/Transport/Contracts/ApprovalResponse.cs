@@ -61,6 +61,6 @@ public sealed record ApprovalResponse(
             item.Expires,
             item.Status,
             item.Reviewer,
-            item.Reason);
+            item.Reason?.Value);
     }
 }

@@ -162,7 +162,7 @@ public sealed class DraftTests
         Assert.Equal(HttpStatusCode.Conflict, same.StatusCode);
         Assert.Contains("No policy changes", await same.Content.ReadAsStringAsync());
         Assert.Equal(approval.Id, Assert.Single(host.Reviews.Waiting(false)).Id);
-        host.Reviews.Decide(approval.Id, true, "Verified");
+        host.Reviews.Decide(approval.Id, true, new("Verified"));
         using var again = await admin.PostAsJsonAsync("/api/drafts", request);
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
         Assert.Equal("Approved", Assert.Single(host.Reviews.Approvals()).Status);

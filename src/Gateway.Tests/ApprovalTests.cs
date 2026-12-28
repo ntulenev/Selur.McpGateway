@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
+using Selur.McpGateway.Transport.Contracts;
 
 namespace Selur.McpGateway.Gateway.Tests;
 
@@ -34,7 +36,7 @@ public sealed class ApprovalTests
         clock.Now = first.Expires.AddMinutes(-1);
         Assert.Equal(first.Id, Assert.Single(host.Reviews.Waiting(true)).Id);
         Assert.Equal(1, host.Reviews.Alerts().Expiring);
-        host.Reviews.Decide(first.Id, true, "Verified");
+        host.Reviews.Decide(first.Id, true, new("Verified"));
         await AttemptAsync("Different");
         Assert.Equal(2, host.Reviews.Approvals().Length);
         clock.Now = first.Expires;
@@ -42,7 +44,7 @@ public sealed class ApprovalTests
         await AttemptAsync("private-write-marker");
         Assert.Equal(before, jira.Requests);
         host.AssertNotPersisted("private-write-marker");
-        host.Reviews.Decide(host.Reviews.Approvals()[0].Id, true, "Verified");
+        host.Reviews.Decide(host.Reviews.Approvals()[0].Id, true, new("Verified"));
         jira.Revision = "New definition";
         await host.Catalog.RefreshAsync(new("jira"), null, default);
         before = jira.Requests;
@@ -91,7 +93,7 @@ public sealed class ApprovalTests
         Assert.Equal(history.Reference, host.Audit.Timeline(history.Dispatch!).Reference);
         Assert.Contains("Verified", await reader.GetStringAsync("/api/audit/" + history.Dispatch));
         var next = host.Reviews.Approvals().Single(a => a.Status == "Waiting");
-        host.Reviews.Decide(next.Id, false, "Outside scope");
+        host.Reviews.Decide(next.Id, false, new("Outside scope"));
         before = jira.Requests;
         Assert.Equal("Review rejected.", await GatewayTests.ReadAsync(first, "jira"));
         host.Admin.Review(new(new("jira"), new("read")), true);
@@ -99,7 +101,7 @@ public sealed class ApprovalTests
         host.Admin.Allow(new("reporting"), new(new("jira"), new("read")), [],
             TestClock.UtcMilliseconds().AddHours(1));
         Assert.Contains("Approval required", await GatewayTests.ReadAsync(first, "jira"));
-        host.Reviews.Decide(host.Reviews.Approvals()[0].Id, true, "Verified");
+        host.Reviews.Decide(host.Reviews.Approvals()[0].Id, true, new("Verified"));
         host.Admin.Assign(new(new("reports"), new("reporting"), new("CORE")), false);
         Assert.Equal("Access denied.", await GatewayTests.ReadAsync(first, "jira"));
         Assert.Equal(before, jira.Requests);
@@ -133,6 +135,8 @@ public sealed class ApprovalTests
         Assert.Empty(tool.Projection);
         using var missing = await admin.PostAsJsonAsync(url, new { reason = "Verified" });
         Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        using var invalid = await admin.PostAsJsonAsync(url, new { approve = true, reason = "Unlisted" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
         Assert.Equal(approval.Id, Assert.Single(host.Reviews.Waiting(false)).Id);
 
         (await admin.PostAsJsonAsync(url, new { approve = false, reason = "Outside scope" }))
@@ -141,5 +145,46 @@ public sealed class ApprovalTests
         (await admin.PostAsJsonAsync(controls, new { update.source, update.tool, review = false }))
             .EnsureSuccessStatusCode();
         Assert.False(host.Admin.Read().Tools.Single(t => t.Id.Qualified == "jira__read").Review);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("verified")]
+    [InlineData("Verified ")]
+    [InlineData("Free text")]
+    public void ApprovalReasonsRejectUnlistedLabels(string? value)
+    {
+        Assert.Throws<ArgumentException>(() => new ApprovalReason(value!));
+    }
+
+    [Theory]
+    [InlineData(true, "Verified")]
+    [InlineData(true, "Scheduled change")]
+    [InlineData(false, "Outside scope")]
+    [InlineData(false, "Insufficient evidence")]
+    public async Task DecisionsPreserveReasonLabelsInHistoryAndHttpAsync(bool approve, string reason)
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        host.Admin.Review(new(new("jira"), new("read")), true);
+        using var admin = host.Client(host.OperatorToken);
+        await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Contains("Approval required", await GatewayTests.ReadAsync(client, "jira"));
+        var pending = Assert.Single(host.Reviews.Waiting(false));
+        Assert.Null(pending.Reason);
+        var reference = pending.Id.Value.ToString("N");
+        (await admin.PostAsJsonAsync("/api/approvals/" + reference, new { approve, reason }))
+            .EnsureSuccessStatusCode();
+        var expected = new ApprovalReason(reason);
+        Assert.Equal(expected, Assert.Single(host.Reviews.Approvals()).Reason);
+        Assert.Equal(expected, host.Audit.Timeline(reference).Reason);
+        var reviews = await admin.GetFromJsonAsync<ApprovalResponse[]>("/api/approvals");
+        Assert.Equal(reason, Assert.Single(reviews!).Reason);
+        var timeline = await admin.GetFromJsonAsync<TimelineResponse>("/api/audit/" + reference);
+        Assert.Equal(reason, timeline!.Reason);
     }
 }
