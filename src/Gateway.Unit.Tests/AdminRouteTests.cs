@@ -397,6 +397,36 @@ public sealed class AdminRouteTests : IClassFixture<AdminRoutes>, IDisposable
         editor.Verify(e => e.Publish(It.IsAny<DraftId>()), Times.Never);
     }
 
+    [Fact]
+    public async Task OpenApiRegistrationAppliesOnlyTheSelectedFieldsAndExplicitKeyAsync()
+    {
+        var catalog = Port<ICatalogAdministration>();
+        var document = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "tracker.json"));
+        var request = new ImportRequest(document, "tracker", "https://tracker.example.test", "summary",
+            "project", ["openCount"], "service-key", 7);
+        await PostAsync("/openapi", request);
+        catalog.Verify(c => c.Import(It.Is<Service>(s => s.Id.Value == "tracker" && s.Revision == 7 &&
+            s.Binding != null && s.Binding.Fields.Single() == "openCount"),
+            It.Is<ServiceKey>(key => key.Value == "service-key"), true), Times.Once);
+        await Assert.ThrowsAsync<ArgumentException>(() =>
+            PostAsync("/openapi", request with { Fields = ["unknown"] }));
+        catalog.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ProposalSubmissionAndDiscardUseTheVersionObservedInTheBackofficeAsync()
+    {
+        var editor = Port<IPolicyEditor>();
+        var id = new ProposalId(Guid.NewGuid());
+        var values = new { id = id.Value.ToString(), version = "3" };
+        await PostAsync("/proposals/{id:guid}/{version:long}/submit", values: values);
+        editor.Verify(e => e.Submit(id, 3), Times.Once);
+        await SendAsync("DELETE", "/api/proposals/{id:guid}/{version:long}",
+            values: new { id = id.Value.ToString(), version = "4" }, status: 204);
+        editor.Verify(e => e.Discard(id, 4), Times.Once);
+        editor.VerifyNoOtherCalls();
+    }
+
     private PolicyPreview Preview() =>
         new(new(Guid.NewGuid()), ["Revoke access"], [_case.Name], [new(Guid.NewGuid())], _case.State.AsOf);
 
