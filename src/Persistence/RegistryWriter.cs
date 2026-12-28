@@ -112,23 +112,23 @@ public sealed class RegistryWriter : IRegistryWriter
     }
 
     /// <inheritdoc/>
-    public void SetLimit(
+    public void SetRegistrationValue(
         string action,
         string id,
-        int limit,
-        string readLimit,
+        int value,
+        string query,
         string sql,
         long? revision = null)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        ArgumentOutOfRangeException.ThrowIfNegative(value);
         Commit(action, id, tx =>
         {
             tx.RequireRevision(revision);
-            var current = tx.Query(readLimit, row => (int?)row.GetInt32(0), id)
+            var current = tx.Query(query, row => (int?)row.GetInt32(0), id)
                 .SingleOrDefault() ?? throw new ConflictException("Unknown target.");
-            if (current == limit)
+            if (current == value)
                 return false;
-            if (tx.Execute(sql, limit, id) != 1)
+            if (tx.Execute(sql, value, id) != 1)
                 throw new ConflictException("Unknown target.");
             return true;
         });

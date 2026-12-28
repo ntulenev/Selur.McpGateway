@@ -86,32 +86,28 @@ public sealed class AccountStore : IAccountStore
     }
 
     /// <inheritdoc/>
-    public void Suspend(AgentId agent, bool suspended, long? revision = null) =>
-        UpdateAgent(agent, "UPDATE agents SET suspended=$p1 WHERE id=$p0",
-            suspended, revision);
-
-    /// <inheritdoc/>
-    public void Rotate(AgentId agent, string digest, long? revision = null) =>
-        UpdateAgent(agent, """
-            UPDATE agents
-            SET digest=$p1,credential=lower(hex(randomblob(16))),last_used=NULL,
-                previous_id=NULL,previous_digest=NULL,previous_used=NULL,retire_at=NULL
-                WHERE id=$p0
-            """, digest, revision);
-
-    private void UpdateAgent(
-        AgentId agent,
-        string statement,
-        object value,
-        long? revision)
+    public void Suspend(AgentId agent, bool suspended, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        var action = value is bool suspended ? suspended
-            ? "Suspend agent" : "Resume agent" : "Rotate token";
-        _writer.Write(action, agent.Value, tx =>
+        _writer.SetRegistrationValue(suspended ? "Suspend agent" : "Resume agent",
+            agent.Value, Convert.ToInt32(suspended),
+            "SELECT suspended FROM agents WHERE id=$p0",
+            "UPDATE agents SET suspended=$p0 WHERE id=$p1", revision);
+    }
+
+    /// <inheritdoc/>
+    public void Rotate(AgentId agent, string digest, long? revision = null)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        _writer.Write("Rotate token", agent.Value, tx =>
         {
             tx.RequireRevision(revision);
-            if (tx.Execute(statement, agent.Value, value) == 0)
+            if (tx.Execute("""
+                UPDATE agents
+                SET digest=$p1,credential=lower(hex(randomblob(16))),last_used=NULL,
+                    previous_id=NULL,previous_digest=NULL,previous_used=NULL,retire_at=NULL
+                WHERE id=$p0
+                """, agent.Value, digest) != 1)
             {
                 throw new ConflictException("Unknown agent.");
             }
@@ -170,7 +166,7 @@ public sealed class AccountStore : IAccountStore
     public void Budget(AgentId agent, int limit, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _writer.SetLimit("Agent budget", agent.Value, limit,
+        _writer.SetRegistrationValue("Agent budget", agent.Value, limit,
             "SELECT budget FROM agents WHERE id=$p0",
             "UPDATE agents SET budget=$p0 WHERE id=$p1", revision);
     }
