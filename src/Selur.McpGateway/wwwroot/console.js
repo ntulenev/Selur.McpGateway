@@ -20,6 +20,7 @@ export function createConsole(document, window) {
   const editor = createEditor(document, view, send, copy, request);
   let token = "",
     generation = 0,
+    session = 0,
     clock,
     timer;
   const pages = createDirectory(
@@ -54,6 +55,7 @@ export function createConsole(document, window) {
   }
 
   async function request(path, method = "GET", data) {
+    const origin = session;
     const response = await window.fetch("/api/" + path, {
       method,
       headers: {
@@ -62,6 +64,8 @@ export function createConsole(document, window) {
       },
       body: data instanceof Blob ? data : JSON.stringify(data),
     });
+    if (origin !== session)
+      throw new DOMException("Session ended.", "AbortError");
     const permission = response.headers.get("X-Selur-Permission");
     if (permission) {
       workspace.dataset.permission = permission;
@@ -163,7 +167,9 @@ export function createConsole(document, window) {
       if (current === generation) failure(problem);
     }
   }, 30000);
-  const failure = (error) => notify(error.message, true);
+  const failure = (error) => {
+    if (error.name !== "AbortError") notify(error.message, true);
+  };
 
   async function send(path, data, method = "POST") {
     let result;
@@ -218,6 +224,8 @@ export function createConsole(document, window) {
   };
   get("#logout").onclick = () => {
     ++generation;
+    ++session;
+    editor.reset();
     token = "";
     workspace.hidden = true;
     delete workspace.dataset.permission;
@@ -253,6 +261,7 @@ export function createConsole(document, window) {
     }
   };
   window.addEventListener("hashchange", () => {
+    editor.reset();
     if (token && !workspace.hidden) load().catch(failure);
   });
   for (const item of document.querySelectorAll(".server"))

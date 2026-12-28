@@ -11,7 +11,7 @@ import { createAccountEditor } from "./account-editor.js";
 import { createServiceEditor } from "./service-editor.js";
 import { createPolicyEditor } from "./policy-editor.js";
 
-export function createEditor(document, view, send, copy, request) {
+export function createEditor(document, view, submitChange, copy, fetchData) {
   const { node } = view;
   const dialog = document.querySelector("#changes");
   const fields = document.querySelector("#fields");
@@ -19,18 +19,53 @@ export function createEditor(document, view, send, copy, request) {
   const error = form.querySelector(".error");
   const cancel = document.querySelector("#cancel");
   const submit = document.querySelector("#submit");
+  let generation = 0;
+
+  // Discard results from the previous form, including writes completed after navigation.
+  const owned =
+    (action) =>
+    async (...args) => {
+      const ticket = generation;
+      const value = await action(...args);
+      if (ticket !== generation)
+        throw new DOMException("Editor closed.", "AbortError");
+      return value;
+    };
+  const request = owned(fetchData);
+  const send = owned(submitChange);
+  function reset() {
+    generation++;
+    dialog.close();
+    fields.replaceChildren();
+    form.onsubmit = null;
+    error.textContent = "";
+    document.querySelector("#dialog-title").textContent = "";
+    submit.disabled = cancel.disabled = false;
+  }
+
+  // A pending opener owns the next dialog only until the user moves on.
+  async function openLatest(load, display) {
+    const ticket = ++generation;
+    try {
+      const result = await load();
+      if (ticket === generation && !dialog.open) display(result);
+    } catch (problem) {
+      if (ticket === generation && !dialog.open) throw problem;
+    }
+  }
+
   cancel.onclick = () => dialog.close();
   dialog.oncancel = (event) => {
     if (submit.disabled) event.preventDefault();
   };
   dialog.onclose = () => {
-    if (dialog.open) return;
-    fields.replaceChildren();
-    form.onsubmit = null;
+    if (!dialog.open) reset();
   };
 
   function show(title, action, execute, danger = false) {
+    const ticket = ++generation;
     document.querySelector("#dialog-title").textContent = title;
+    submit.disabled = cancel.disabled = false;
     submit.hidden = false;
     submit.textContent = action;
     submit.classList.toggle("danger", danger);
@@ -44,11 +79,11 @@ export function createEditor(document, view, send, copy, request) {
       error.textContent = "";
       try {
         const keepOpen = await execute(Object.fromEntries(new FormData(form)));
-        if (!keepOpen) dialog.close();
+        if (ticket === generation && !keepOpen) dialog.close();
       } catch (problem) {
-        error.textContent = problem.message;
+        if (ticket === generation) error.textContent = problem.message;
       } finally {
-        submit.disabled = cancel.disabled = false;
+        if (ticket === generation) submit.disabled = cancel.disabled = false;
       }
     };
   }
@@ -123,6 +158,7 @@ export function createEditor(document, view, send, copy, request) {
     dialog.showModal();
   }
   const shared = {
+    openLatest,
     view,
     field,
     fields,
@@ -155,6 +191,7 @@ export function createEditor(document, view, send, copy, request) {
   const workspace = { ...shared, drafts, document };
   const history = createHistory(workspace);
   return {
+    reset,
     baselines: createBaselines({ ...workspace, history }),
     templates: createTemplates({ ...workspace, role }),
     proposals: createProposals(workspace),
@@ -196,10 +233,11 @@ export function createEditor(document, view, send, copy, request) {
     }),
     ...accounts,
     ...services,
-    review: async (id) => {
-      const item = await request("approvals/" + encodeURIComponent(id));
-      decision(item);
-    },
+    review: (id) =>
+      openLatest(
+        () => request("approvals/" + encodeURIComponent(id)),
+        decision,
+      ),
     decision,
     preview,
     assign,

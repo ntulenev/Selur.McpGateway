@@ -33,7 +33,10 @@ export function createReviews({
                 "Revoke",
                 () =>
                   send(
-                    "operators/" + encodeURIComponent(o.name) + "?registration=" + encodeURIComponent(o.registration),
+                    "operators/" +
+                      encodeURIComponent(o.name) +
+                      "?registration=" +
+                      encodeURIComponent(o.registration),
                     null,
                     "DELETE",
                   ),
@@ -72,7 +75,8 @@ export function createReviews({
         );
         if (current === sequence) panel.replaceChildren(render(data));
       } catch (error) {
-        notify(error.message, true);
+        if (current === sequence && panel.isConnected)
+          notify(error.message, true);
       }
     }
     const header = title(

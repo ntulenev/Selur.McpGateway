@@ -126,7 +126,7 @@ export function createAudit({
           ),
         );
       } catch (error) {
-        if (current !== historyRequest) return;
+        if (current !== historyRequest || !archive.isConnected) return;
         archive.replaceChildren();
         notify(error.message, true);
       }
