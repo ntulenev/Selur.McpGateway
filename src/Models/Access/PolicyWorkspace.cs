@@ -49,11 +49,18 @@ public sealed record PolicyWorkspace(
         var registration = Registrations.GetValueOrDefault("tool/" + qualified);
         var controls = Controls.GetValueOrDefault(qualified);
         if (target.Role == null)
+        {
+            var binding = Directory.Services
+                .SingleOrDefault(s => s.Id == target.Tool.Source)?.Binding;
             return new(new(null, target.Tool, null, [], null, tool?.Review == true),
                 registration, VersionOf(controls?.Value), generation, controls)
             {
-                Projection = tool?.Projection
+                Projection = binding == null ? tool?.Projection :
+                    [.. binding.Fields.Select(field => new ParameterName(field))],
+                TrustedText = tool == null ? null :
+                    binding == null && tool.Projection.IsEmpty
             };
+        }
         var grant = Directory.Grants.SingleOrDefault(g =>
             g.Role == target.Role && g.Tool.Id == target.Tool);
         var permission = new PolicyEdit(null,

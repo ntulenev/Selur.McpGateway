@@ -108,12 +108,13 @@ export function createHistory(workspace) {
               ["After", change.after],
             ]) {
               line.append(node("p", label + " · " + point.edit.summary));
-              if (point.projection)
+              if (!point.edit.assignment && !point.edit.role)
                 line.append(
                   node(
                     "p",
                     "Output · " +
-                      (point.projection.join(", ") || "Trusted text"),
+                      (point.projection?.join(", ") ||
+                        (point.trustedText === true ? "Trusted text" : "Not recorded")),
                   ),
                 );
               if (point.version) line.append(node("code", point.version));

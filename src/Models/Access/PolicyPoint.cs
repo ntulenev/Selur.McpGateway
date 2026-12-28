@@ -30,7 +30,6 @@ public sealed record PolicyPoint(
 
     /// <summary>
     /// Gets the selected output fields for a control change, if recorded.
-    /// An empty array indicates trusted text.
     /// </summary>
     public ImmutableArray<ParameterName>? Projection { get; init; }
 
@@ -48,4 +47,9 @@ public sealed record PolicyPoint(
             Version == current.Version && Generation == current.Generation &&
                 Controls == current.Controls;
     }
+
+    /// <summary>
+    /// Gets whether output uses trusted text, or null if the mode was not recorded.
+    /// </summary>
+    public bool? TrustedText { get; init; }
 }
