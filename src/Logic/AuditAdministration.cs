@@ -69,11 +69,14 @@ public sealed class AuditAdministration : IAuditAdministration
     public Timeline Timeline(string correlation) => _audit.Timeline(correlation);
 
     /// <inheritdoc/>
-    public void RecordFinding(string correlation, string result, string evidence) =>
+    public void RecordFinding(
+        string correlation,
+        FindingOutcome result,
+        EvidenceReference evidence) =>
         _audit.RecordFinding(correlation, result, evidence);
 
     /// <inheritdoc/>
-    public Task<string> LookupAsync(string correlation, CancellationToken token)
+    public Task<FindingOutcome> LookupAsync(string correlation, CancellationToken token)
     {
         var binding = _audit.LookupBinding(correlation);
         var service = _directory.Read().Services.SingleOrDefault(s =>

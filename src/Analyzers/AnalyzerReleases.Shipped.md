@@ -1,3 +1,11 @@
+## Release 1.15.16
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SEL012 | Selur | Error | Typed investigation findings
+
 ## Release 1.15.15
 
 ### New Rules

@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
 
 namespace Selur.McpGateway.Abstractions.Ports;
 
@@ -70,7 +71,7 @@ public interface IToolServer
     /// <param name="token">
     /// Signals caller cancellation.
     /// </param>
-    Task<string> LookupAsync(
+    Task<FindingOutcome> LookupAsync(
         Service service,
         ServiceKey key,
         string correlation,

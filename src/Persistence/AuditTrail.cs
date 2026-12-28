@@ -285,7 +285,7 @@ public sealed class AuditTrail : IAuditTrail
         var findings =
             tx.Query("SELECT * FROM findings WHERE correlation=$p0 ORDER BY id",
             r => new Finding((string)r["at"], (string)r["actor"],
-                (string)r["result"], (string)r["evidence"]), correlation);
+                new((string)r["result"]), new((string)r["evidence"])), correlation);
         return tx.Query("""
             SELECT c.*,EXISTS(SELECT 1 FROM unresolved u WHERE u.id=c.id) AS investigate,
                    a.id AS reference,a.reviewer,a.reason,a.decided,
@@ -326,14 +326,13 @@ public sealed class AuditTrail : IAuditTrail
     }
 
     /// <inheritdoc/>
-    public void RecordFinding(string correlation, string result, string evidence)
+    public void RecordFinding(
+        string correlation,
+        FindingOutcome result,
+        EvidenceReference evidence)
     {
-        if (result is not ("Applied" or "Not applied" or "Still unknown") ||
-            evidence == null || !System.Text.RegularExpressions.Regex
-                .IsMatch(evidence, @"\A[A-Z]{1,12}-[0-9]{1,12}\z"))
-        {
-            throw new ArgumentException("Supply an effect and a case ID.");
-        }
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(evidence);
         using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
@@ -341,11 +340,11 @@ public sealed class AuditTrail : IAuditTrail
             INSERT INTO findings(correlation,at,actor,result,evidence)
             SELECT correlation,$p1,$p2,$p3,$p4 FROM unresolved WHERE correlation=$p0
             """, correlation, _clock.GetUtcNow().ToString("O"),
-                _actor.Name, result, evidence) != 1)
+                _actor.Name, result.Value, evidence.Value) != 1)
         {
             throw new ConflictException("The call is already resolved or ineligible.");
         }
-        if (result != "Still unknown")
+        if (result.Resolves)
         {
             tx.Execute("UPDATE calls SET resolved=1 WHERE correlation=$p0", correlation);
         }

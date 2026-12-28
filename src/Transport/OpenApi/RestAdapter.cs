@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Options;
 
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
 using Selur.McpGateway.Transport.Mcp;
 
 namespace Selur.McpGateway.Transport.OpenApi;
@@ -148,7 +149,7 @@ public sealed class RestAdapter
     /// <param name="token">
     /// Signals cancellation.
     /// </param>
-    internal async Task<string> LookupAsync(
+    internal async Task<FindingOutcome> LookupAsync(
         ServiceEndpoint endpoint,
         ServiceKey key,
         string correlation,
@@ -172,24 +173,23 @@ public sealed class RestAdapter
                 deadline.Token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
             {
-                return "Still unknown";
+                return FindingOutcome.Unknown;
             }
             using var json = JsonDocument.Parse(await response.Content
                 .ReadAsByteArrayAsync(deadline.Token).ConfigureAwait(false),
                 new JsonDocumentOptions { AllowDuplicateProperties = false });
             var value = json.RootElement;
             if (value.GetProperty("reference").GetString() == correlation &&
-                value.GetProperty("outcome")
-                    .GetString() is "Applied" or "Not applied" or "Still unknown")
+                value.GetProperty("outcome").GetString() is { } outcome)
             {
-                return value.GetProperty("outcome").GetString()!;
+                return new(outcome);
             }
         }
         catch (Exception) when (!token.IsCancellationRequested)
         {
-            return "Still unknown";
+            return FindingOutcome.Unknown;
         }
-        return "Still unknown";
+        return FindingOutcome.Unknown;
     }
 
     private static ToolReply Withheld() =>

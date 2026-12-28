@@ -8,6 +8,7 @@ using ModelContextProtocol.Client;
 
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
 using Selur.McpGateway.Transport.OpenApi;
 
 namespace Selur.McpGateway.Transport.Mcp;
@@ -143,7 +144,7 @@ public sealed class ToolServer : IToolServer
     }
 
     /// <inheritdoc/>
-    public Task<string> LookupAsync(
+    public Task<FindingOutcome> LookupAsync(
         Service service,
         ServiceKey key,
         string correlation,

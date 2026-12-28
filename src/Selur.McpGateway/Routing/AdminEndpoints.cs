@@ -221,7 +221,7 @@ internal static class AdminEndpoints
         api.MapPost("/audit/{correlation}/findings",
             (string correlation, FindingRequest input, IAuditAdministration admin) =>
             {
-                admin.RecordFinding(correlation, input.Result, input.Evidence);
+                admin.RecordFinding(correlation, new(input.Result), new(input.Evidence));
                 return Results.NoContent();
             });
         api.MapGet("/suites", (IAdministration admin) =>
@@ -358,7 +358,7 @@ internal static class AdminEndpoints
                 Results.Ok(new
                 {
                     outcome =
-                    await admin.LookupAsync(correlation, token)
+                    (await admin.LookupAsync(correlation, token)).Value
                 }));
         api.MapPost("/services", ConnectAsync);
         api.MapPost("/refresh", RefreshAsync);

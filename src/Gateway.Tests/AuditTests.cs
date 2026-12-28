@@ -44,7 +44,15 @@ public sealed class AuditTests
         var report = new { result = "Applied", evidence = "CASE-14" };
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsJsonAsync(path, report)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(path, new { report.result, evidence = "private body" })).StatusCode);
-        host.Audit.RecordFinding(id, "Still unknown", "OPS-5");
+        var invalid = new { result = "Complete", report.evidence };
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync(path, invalid)).StatusCode);
+        Assert.Empty(host.Audit.Timeline(id).Findings);
+        host.Audit.RecordFinding(id, new("Still unknown"), new("OPS-5"));
+        Assert.Single(host.Audit.Search(null, null, true));
+        var timeline = await admin.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/audit/" + id);
+        var saved = timeline.GetProperty("findings")[0];
+        Assert.Equal("Still unknown", saved.GetProperty("result").GetString());
+        Assert.Equal("OPS-5", saved.GetProperty("evidence").GetString());
         host.Resolve<IAuditTrail>().Purge(DateTimeOffset.UtcNow.AddDays(1));
         Assert.Single(host.Audit.Search(null, null, true));
         Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync(path, report)).StatusCode);
@@ -54,7 +62,8 @@ public sealed class AuditTests
         Assert.Empty(host.Audit.Search(null, null, true));
         var trace = host.Audit.Timeline(id);
         Assert.Equal("Outcome unknown", trace.Outcome);
-        Assert.Equal("Applied", trace.Findings[1].Result);
+        Assert.Equal(new FindingOutcome("Applied"), trace.Findings[1].Result);
+        Assert.Equal(new EvidenceReference("CASE-14"), trace.Findings[1].Evidence);
         Assert.Equal("@bootstrap", trace.Findings[1].Actor);
         Assert.Equal(count, jira.Requests);
     }
@@ -114,5 +123,39 @@ public sealed class AuditTests
         Assert.Null(evidence.GrantVersion);
         Assert.NotEqual(old.Grants.Single(g => g.Tool.Id == tool).Version, host.Admin.Read().Grants.Single(g => g.Tool.Id == tool).Version);
         Assert.Equal(old.Assignments.Single().Version, host.Admin.Read().Assignments.Single().Version);
+    }
+
+    [Theory]
+    [InlineData("Applied", true)]
+    [InlineData("Not applied", true)]
+    [InlineData("Still unknown", false)]
+    public void OnlyDefinitiveFindingsResolveAnInvestigation(string value, bool resolves)
+    {
+        var result = new FindingOutcome(value);
+        Assert.Equal(resolves, result.Resolves);
+        Assert.Equal(value, result.Value);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("applied")]
+    [InlineData("Still unknown ")]
+    [InlineData("Applied\n")]
+    public void RejectsUnknownFindings(string? value)
+    {
+        Assert.Throws<ArgumentException>(() => new FindingOutcome(value!));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("case-42")]
+    [InlineData("OPS-14\n")]
+    [InlineData("ABCDEFGHIJKLM-1")]
+    [InlineData("OPS-1234567890123")]
+    [InlineData("OPS-14 details")]
+    public void EvidenceContainsOnlyABoundedCaseIdentifier(string? value)
+    {
+        Assert.Throws<ArgumentException>(() => new EvidenceReference(value!));
+        Assert.Equal("ABCDEFGHIJKL-123456789012", new EvidenceReference("ABCDEFGHIJKL-123456789012").Value);
     }
 }

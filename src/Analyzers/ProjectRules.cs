@@ -19,7 +19,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
         [_documentation, _ordering, _logging,
             _configuration, _literal, _typeCount, _routes,
-            _contracts, _responses, _decisions, _approvalReason];
+            _contracts, _responses, _decisions, _approvalReason, _finding];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -53,6 +53,8 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                 start.RegisterOperationAction(Route, OperationKind.Invocation);
                 start.RegisterSymbolAction(Contract,
                     SymbolKind.Property, SymbolKind.Field);
+                start.RegisterSymbolAction(CheckFinding,
+                    SymbolKind.Method, SymbolKind.Property);
                 start.RegisterSymbolAction(CheckApprovalReason,
                     SymbolKind.Method, SymbolKind.Property);
             }
@@ -167,6 +169,45 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         if (names.Count > 0)
             Report(context, _documentation,
                 "Document parameters " + string.Join(", ", names));
+    }
+
+    private static void CheckFinding(SymbolAnalysisContext context)
+    {
+        const string audit = MODEL_NAMESPACE + ".Audit.";
+        const string outcome = audit + "FindingOutcome";
+        const string evidence = audit + "EvidenceReference";
+        const string finding = audit + "Finding";
+        const int outcomeIndex = 1;
+        const int evidenceIndex = 2;
+        if (context.Symbol is IPropertySymbol { Name: "Result" or "Evidence" } property &&
+            property.ContainingType.ToDisplayString() == finding)
+        {
+            Validate(property, property.Type,
+                property.Name == "Result" ? outcome : evidence);
+        }
+        else if (context.Symbol is IMethodSymbol { Name: "RecordFinding" } method &&
+            method.Parameters.Length > evidenceIndex)
+        {
+            var result = method.Parameters[outcomeIndex];
+            var reference = method.Parameters[evidenceIndex];
+            Validate(result, result.Type, outcome);
+            Validate(reference, reference.Type, evidence);
+        }
+        else if (context.Symbol is IMethodSymbol { Name: "LookupAsync" } lookup &&
+            lookup.ContainingType.Name is "IAuditAdministration" or "AuditAdministration"
+                or "IToolServer" or "ToolServer" or "RestAdapter")
+        {
+            Validate(lookup, lookup.ReturnType,
+                "System.Threading.Tasks.Task<" + outcome + ">");
+        }
+
+        void Validate(ISymbol symbol, ITypeSymbol type, string expected)
+        {
+            if (type.ToDisplayString() != expected)
+                context.ReportDiagnostic(Diagnostic.Create(_finding,
+                    symbol.Locations.FirstOrDefault(),
+                    $"Use {expected} for investigation findings."));
+        }
     }
 
     private static void CheckApprovalReason(SymbolAnalysisContext context)
@@ -614,6 +655,8 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         Rule("SEL008", "Transport contract");
     private static readonly DiagnosticDescriptor _responses =
         Rule("SEL009", "HTTP response");
+    private static readonly DiagnosticDescriptor _finding =
+        Rule("SEL012", "Typed investigation findings");
     private static readonly DiagnosticDescriptor _approvalReason =
         Rule("SEL011", "Typed approval reason");
     private static readonly DiagnosticDescriptor _decisions =

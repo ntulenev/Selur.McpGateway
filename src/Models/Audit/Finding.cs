@@ -18,5 +18,5 @@ namespace Selur.McpGateway.Models.Audit;
 public sealed record Finding(
     string At,
     string Actor,
-    string Result,
-    string Evidence);
+    FindingOutcome Result,
+    EvidenceReference Evidence);
