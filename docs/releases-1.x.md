@@ -476,3 +476,9 @@ namespaces. Regression coverage includes the previous storage representations.
 - Agent access counts, filters and details account for time spent waiting for alerts.
 - SEL009 follows asynchronous mapped lambdas and conditional, switch and null-coalescing return values. Compiler probes cover model responses and permitted scalar results.
 - No database migration or configuration changes are required.
+
+## 1.15.11 · Consecutive backoffice dialogs
+
+- Closing a dialog now clears its state immediately. In 1.15.10, a delayed close event could discard the next dialog or hide an error when you reopened an approval link or switched tasks quickly.
+- Browser tests cover both successful and conflicting responses arriving after the previous dialog closes. Escape clears a dismissed form and stays disabled while a submission is in progress.
+- No database migration or configuration changes are required.
