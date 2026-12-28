@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <InternalsVisibleTo Include="Selur.McpGateway.Gateway.Unit.Tests" />
     <ProjectReference Include="../Models/Models.csproj" />
     <ProjectReference Include="../Abstractions/Abstractions.csproj" />
     <ProjectReference Include="../Logic/Logic.csproj" />

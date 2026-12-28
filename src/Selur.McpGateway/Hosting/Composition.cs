@@ -39,7 +39,33 @@ public static class Composition
     {
         ArgumentNullException.ThrowIfNull(clock);
         var builder = WebApplication.CreateBuilder(args);
-        var services = builder.Services;
+        RegisterServices(builder.Services, clock);
+        var app = builder.Build();
+        _ = app.Services.GetRequiredService<IDatabase>();
+        app.Use(RequestBoundary.HandleAsync);
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapGet("/health", () => Results.Ok());
+        app.MapMcp("/mcp").RequireAuthorization(GatewayAuthentication.AGENT);
+        app.MapAdministration();
+        return app;
+    }
+
+    /// <summary>
+    /// Registers the gateway components without starting workers or opening storage.
+    /// </summary>
+    /// <param name="services">
+    /// The host service collection.
+    /// </param>
+    /// <param name="clock">
+    /// The time source shared by the gateway and its stores.
+    /// </param>
+    internal static void RegisterServices(IServiceCollection services, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(clock);
         services.AddOptions<OperatorOptions>().BindConfiguration(OperatorOptions.SECTION)
             .Validate(o => !o.BootstrapEnabled || o.Token.Length >= OperatorOptions
                 .MIN_LENGTH && o.Token.All(c => c > ' ' && c <= '~'),
@@ -159,17 +185,5 @@ public static class Composition
         services.AddMcpServer().WithHttpTransport(o => o.Stateless = true)
             .WithListToolsHandler(McpHandlers.ListAsync)
             .WithCallToolHandler(McpHandlers.CallAsync);
-
-        var app = builder.Build();
-        _ = app.Services.GetRequiredService<IDatabase>();
-        app.Use(RequestBoundary.HandleAsync);
-        app.UseDefaultFiles();
-        app.UseStaticFiles();
-        app.UseAuthentication();
-        app.UseAuthorization();
-        app.MapGet("/health", () => Results.Ok());
-        app.MapMcp("/mcp").RequireAuthorization(GatewayAuthentication.AGENT);
-        app.MapAdministration();
-        return app;
     }
 }
