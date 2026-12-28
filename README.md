@@ -408,7 +408,7 @@ This release supports a single self-hosted instance, manually provisioned bearer
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
 including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot)
-and the [1.15.16 maintenance changes](docs/releases-1.x.md#11516--catalog-comparison-and-grant-validation).
+and the [1.15.17 test and CI changes](docs/releases-1.x.md#11517--test-isolation-and-coverage-gates).
 When upgrading, replace the entire published folder so the backoffice loads all browser modules.
 Check the version in the sidebar or request `/version`.
 
@@ -439,7 +439,7 @@ dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
 ./build/Test-Clean.ps1
 npm ci
-./build/Test-Pilot.ps1 -FromVersion v1.15.15
+./build/Test-Pilot.ps1 -FromVersion v1.15.16
 ./demo/Start-Demo.ps1
 npm test
 npx playwright install chromium
@@ -448,7 +448,36 @@ npm run test:e2e
 ```
 
 Use Node.js 24 to match CI. The upgrade drill needs the previous tag in the local Git checkout.
-Fetch it with `git fetch origin tag v1.15.15` if needed. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
+Fetch it with `git fetch origin tag v1.15.16` if needed. The app serves native ES modules. The browser test starts the published app on loopback port 52739 with temporary credentials and an isolated database.
+
+### Test coverage
+
+After the Release build, run either suite independently or run both with coverage from the repository root.
+
+```powershell
+dotnet test src/Gateway.Unit.Tests -c Release --no-build
+dotnet test src/Gateway.Integration.Tests -c Release --no-build
+./build/Test-CoverageThresholds.ps1
+./build/Coverage.ps1
+```
+
+The [unit project](src/Gateway.Unit.Tests) uses in-memory dependencies and static examples.
+The [integration project](src/Gateway.Integration.Tests) exercises SQLite, loopback HTTP,
+host restarts and latency measurements. Keep persistence checks in the integration suite.
+
+| Metric | CI minimum |
+| --- | ---: |
+| Models lines covered by unit tests | 90% |
+| Logic lines covered by unit tests | 85% |
+| Transport lines covered by unit tests | 80% |
+| Branches covered by either suite across all six runtime assemblies | 85% |
+
+[Coverage.ps1](build/Coverage.ps1) restores pinned local tools and runs each .NET suite once.
+It merges hits from both runs before evaluating the combined branch rate. The demo, build analyzers,
+test code, JavaScript and Playwright runs are outside these .NET percentages.
+Each run prints its directory under `artifacts/test/`. Open `unit/html/index.html` or
+`combined/html/index.html` there to inspect uncovered lines. Each Windows and Linux CI run
+publishes both reports, Cobertura XML, test results and a threshold summary in its checks artifact.
 
 To refresh the screenshots after publishing, run `npx playwright test guide.spec.js`. The [guide test](tests/e2e/guide.spec.js) supplies synthetic directory and audit responses to the published UI. Review the PNGs in `artifacts/backoffice/` before copying them into `docs/backoffice/`.
 

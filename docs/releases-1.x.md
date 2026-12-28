@@ -523,3 +523,10 @@ namespaces. Regression coverage includes the previous storage representations.
 - The backoffice shows a retry message when navigation after token rotation fails. Rediscovery lists affected grants and remains disabled while the service is suspended.
 - Audit findings use validated outcomes and case references internally. SEL012 enforces the typed contracts. HTTP and SQLite retain the same labels.
 - No database migration or configuration changes are required from 1.15.15. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
+
+## 1.15.17 · Test isolation and coverage gates
+
+- Run isolated domain, application and transport checks in `Gateway.Unit.Tests`. Storage, HTTP, recovery and measurement fixtures live in `Gateway.Integration.Tests`. Update any local scripts that reference the previous test project.
+- New regression tests cover policy deadlines, review evidence, version conflicts, dispatch outcomes, catalog reconciliation, MCP and REST contracts, and OpenAPI import limits.
+- Windows and Linux CI publish unit and combined coverage reports and enforce the [coverage minimums](../README.md#test-coverage). The combined report includes the gateway host and persistence.
+- No database migration or configuration changes are required from 1.15.16. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
