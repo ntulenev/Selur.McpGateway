@@ -37,9 +37,9 @@ public sealed record CredentialActivityResponse(
     {
         ArgumentNullException.ThrowIfNull(item);
         return new(
-            item.Current,
+            item.Current.Value.ToString("N"),
             item.CurrentUsed,
-            item.Previous,
+            item.Previous?.Value.ToString("N"),
             item.PreviousUsed,
             item.Until);
     }

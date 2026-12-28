@@ -157,5 +157,5 @@ public interface IAccountStore
     /// <param name="cancel">
     /// Whether to discard the replacement and retain the original.
     /// </param>
-    void CloseHandover(AgentId agent, Guid current, bool cancel);
+    void CloseHandover(AgentId agent, CredentialId current, bool cancel);
 }

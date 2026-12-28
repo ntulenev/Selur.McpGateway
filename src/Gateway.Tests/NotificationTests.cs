@@ -70,7 +70,7 @@ public sealed class NotificationTests : ICurrentOperator
         Assert.Equal(["eventId", "reference", "type"], first.EnumerateObject().Select(p => p.Name).Order());
         Assert.True(Guid.TryParseExact(first.GetProperty("eventId").GetString(), "N", out _));
         Assert.Equal("review.pending", first.GetProperty("type").GetString());
-        Assert.Equal(approval.Id, first.GetProperty("reference").GetString());
+        Assert.Equal(approval.Id.Value.ToString("N"), first.GetProperty("reference").GetString());
         using (var monitor = host.Client(host.OperatorToken))
         {
             Assert.Equal(new DeliveryStatus(true, 1, 1, 0),
@@ -83,13 +83,13 @@ public sealed class NotificationTests : ICurrentOperator
         clock.Now = approval.Expires.AddMinutes(-1);
         var reminder = await events.Reader.ReadAsync(limit.Token);
         Assert.Equal("review.expiring", reminder.GetProperty("type").GetString());
-        Assert.Equal(approval.Id, reminder.GetProperty("reference").GetString());
+        Assert.Equal(approval.Id.Value.ToString("N"), reminder.GetProperty("reference").GetString());
         Assert.NotEqual(first.GetProperty("eventId").GetString(), reminder.GetProperty("eventId").GetString());
         host.Admin.Assign(new(new("reports"), new("reporting"), new("CORE")), false);
         using var admin = host.Client(host.OperatorToken);
         var decision = new { approve = true, reason = "Verified" };
         Assert.Equal(HttpStatusCode.Conflict,
-            (await admin.PostAsJsonAsync("/api/approvals/" + approval.Id, decision, limit.Token)).StatusCode);
+            (await admin.PostAsJsonAsync("/api/approvals/" + approval.Id.Value.ToString("N"), decision, limit.Token)).StatusCode);
         Assert.DoesNotContain(path, host.Logs.Entries);
         host.AssertNotPersisted(path);
     }

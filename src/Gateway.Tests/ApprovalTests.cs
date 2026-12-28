@@ -34,7 +34,7 @@ public sealed class ApprovalTests
         clock.Now = first.Expires.AddMinutes(-1);
         Assert.Equal(first.Id, Assert.Single(host.Reviews.Waiting(true)).Id);
         Assert.Equal(1, host.Reviews.Alerts().Expiring);
-        host.Reviews.Decide(Guid.Parse(first.Id), true, "Verified");
+        host.Reviews.Decide(first.Id, true, "Verified");
         await AttemptAsync("Different");
         Assert.Equal(2, host.Reviews.Approvals().Length);
         clock.Now = first.Expires;
@@ -42,7 +42,7 @@ public sealed class ApprovalTests
         await AttemptAsync("private-write-marker");
         Assert.Equal(before, jira.Requests);
         host.AssertNotPersisted("private-write-marker");
-        host.Reviews.Decide(Guid.Parse(host.Reviews.Approvals()[0].Id), true, "Verified");
+        host.Reviews.Decide(host.Reviews.Approvals()[0].Id, true, "Verified");
         jira.Revision = "New definition";
         await host.Catalog.RefreshAsync(new("jira"), null, default);
         before = jira.Requests;
@@ -67,7 +67,8 @@ public sealed class ApprovalTests
         Assert.Contains("Approval required", await GatewayTests.ReadAsync(first, "jira"));
         var item = Assert.Single(host.Reviews.Approvals());
         Assert.Equal(before, jira.Requests);
-        var url = "/api/approvals/" + item.Id;
+        var reference = item.Id.Value.ToString("N");
+        var url = "/api/approvals/" + reference;
         Assert.Equal(HttpStatusCode.Forbidden, (await reader.GetAsync(url)).StatusCode);
         Assert.True((await reviewer.GetAsync(url)).IsSuccessStatusCode);
         var decision = new { approve = true, reason = "Verified" };
@@ -78,7 +79,8 @@ public sealed class ApprovalTests
         var replies = await Task.WhenAll(GatewayTests.ReadAsync(first, "jira"), GatewayTests.ReadAsync(second, "jira"));
         Assert.Single(replies, r => r == "jira CORE Open");
         Assert.Single(replies, r => r.Contains("Approval required"));
-        var history = host.Audit.Timeline(item.Id);
+        var history = host.Audit.Timeline(reference);
+        Assert.Equal(item.Id, history.Reference);
         Assert.Equal("Awaiting review", history.Policy!.Reservation);
         var dispatch = host.Audit.Timeline(history.Dispatch!).Policy!;
         Assert.Equal(host.Admin.Read().Assignments.Single().Version, dispatch.AssignmentVersion);
@@ -89,7 +91,7 @@ public sealed class ApprovalTests
         Assert.Equal(history.Reference, host.Audit.Timeline(history.Dispatch!).Reference);
         Assert.Contains("Verified", await reader.GetStringAsync("/api/audit/" + history.Dispatch));
         var next = host.Reviews.Approvals().Single(a => a.Status == "Waiting");
-        host.Reviews.Decide(Guid.Parse(next.Id), false, "Outside scope");
+        host.Reviews.Decide(next.Id, false, "Outside scope");
         before = jira.Requests;
         Assert.Equal("Review rejected.", await GatewayTests.ReadAsync(first, "jira"));
         host.Admin.Review(new(new("jira"), new("read")), true);
@@ -97,7 +99,7 @@ public sealed class ApprovalTests
         host.Admin.Allow(new("reporting"), new(new("jira"), new("read")), [],
             TestClock.UtcMilliseconds().AddHours(1));
         Assert.Contains("Approval required", await GatewayTests.ReadAsync(first, "jira"));
-        host.Reviews.Decide(Guid.Parse(host.Reviews.Approvals()[0].Id), true, "Verified");
+        host.Reviews.Decide(host.Reviews.Approvals()[0].Id, true, "Verified");
         host.Admin.Assign(new(new("reports"), new("reporting"), new("CORE")), false);
         Assert.Equal("Access denied.", await GatewayTests.ReadAsync(first, "jira"));
         Assert.Equal(before, jira.Requests);

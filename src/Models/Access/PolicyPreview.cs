@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 
+using Selur.McpGateway.Models.Audit;
+
 namespace Selur.McpGateway.Models.Access;
 
 /// <summary>
@@ -24,7 +26,7 @@ public sealed record PolicyPreview(
     DraftId Id,
     string[] Changes,
     string[] Impact,
-    string[] Approvals,
+    ImmutableArray<ApprovalId> Approvals,
     DateTimeOffset Until)
 {
 

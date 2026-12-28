@@ -31,7 +31,7 @@ namespace Selur.McpGateway.Models.Audit;
 /// The selected decision reason.
 /// </param>
 public sealed record Approval(
-    string Id,
+    ApprovalId Id,
     string Agent,
     string Tool,
     string Project,

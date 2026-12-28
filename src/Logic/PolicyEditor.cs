@@ -240,7 +240,7 @@ public sealed class PolicyEditor : IPolicyEditor, IDisposable
             comparison.Resolve(comparison.Revision, [], []));
         _proposals.Submit(id, version,
             new(comparison.Revision, preview.Until, [.. preview.Impact],
-            [.. preview.Approvals], preview.Checks));
+            preview.Approvals, preview.Checks));
     }
 
     /// <inheritdoc/>

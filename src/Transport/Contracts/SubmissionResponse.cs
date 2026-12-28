@@ -40,7 +40,7 @@ public sealed record SubmissionResponse(
             item.Revision,
             item.Until,
             [.. item.Impact],
-            [.. item.Approvals],
+            [.. item.Approvals.Select(id => id.Value.ToString("N"))],
             [.. item.Checks.Select(SuiteResultResponse.From)]);
     }
 }

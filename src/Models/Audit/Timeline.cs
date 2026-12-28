@@ -45,7 +45,7 @@ public sealed record Timeline(
     string Agent,
     string Tool,
     string Outcome,
-    string? Reference,
+    ApprovalId? Reference,
     string? Reviewer,
     string? Decision,
     string? Reason,

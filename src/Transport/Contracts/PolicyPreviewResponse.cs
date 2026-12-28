@@ -56,7 +56,7 @@ public sealed record PolicyPreviewResponse(
             item.Id.Value,
             [.. item.Changes],
             [.. item.Impact],
-            [.. item.Approvals],
+            [.. item.Approvals.Select(id => id.Value.ToString("N"))],
             item.Until,
             [.. item.Checks.Select(SuiteResultResponse.From)],
             item.Review == null ? null : ReviewEvidenceResponse.From(item.Review),

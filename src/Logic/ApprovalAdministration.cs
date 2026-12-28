@@ -29,7 +29,7 @@ public sealed class ApprovalAdministration : IApprovalAdministration
 
     /// <inheritdoc/>
     public void Decide(
-        Guid id,
+        ApprovalId id,
         bool approve,
         string reason) => _registry.Decide(id, approve, reason);
 

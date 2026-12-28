@@ -26,7 +26,7 @@ public interface IApprovalStore
     /// <param name="reason">
     /// The reason code.
     /// </param>
-    void Decide(Guid id, bool approve, string reason);
+    void Decide(ApprovalId id, bool approve, string reason);
 
     /// <summary>
     /// Lists every review invalidated by a policy change.

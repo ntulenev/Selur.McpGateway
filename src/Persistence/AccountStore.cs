@@ -212,20 +212,21 @@ public sealed class AccountStore : IAccountStore
             SELECT credential, last_used, previous_id, previous_used, retire_at
             FROM agents WHERE id=$p0
             """, r => r["retire_at"] is long until && until > now
-                ? new CredentialActivity((string)r["credential"], r["last_used"] as long?,
-                    (string)r["previous_id"], r["previous_used"] as long?, until)
-                : new CredentialActivity((string)r["credential"],
+                ? new CredentialActivity(ReadCredential(r, "credential"), r["last_used"] as long?,
+                    ReadCredential(r, "previous_id"), r["previous_used"] as long?, until)
+                : new CredentialActivity(ReadCredential(r, "credential"),
                     r["last_used"] as long?, null, null, null),
             agent.Value).SingleOrDefault() ??
                 throw new ConflictException("Unknown agent.");
     }
 
     /// <inheritdoc/>
-    public void CloseHandover(AgentId agent, Guid current, bool cancel)
+    public void CloseHandover(AgentId agent, CredentialId current, bool cancel)
     {
         ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(current);
         _writer.Write(cancel ? "Cancel token handover" : "Finish token handover",
-            $"{agent.Value}/{current:N}", tx =>
+            $"{agent.Value}/{current.Value:N}", tx =>
         {
             if (tx.Execute("""
                 UPDATE agents SET credential=CASE
@@ -235,13 +236,16 @@ public sealed class AccountStore : IAccountStore
                     previous_id=NULL,previous_digest=NULL,
                     previous_used=NULL,retire_at=NULL
                 WHERE id=$p0 AND credential=$p1 AND retire_at>$p2
-                """, agent.Value, current.ToString("N"),
+                """, agent.Value, current.Value.ToString("N"),
                     _clock.GetUtcNow().ToUnixTimeMilliseconds(), cancel) != 1)
             {
                 throw new ConflictException("This handover is no longer active.");
             }
         });
     }
+
+    private static CredentialId ReadCredential(SqliteDataReader row, string column) =>
+        new(Guid.ParseExact((string)row[column], "N"));
 
     private readonly IRegistryWriter _writer;
     private readonly IDatabase _database;

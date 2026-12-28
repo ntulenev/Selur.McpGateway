@@ -19,8 +19,8 @@ namespace Selur.McpGateway.Models.Access;
 /// The exclusive retirement deadline in Unix milliseconds.
 /// </param>
 public sealed record CredentialActivity(
-    string Current,
+    CredentialId Current,
     long? CurrentUsed,
-    string? Previous,
+    CredentialId? Previous,
     long? PreviousUsed,
     long? Until);

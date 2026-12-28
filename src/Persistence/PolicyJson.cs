@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 
 using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
 
 namespace Selur.McpGateway.Persistence;
 
@@ -43,6 +44,8 @@ internal static class PolicyJson
         Converters =
         {
             new StoredParameterRule(),
+            new StoredIdentifier<ApprovalId>(s => new(Guid.ParseExact(s, "N")),
+                id => id.Value.ToString("N")),
             new StoredIdentifier<DraftId>(s => new(Guid.Parse(s)),
                 id => id.Value.ToString("D")),
             new StoredIdentifier<RegistrationId>(s => new(s), id => id.Value),
