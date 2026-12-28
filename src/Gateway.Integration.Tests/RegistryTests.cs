@@ -10,6 +10,35 @@ namespace Selur.McpGateway.Gateway.Integration.Tests;
 public sealed class RegistryTests : ICurrentOperator
 {
     public string Name => "fixture";
+
+    [Fact]
+    public async Task RawWriterRollsBackTheMutationAndJournalTogetherAsync()
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var db = host.Resolve<IDatabase>();
+        var writer = new RegistryWriter(db, this, TimeProvider.System);
+        var registry = new Registry(writer, db, this, TimeProvider.System);
+        var before = registry.Read().Revision;
+        long Register(bool interrupt) => writer.Write("Register agent", "bot", tx =>
+        {
+            using var command = tx.Connection!.CreateCommand();
+            command.Transaction = tx;
+            command.CommandText = "INSERT INTO agents(id,digest) VALUES ('bot','sample')";
+            Assert.Equal(1, command.ExecuteNonQuery());
+            if (interrupt)
+                throw new InvalidOperationException("Interrupted before commit.");
+        });
+
+        Assert.Throws<InvalidOperationException>(() => Register(true));
+        Assert.Equal(before, registry.Read().Revision);
+        Assert.Empty(registry.Read().Agents);
+        var revision = Register(false);
+        Assert.True(revision > before);
+        Assert.Equal(revision, registry.Read().Revision);
+        Assert.Equal("bot", Assert.Single(registry.Read().Agents).Value);
+    }
+
     [Fact]
     public void PersistsRotationsAndRevokesDriftedSchemas()
     {

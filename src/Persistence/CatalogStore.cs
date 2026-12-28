@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Text.Json;
 
 using Microsoft.AspNetCore.DataProtection;
-using Microsoft.Data.Sqlite;
 
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
@@ -56,8 +55,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     {
         ArgumentNullException.ThrowIfNull(service);
         var source = service.Id;
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         var encrypted = tx.Query("""
             SELECT protected_key FROM secrets JOIN services ON services.id=secrets.source
             WHERE source=$p0 AND endpoint=$p1 AND services.binding_id IS $p2
@@ -79,7 +77,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         ArgumentNullException.ThrowIfNull(key);
         var source = service.Id.Value;
         var encrypted = _protection.CreateProtector(source).Protect(key.Value);
-        _writer.Write(replace ? "Refresh service" : "Connect service", source, tx =>
+        _writer.Mutate(replace ? "Refresh service" : "Connect service", source, tx =>
         {
             VerifyComparison(tx, replace ? service.Revision : null, compared);
             if (!replace)
@@ -179,7 +177,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     public void Disconnect(SourceId source, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(source);
-        _writer.Write("Remove service", source.Value, tx =>
+        _writer.Mutate("Remove service", source.Value, tx =>
         {
             tx.RequireRevision(revision);
             tx.Execute("DELETE FROM tools WHERE source=$p0", source.Value);
@@ -193,8 +191,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     public CatalogStatus Monitor(SourceId source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query("SELECT * FROM catalog_checks WHERE source=$p0",
             r => new CatalogStatus(Convert.ToInt32(r["minutes"]), r["attempted"] as long?,
                 r["succeeded"] as long?, (long)r["failed"] != 0,
@@ -219,8 +216,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
             throw new ArgumentException("Choose zero or 5–1440 minutes.");
         }
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         tx.RequireRevision(revision);
         // Worker observations are independent of the operator's chosen interval.
         var current = tx.Query("""
@@ -246,8 +242,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     public CatalogJob? ReserveComparison()
     {
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         var now = _clock.GetUtcNow();
         var item = tx.Query("""
             SELECT source,minutes FROM catalog_checks JOIN services ON id=source
@@ -276,8 +271,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         ArgumentNullException.ThrowIfNull(job);
         var json = changes == null ? null : JsonSerializer.Serialize(changes);
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         if (tx.Revision() != job.Revision || json == null)
         {
             tx.Execute("UPDATE catalog_checks SET failed=1,ticket=NULL " +
@@ -303,8 +297,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     {
         ArgumentNullException.ThrowIfNull(service);
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         var revision = service.Revision ??
             throw new ConflictException("Repeat discovery with a current revision.");
         VerifyComparison(tx, revision, compared);
@@ -324,7 +317,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     }
 
     private static void VerifyComparison(
-        SqliteTransaction tx,
+        IStorageTransaction tx,
         long? revision,
         ImmutableArray<PolicySuite> compared)
     {

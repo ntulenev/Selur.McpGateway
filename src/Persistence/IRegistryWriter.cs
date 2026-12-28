@@ -45,6 +45,41 @@ public interface IRegistryWriter
         DirectPolicyWrite? direct = null);
 
     /// <summary>
+    /// Applies a store operation with revision and reversal evidence in one session.
+    /// </summary>
+    /// <param name="action">
+    /// The change type.
+    /// </param>
+    /// <param name="target">
+    /// The affected registration or policy.
+    /// </param>
+    /// <param name="change">
+    /// The transactional storage operation.
+    /// </param>
+    /// <param name="review">
+    /// Optional evidence from an access review.
+    /// </param>
+    /// <param name="edits">
+    /// The policy changes to capture in history.
+    /// </param>
+    /// <param name="proposal">
+    /// A proposal consumed on publication.
+    /// </param>
+    /// <param name="direct">
+    /// Conditions and settings for a single immediate policy change.
+    /// </param>
+    internal long Mutate(
+        string action,
+        string target,
+        Action<IStorageTransaction> change,
+        ReviewEvidence? review = null,
+        ImmutableArray<PolicyEdit> edits = default,
+        ProposalReference? proposal = null,
+        DirectPolicyWrite? direct = null) =>
+        Write(action, target, tx => change(new SqliteSession(tx)),
+            review, edits, proposal, direct);
+
+    /// <summary>
     /// Records a changed limit or suspension flag after checking the revision.
     /// </summary>
     /// <param name="action">

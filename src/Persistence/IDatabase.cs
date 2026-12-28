@@ -13,6 +13,15 @@ public interface IDatabase
     SqliteConnection Open();
 
     /// <summary>
+    /// Starts a transaction that owns its connection until disposal.
+    /// </summary>
+    /// <param name="deferred">
+    /// Whether to defer the write lock for a read operation.
+    /// </param>
+    internal IStorageTransaction Begin(bool deferred = false) =>
+        new SqliteSession(Open(), deferred);
+
+    /// <summary>
     /// Serializes short write transactions within this database instance.
     /// </summary>
     Lock Writer { get; }

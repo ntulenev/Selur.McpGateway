@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
-
-using Microsoft.Data.Sqlite;
+using System.Data.Common;
 
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
@@ -97,7 +96,7 @@ public sealed class ProposalStore : IProposalStore
     /// The publication time.
     /// </param>
     internal static void Consume(
-        SqliteTransaction tx,
+        IStorageTransaction tx,
         ICurrentOperator actor,
         ProposalReference reference,
         PolicyPreview preview,
@@ -165,7 +164,7 @@ public sealed class ProposalStore : IProposalStore
     });
 
     private int Transition(
-        SqliteTransaction tx,
+        IStorageTransaction tx,
         Proposal item,
         string status,
         long now,
@@ -186,7 +185,7 @@ public sealed class ProposalStore : IProposalStore
     }
 
     private static Proposal Find(
-        SqliteTransaction tx,
+        IStorageTransaction tx,
         string owner,
         ProposalId id,
         long version) =>
@@ -197,7 +196,7 @@ public sealed class ProposalStore : IProposalStore
             ?? throw new ConflictException(
                 "The proposal is unavailable. Refresh your list.");
 
-    private static Proposal Read(SqliteDataReader r) =>
+    private static Proposal Read(DbDataReader r) =>
         new(new(Guid.Parse((string)r["id"])), (long)r["version"],
         (string)r["title"], (string)r["author"],
         DateTimeOffset.FromUnixTimeMilliseconds((long)r["updated"]),
@@ -208,11 +207,10 @@ public sealed class ProposalStore : IProposalStore
             ? PolicyJson.Deserialize<Submission>(json) : null
         };
 
-    private T Write<T>(Func<SqliteTransaction, string, long, T> action)
+    private T Write<T>(Func<IStorageTransaction, string, long, T> action)
     {
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         var now = _clock.GetUtcNow();
         var owner = _actor.Registration ??
             throw new ConflictException("Use a named administrator account.");

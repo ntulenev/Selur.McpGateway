@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
-
-using Microsoft.Data.Sqlite;
+using System.Data.Common;
 
 using Selur.McpGateway.Abstractions.Ports;
 using Selur.McpGateway.Models.Access;
@@ -47,8 +46,7 @@ public sealed class AccountStore : IAccountStore
     public AgentId? Find(string digest)
     {
         using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
+        using var tx = _database.Begin();
         var now = _clock.GetUtcNow().ToUnixTimeMilliseconds();
         var match = tx.Query("""
             UPDATE agents SET last_used=CASE WHEN digest=$p0 THEN $p1 ELSE last_used END,
@@ -65,7 +63,7 @@ public sealed class AccountStore : IAccountStore
     public void Register(AgentId agent, string digest)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _writer.Write("Register agent", agent.Value, tx =>
+        _writer.Mutate("Register agent", agent.Value, tx =>
             tx.Execute("""
                 INSERT INTO agents(id,digest,credential)
                 VALUES ($p0,$p1,lower(hex(randomblob(16))))
@@ -76,7 +74,7 @@ public sealed class AccountStore : IAccountStore
     public void Remove(AgentId agent, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _writer.Write("Remove agent", agent.Value,
+        _writer.Mutate("Remove agent", agent.Value,
             tx =>
             {
                 tx.RequireRevision(revision);
@@ -99,7 +97,7 @@ public sealed class AccountStore : IAccountStore
     public void Rotate(AgentId agent, string digest, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        _writer.Write("Rotate token", agent.Value, tx =>
+        _writer.Mutate("Rotate token", agent.Value, tx =>
         {
             tx.RequireRevision(revision);
             if (tx.Execute("""
@@ -118,7 +116,7 @@ public sealed class AccountStore : IAccountStore
     public void RegisterOperator(OperatorAccount account, string digest)
     {
         ArgumentNullException.ThrowIfNull(account);
-        _writer.Write($"Create {account.Permission}", account.Id.Value, tx =>
+        _writer.Mutate($"Create {account.Permission}", account.Id.Value, tx =>
             tx.Execute(
                 "INSERT INTO operators VALUES ($p0,$p1,$p2,lower(hex(randomblob(16))))",
                 account.Id.Value, digest, account.Permission));
@@ -128,7 +126,7 @@ public sealed class AccountStore : IAccountStore
     public void RevokeOperator(OperatorId id, RegistrationId? registration = null)
     {
         ArgumentNullException.ThrowIfNull(id);
-        _writer.Write("Revoke operator", id.Value, tx =>
+        _writer.Mutate("Revoke operator", id.Value, tx =>
     {
         if (_actor.Name == id.Value ||
             tx.Execute("DELETE FROM operators WHERE id=$p0 AND " +
@@ -142,8 +140,7 @@ public sealed class AccountStore : IAccountStore
     /// <inheritdoc/>
     public OperatorAccount? FindOperator(string digest)
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query(
             "SELECT id,permission,registration FROM operators WHERE digest=$p0",
             ReadOperator, digest).SingleOrDefault();
@@ -152,13 +149,12 @@ public sealed class AccountStore : IAccountStore
     /// <inheritdoc/>
     public ImmutableArray<OperatorAccount> Operators()
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query("SELECT id,permission,registration FROM operators ORDER BY id",
             ReadOperator);
     }
 
-    private static OperatorAccount ReadOperator(SqliteDataReader row) =>
+    private static OperatorAccount ReadOperator(DbDataReader row) =>
         new(new(row.GetString(0)), row.GetString(1))
         { Registration = (string)row["registration"] };
 
@@ -182,7 +178,7 @@ public sealed class AccountStore : IAccountStore
         ArgumentNullException.ThrowIfNull(window);
         ArgumentException.ThrowIfNullOrWhiteSpace(digest);
         var id = Guid.NewGuid().ToString("N");
-        _writer.Write("Start token handover",
+        _writer.Mutate("Start token handover",
             $"{agent.Value}/{id} until {window.Until:O}", tx =>
         {
             var now = _clock.GetUtcNow();
@@ -205,8 +201,7 @@ public sealed class AccountStore : IAccountStore
     public CredentialActivity Credentials(AgentId agent)
     {
         ArgumentNullException.ThrowIfNull(agent);
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         var now = _clock.GetUtcNow().ToUnixTimeMilliseconds();
         return tx.Query("""
             SELECT credential, last_used, previous_id, previous_used, retire_at
@@ -225,7 +220,7 @@ public sealed class AccountStore : IAccountStore
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(current);
-        _writer.Write(cancel ? "Cancel token handover" : "Finish token handover",
+        _writer.Mutate(cancel ? "Cancel token handover" : "Finish token handover",
             $"{agent.Value}/{current.Value:N}", tx =>
         {
             if (tx.Execute("""
@@ -244,7 +239,7 @@ public sealed class AccountStore : IAccountStore
         });
     }
 
-    private static CredentialId ReadCredential(SqliteDataReader row, string column) =>
+    private static CredentialId ReadCredential(DbDataReader row, string column) =>
         new(Guid.ParseExact((string)row[column], "N"));
 
     private readonly IRegistryWriter _writer;

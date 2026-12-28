@@ -34,8 +34,7 @@ public sealed class AccessReportReader : IAccessReportReader
     /// <inheritdoc/>
     public ImmutableArray<Change> Changes()
     {
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         return tx.Query("SELECT at,actor,action,target,review_evidence " +
             "FROM changes ORDER BY id DESC LIMIT 200",
             r => new Change(DateTimeOffset.Parse((string)r["at"]),
@@ -55,8 +54,7 @@ public sealed class AccessReportReader : IAccessReportReader
         {
             throw new ArgumentOutOfRangeException(nameof(days));
         }
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction(deferred: true);
+        using var tx = _database.Begin(deferred: true);
         var state = SnapshotReader.Read(tx, _clock.GetUtcNow());
         var from = state.AsOf.AddDays(-days);
         var coverage = tx.Query("SELECT since FROM attribution_coverage",

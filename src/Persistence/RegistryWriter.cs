@@ -48,25 +48,45 @@ public sealed class RegistryWriter : IRegistryWriter
         DirectPolicyWrite? direct = null)
     {
         ArgumentNullException.ThrowIfNull(change);
-        return Commit(action, target, tx =>
+        using var writer = _database.Writer.EnterScope();
+        using var connection = _database.Open();
+        using var tx = connection.BeginTransaction();
+        return Commit(new SqliteSession(tx), action, target, _ =>
         {
             change(tx);
             return true;
         }, review, edits, proposal, direct);
     }
 
-    private long Commit(
+    long IRegistryWriter.Mutate(
         string action,
         string target,
-        Func<SqliteTransaction, bool> apply,
+        Action<IStorageTransaction> change,
+        ReviewEvidence? review,
+        ImmutableArray<PolicyEdit> edits,
+        ProposalReference? proposal,
+        DirectPolicyWrite? direct)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        using var writer = _database.Writer.EnterScope();
+        using var tx = _database.Begin();
+        return Commit(tx, action, target, session =>
+        {
+            change(session);
+            return true;
+        }, review, edits, proposal, direct);
+    }
+
+    private long Commit(
+        IStorageTransaction tx,
+        string action,
+        string target,
+        Func<IStorageTransaction, bool> apply,
         ReviewEvidence? review = null,
         ImmutableArray<PolicyEdit> edits = default,
         ProposalReference? proposal = null,
         DirectPolicyWrite? direct = null)
     {
-        using var writer = _database.Writer.EnterScope();
-        using var connection = _database.Open();
-        using var tx = connection.BeginTransaction();
         try
         {
             var before = edits.IsDefaultOrEmpty ? null :
@@ -121,7 +141,9 @@ public sealed class RegistryWriter : IRegistryWriter
         long? revision = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(value);
-        Commit(action, id, tx =>
+        using var writer = _database.Writer.EnterScope();
+        using var transaction = _database.Begin();
+        Commit(transaction, action, id, tx =>
         {
             tx.RequireRevision(revision);
             var current = tx.Query(query, row => (int?)row.GetInt32(0), id)
