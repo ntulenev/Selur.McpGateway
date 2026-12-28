@@ -14,6 +14,8 @@ Selur is a self-hosted .NET 10 gateway for AI agents. It publishes tools from mu
 
 **Can CORE ship?** The [release agent](src/Demo/ReleaseAgent) asks for open blockers and the next release window. Both servers publish a tool called `read`. The agent discovers two qualified names through a single Selur connection.
 
+[**Follow the demo in the backoffice**](docs/demo.md) to connect both MCP servers, authorize the agent for `CORE` and trace successful and denied calls. The walkthrough includes screenshots of the setup, agent output, server logs and Selur audit timelines.
+
 ```mermaid
 flowchart LR
     accTitle: ReleaseAgent checks whether CORE can ship
