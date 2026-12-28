@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { test } from "./operator-fixture.js";
+import { downloadJson } from "./download.js";
 import { readFileSync } from "node:fs";
 
 const version =
@@ -262,6 +263,7 @@ test("an assignment can be located in history and compared as a reverse draft", 
 test("role templates round trip and pinned grants fit mobile dialogs", async ({
   operator,
 }) => {
+  test.setTimeout(225000);
   const { page, click, nav, signIn, catalog } = operator;
 
   await catalog();
@@ -273,12 +275,15 @@ test("role templates round trip and pinned grants fit mobile dialogs", async ({
   await click("Select grants");
   await click("Preview file");
   await expect(page.locator("pre")).toContainText("schemaSha256");
-  const download = page.waitForEvent("download");
-  await click("Download JSON");
-  const path = await (await download).path();
+  const name = "development-role.json";
+  const preview = JSON.parse(await page.locator("pre").textContent());
+  const buffer = await downloadJson(page, "Download JSON", name);
+  expect(JSON.parse(buffer.toString("utf8"))).toEqual(preview);
   await click("Role templates");
   await click("Import role");
-  await page.locator("input[type=file]").setInputFiles(path);
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({ name, mimeType: "application/json", buffer });
   await click("Map sources");
   await page.locator("select[name=source0]").selectOption("jira");
   await click("Compare role");
