@@ -37,13 +37,14 @@ public sealed class ContractTests
 
         var directory = AdminMapper.Directory(new([], [], [], [], [])
         {
+            AsOf = DateTimeOffset.UnixEpoch,
             Budgets = [new("bot", 8, 3)],
             Capacity = [new("wiki", 10, 0)]
         });
         Snapshot(directory, """
             {
               "agents": [], "services": [], "tools": [], "assignments": [], "grants": [],
-              "suspended": [], "revision": 0,
+              "suspended": [], "revision": 0, "asOf": "1970-01-01T00:00:00+00:00",
               "budgets": [{"name": "bot", "limit": 8, "used": 3}],
               "capacity": [{"name": "wiki", "limit": 10, "used": 0}]
             }
