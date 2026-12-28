@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 test("operator inspects and imports one scoped OpenAPI operation", async ({
   page,
@@ -84,4 +85,67 @@ test("operator inspects and imports one scoped OpenAPI operation", async ({
     0,
   );
   expect(errors).toEqual([]);
+});
+
+test("OpenAPI review keeps the submitted operation and route together", async ({
+  page,
+}) => {
+  const definition = JSON.parse(
+    readFileSync("docs/examples/tracker.json", "utf8"),
+  );
+  const original = "/projects/{project}/summary";
+  const alternate = structuredClone(definition.paths[original]);
+  alternate.get.operationId = "alternate";
+  definition.paths["/alternate/{project}"] = alternate;
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.goto("/#services");
+  await page.getByLabel("Operator token").fill(process.env.SELUR_TEST_TOKEN);
+  await page.getByRole("button", { name: /Open console/ }).click();
+  await click("Import OpenAPI");
+  await page.getByLabel("OpenAPI definition").setInputFiles({
+    name: "routes.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(definition)),
+  });
+  await click("Inspect operations");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Source prefix").fill("routes");
+  await dialog
+    .getByLabel("Destination origin")
+    .fill("https://tracker.example.test");
+  await dialog.getByLabel("Service bearer key").fill("local-fixture-token");
+  const operation = dialog.locator("select[name=operation]");
+  await operation.selectOption("summary");
+  await dialog.getByRole("checkbox", { name: "openCount" }).check();
+  const path = "**/api/openapi/preview";
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  await page.route(path, async (route) => {
+    const response = await route.fetch();
+    await gate;
+    await route.fulfill({ response });
+  });
+  const preview = page.waitForRequest(path);
+  await click("Preview changes");
+  await preview;
+  try {
+    await expect(operation).toBeDisabled();
+    // Even a programmatic change must not alter the submitted route.
+    await operation.evaluate((select) => {
+      select.value = "alternate";
+      select.dispatchEvent(new Event("change"));
+    });
+  } finally {
+    release();
+  }
+  await expect(dialog).toContainText("New tool · routes__summary");
+  await expect(dialog).toContainText("GET " + original);
+  await expect(dialog).not.toContainText("alternate");
+  const saved = page.waitForRequest("**/api/openapi");
+  await click("Import tool");
+  expect((await saved).postDataJSON().operation).toBe("summary");
+  await expect(
+    page.getByText("routes__summary", { exact: true }),
+  ).toBeVisible();
 });
