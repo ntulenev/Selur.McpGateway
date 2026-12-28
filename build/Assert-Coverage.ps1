@@ -41,15 +41,16 @@ $thresholds = [ordered]@{
     Models = 98
     Logic = 98
     Transport = 95
-    Persistence = 20
-    Host = 85
+    Persistence = 93
+    Host = 95
 }
 foreach ($layer in $thresholds.Keys) {
     $assembly = if ($layer -eq 'Host') { 'Selur.McpGateway' } else { "Selur.McpGateway.$layer" }
     Assert-Lines "$layer unit lines" (Get-AssemblyReport $Unit $assembly) $thresholds[$layer]
     $merged = Get-AssemblyReport $Combined $assembly
     if ($layer -eq 'Persistence') {
-        Assert-Lines 'Persistence combined lines' $merged 95
+        Assert-Lines 'Persistence combined lines' $merged 97
     }
 }
-Assert-Rate 'Combined branches' $Combined.coverage.'branches-covered' $Combined.coverage.'branches-valid' 87
+Assert-Rate 'Unit branches' $Unit.coverage.'branches-covered' $Unit.coverage.'branches-valid' 83
+Assert-Rate 'Combined branches' $Combined.coverage.'branches-covered' $Combined.coverage.'branches-valid' 88
