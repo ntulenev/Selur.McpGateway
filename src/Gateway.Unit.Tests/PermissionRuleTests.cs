@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Selur.McpGateway.Models.Access;
 
 namespace Selur.McpGateway.Gateway.Unit.Tests;
