@@ -113,6 +113,21 @@ public sealed record GuardedRequest([property: JsonRequired] bool Approve)
     public bool? Review { get; init; }
 }
 "@
+$reasons = @"
+using Selur.McpGateway.Models.Audit;
+namespace Selur.McpGateway.Abstractions.Application;
+internal interface IReasonProbe
+{
+    void Decide(ApprovalId id, bool approve, string reason);
+    void Decide(ApprovalId id, bool approve, object label);
+    void Decide(ApprovalId id, bool approve, ApprovalReason reason);
+    void Decide(string unrelated, bool approve, string reason);
+}
+"@
+$history = @"
+namespace Selur.McpGateway.Models.Audit;
+internal sealed record Timeline(string? Reason);
+"@
 $ids = @"
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Models.Access;
@@ -309,6 +324,7 @@ internal class MisplacedConfiguration
         @{ Source = $route; Rule = 'SEL007'; Count = 5 }
         @{ Source = $contract; Rule = 'SEL008'; Count = 4; Child = $child }
         @{ Source = $decisions; Rule = 'SEL010'; Count = 3; Exact = $true; Child = $required }
+        @{ Source = $reasons; Rule = 'SEL011'; Count = 3; Exact = $true; Child = $history }
         @{ Source = $ids; Rule = 'CS1503'; Count = 2; Exact = $true }
         @{ Source = $response; Rule = 'SEL009'; Count = 21; Exact = $true; Child = $child }
         @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
@@ -326,7 +342,7 @@ internal class MisplacedConfiguration
                 $result = dotnet build $directory --no-restore -m:1 -v:q 2>&1
             }
             $status = $LASTEXITCODE
-            if ($project.EndsWith('.Tests') -and $sample.Rule -in 'SEL001', 'SEL004', 'SEL005', 'SEL007', 'SEL008', 'SEL009', 'SEL010') {
+            if ($project.EndsWith('.Tests') -and $sample.Rule -in 'SEL001', 'SEL004', 'SEL005', 'SEL007', 'SEL008', 'SEL009', 'SEL010', 'SEL011') {
                 if ($status -ne 0) { throw "Test exemption failed. $result" }
             } else {
                 $diagnostics = @($result -match "error $($sample.Rule)" | Sort-Object -Unique)

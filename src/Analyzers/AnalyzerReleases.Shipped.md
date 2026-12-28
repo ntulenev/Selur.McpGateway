@@ -1,3 +1,11 @@
+## Release 1.15.15
+
+### New Rules
+
+Rule ID | Category | Severity | Notes
+--------|----------|----------|-------
+SEL011 | Selur | Error | Typed approval reason
+
 ## Release 1.15.14
 
 ### New Rules

@@ -19,7 +19,7 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
         [_documentation, _ordering, _logging,
             _configuration, _literal, _typeCount, _routes,
-            _contracts, _responses, _decisions];
+            _contracts, _responses, _decisions, _approvalReason];
 
     /// <inheritdoc/>
     public override void Initialize(AnalysisContext context)
@@ -53,6 +53,8 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                 start.RegisterOperationAction(Route, OperationKind.Invocation);
                 start.RegisterSymbolAction(Contract,
                     SymbolKind.Property, SymbolKind.Field);
+                start.RegisterSymbolAction(CheckApprovalReason,
+                    SymbolKind.Method, SymbolKind.Property);
             }
         });
     }
@@ -165,6 +167,39 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         if (names.Count > 0)
             Report(context, _documentation,
                 "Document parameters " + string.Join(", ", names));
+    }
+
+    private static void CheckApprovalReason(SymbolAnalysisContext context)
+    {
+        const string audit = MODEL_NAMESPACE + ".Audit.";
+        const string approval = audit + "Approval";
+        const string timeline = audit + "Timeline";
+        const int reasonIndex = 2;
+        var member = context.Symbol;
+        if (member is IPropertySymbol { Name: "Reason" } property &&
+            property.ContainingType.ToDisplayString() is approval or timeline)
+        {
+            Validate(property, property.Type);
+        }
+        else if (member is IMethodSymbol { Name: "Decide" } method &&
+            method.Parameters.Length > reasonIndex &&
+            method.Parameters[0].Type.ToDisplayString() == audit + "ApprovalId")
+        {
+            var reason = method.Parameters.FirstOrDefault(p => p.Name == "reason")
+                ?? method.Parameters[reasonIndex];
+            Validate(reason, reason.Type);
+        }
+
+        void Validate(ISymbol symbol, ITypeSymbol type)
+        {
+            if (type.WithNullableAnnotation(NullableAnnotation.None).ToDisplayString() !=
+                audit + "ApprovalReason")
+            {
+                context.ReportDiagnostic(Diagnostic.Create(_approvalReason,
+                    symbol.Locations.FirstOrDefault(),
+                    "Keep ApprovalReason typed between the application and storage."));
+            }
+        }
     }
 
     private static void Contract(SymbolAnalysisContext context)
@@ -579,6 +614,8 @@ public sealed class ProjectRules : DiagnosticAnalyzer
         Rule("SEL008", "Transport contract");
     private static readonly DiagnosticDescriptor _responses =
         Rule("SEL009", "HTTP response");
+    private static readonly DiagnosticDescriptor _approvalReason =
+        Rule("SEL011", "Typed approval reason");
     private static readonly DiagnosticDescriptor _decisions =
         Rule("SEL010", "Explicit JSON decision");
     private static readonly DiagnosticDescriptor _routes =
