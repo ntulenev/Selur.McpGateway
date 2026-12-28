@@ -62,19 +62,6 @@ public sealed record SuiteRequest(
     /// <param name="input">
     /// The original JSON document.
     /// </param>
-    public static SuiteRequest Read(JsonElement input)
-    {
-        try
-        {
-            return input.Deserialize<SuiteRequest>(_format)
-                ?? throw new ArgumentException("Supply a suite.");
-        }
-        catch (JsonException error)
-        {
-            throw new ArgumentException("Check the suite JSON.", nameof(input), error);
-        }
-    }
-
-    private static readonly JsonSerializerOptions _format =
-        new(JsonSerializerDefaults.Web) { AllowDuplicateProperties = false };
+    public static SuiteRequest Read(JsonElement input) =>
+        PolicyJsonReader.Read<SuiteRequest>(input);
 }

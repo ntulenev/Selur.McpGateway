@@ -62,7 +62,10 @@ export function createConsole(document, window) {
         Authorization: "Bearer " + token,
         "Content-Type": "application/json",
       },
-      body: data instanceof Blob ? data : JSON.stringify(data),
+      body:
+        data instanceof Blob || data instanceof Uint8Array
+          ? data
+          : JSON.stringify(data),
     });
     if (origin !== session)
       throw new DOMException("Session ended.", "AbortError");
@@ -75,6 +78,13 @@ export function createConsole(document, window) {
     if (response.status === 403)
       throw new Error("Your operator role does not allow this action.");
     if (!response.ok) {
+      if (
+        (path === "preview" || path.endsWith("/test")) &&
+        response.status === 400
+      )
+        throw new Error(
+          "Check the sample for duplicate properties or invalid arguments.",
+        );
       if (path === "suites" && response.status === 400)
         throw new Error(
           "Check the suite for duplicate properties, invalid cases or missing fields.",

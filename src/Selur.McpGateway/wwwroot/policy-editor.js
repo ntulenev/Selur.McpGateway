@@ -1,4 +1,4 @@
-import { parsePolicyJson } from "./policy-json.js";
+import { previewBody } from "./policy-json.js";
 import { createValueRule } from "./value-rule.js";
 import { qualified, supportedTool } from "./policy.js";
 
@@ -65,11 +65,7 @@ export function createPolicyEditor({
     result.setAttribute("role", "status");
     show("Test access", "Check policy", async (data) => {
       result.textContent = "";
-      const reply = await request("preview", "POST", {
-        agent: data.agent,
-        tool: data.tool,
-        arguments: parsePolicyJson(data.arguments),
-      });
+      const reply = await request("preview", "POST", previewBody(data));
       result.textContent = reply.allowed
         ? "Granted by " + reply.role + " in " + reply.project + "."
         : "Denied. " + reply.reason + ".";

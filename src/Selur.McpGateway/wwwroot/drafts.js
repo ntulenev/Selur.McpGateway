@@ -1,4 +1,4 @@
-import { parsePolicyJson } from "./policy-json.js";
+import { previewBody } from "./policy-json.js";
 import { reviewDetails } from "./access-review.js";
 import { qualified, supportedTool } from "./policy.js";
 
@@ -227,7 +227,7 @@ export function createDrafts({
             const result = await request(
               "drafts/" + draft.id + "/test",
               "POST",
-              { ...data, arguments: parsePolicyJson(data.arguments) },
+              previewBody(data),
             );
             output.textContent =
               "Live · " +

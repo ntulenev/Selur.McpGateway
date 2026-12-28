@@ -12,3 +12,19 @@ export function parsePolicyJson(text) {
       : JSON.rawJSON(context.source);
   });
 }
+
+// Validate the text as a single object, then send its original properties and numbers.
+export function previewBody({ agent, tool, arguments: text }) {
+  const sample = JSON.parse(text);
+  if (!sample || Array.isArray(sample) || typeof sample !== "object")
+    throw new Error("Enter a JSON object for the arguments.");
+  return new TextEncoder().encode(
+    '{"agent":' +
+      JSON.stringify(agent) +
+      ',"tool":' +
+      JSON.stringify(tool) +
+      ',"arguments":' +
+      text +
+      "}",
+  );
+}
