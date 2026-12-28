@@ -111,8 +111,7 @@ export function currentPolicy(state, path, target) {
 }
 
 // Keep one timer per visible directory, anchored to the server's observation time.
-export function accessClock(state, window, document) {
-  const started = Date.now();
+export function accessClock(state, window, document, started = Date.now()) {
   const observed = state.asOf ? Date.parse(state.asOf) : started;
   const now = () => observed + (Date.now() - started);
   const deadlines = [...state.assignments, ...state.grants]

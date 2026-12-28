@@ -114,11 +114,20 @@ export function createConsole(document, window) {
       operators: ["operators", "changes"],
       metrics: ["metrics", "deliveries"],
     };
+    // Alerts can finish after a permission expires. Keep the directory's own arrival time.
+    let receivedAt;
+    async function directory() {
+      const state = await request("state");
+      receivedAt = Date.now();
+      return state;
+    }
     const [counts, data] = await Promise.all([
       request("alerts"),
       routes[name]
         ? Promise.all(routes[name].map((path) => request(path)))
-        : request(["audit", "approvals"].includes(name) ? name : "state"),
+        : ["audit", "approvals"].includes(name)
+          ? request(name)
+          : directory(),
     ]);
     if (current !== generation) return;
     for (const link of document.querySelectorAll("nav a")) {
@@ -129,7 +138,7 @@ export function createConsole(document, window) {
     inspector.close();
     clock?.stop();
     clock = ["agents", "access"].includes(name)
-      ? accessClock(data, window, document)
+      ? accessClock(data, window, document, receivedAt)
       : null;
     work.replaceChildren(...pages[name](data, counts, clock));
     const ref = new URLSearchParams(window.location.hash.split("?")[1]).get(

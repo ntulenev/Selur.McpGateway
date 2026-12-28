@@ -600,3 +600,52 @@ test("open agent details and filters follow grant and assignment deadlines on se
     page.getByRole("button", { name: "Inspect observer · No tools" }),
   ).toBeVisible();
 });
+
+test("an assignment expiring while alerts load is absent from the first tool count", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2040-01-01T00:00:00Z") });
+  await page.clock.pauseAt(new Date("2040-01-01T01:00:00Z"));
+  const state = {
+    ...directory,
+    asOf: "2030-01-01T00:00:00Z",
+    agents: ["observer"],
+    assignments: [
+      {
+        agent: "observer",
+        role: "reports",
+        project: "CORE",
+        expires: "2030-01-01T00:00:04Z",
+      },
+    ],
+    grants: [{ role: "reports", source: "jira", tool: "read", rules: [] }],
+  };
+  let release;
+  const delayed = new Promise((resolve) => (release = resolve));
+  await page.route("**/api/alerts", async (route) => {
+    await delayed;
+    await route.fulfill({ json: { pending: 0, expiring: 0, unresolved: 0 } });
+  });
+  await page.route("**/api/state", (route) =>
+    route.fulfill({
+      json: state,
+      headers: { "X-Selur-Permission": "Administrator" },
+    }),
+  );
+  await page.goto("/");
+  await page.getByLabel("Operator token").fill(process.env.SELUR_TEST_TOKEN);
+  const loaded = page.waitForResponse("**/api/state");
+  await page.getByRole("button", { name: /Open console/ }).click();
+  await (await loaded).finished();
+  await page.clock.runFor(50);
+  await page.clock.fastForward(5000);
+  release();
+  const inspect = page.getByRole("button", {
+    name: "Inspect observer · No tools",
+  });
+  await expect(inspect).toBeVisible();
+  await page.getByLabel("Tool access", { exact: true }).selectOption("empty");
+  await inspect.click();
+  await expect(page.locator("#inspector")).toContainText("Expired");
+  await expect(page.locator("#inspector .permission")).toHaveCount(0);
+});
