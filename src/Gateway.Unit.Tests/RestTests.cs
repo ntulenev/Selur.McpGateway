@@ -1,3 +1,4 @@
+using Selur.McpGateway.Models.Access;
 using Selur.McpGateway.Transport.Contracts;
 
 namespace Selur.McpGateway.Gateway.Unit.Tests;
