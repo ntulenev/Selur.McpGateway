@@ -125,7 +125,7 @@ public sealed class NotificationTests : ICurrentOperator
             clock.Now = clock.Now.AddDays(1);
             Assert.Null(queue.Take());
             Assert.Equal(new DeliveryStatus(true, 0, 0, 1), queue.Status());
-            trail.RecordFinding(entry.Correlation, "Not applied", "OPS-8");
+            trail.RecordFinding(entry.Correlation, new("Not applied"), new("OPS-8"));
             Assert.Equal(0, queue.Status().Exhausted);
         }
         finally

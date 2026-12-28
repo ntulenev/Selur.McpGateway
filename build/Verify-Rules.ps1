@@ -128,6 +128,23 @@ $history = @"
 namespace Selur.McpGateway.Models.Audit;
 internal sealed record Timeline(string? Reason);
 "@
+$findings = @"
+using Selur.McpGateway.Models.Audit;
+using System.Threading.Tasks;
+namespace Selur.McpGateway.Abstractions.Ports.Probes;
+internal interface IToolServer
+{
+    void RecordFinding(string correlation, string result, string evidence);
+    void RecordFinding(string correlation, FindingOutcome result, EvidenceReference evidence);
+    void RecordNote(string correlation, string result, string evidence);
+    Task<string> LookupAsync(string correlation);
+    Task<FindingOutcome> LookupAsync(string correlation, bool current);
+}
+"@
+$findingRecord = @"
+namespace Selur.McpGateway.Models.Audit;
+internal sealed record Finding(string Result, string Evidence);
+"@
 $ids = @"
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Models.Access;
@@ -325,6 +342,7 @@ internal class MisplacedConfiguration
         @{ Source = $contract; Rule = 'SEL008'; Count = 4; Child = $child }
         @{ Source = $decisions; Rule = 'SEL010'; Count = 3; Exact = $true; Child = $required }
         @{ Source = $reasons; Rule = 'SEL011'; Count = 3; Exact = $true; Child = $history }
+        @{ Source = $findings; Rule = 'SEL012'; Count = 5; Exact = $true; Child = $findingRecord }
         @{ Source = $ids; Rule = 'CS1503'; Count = 2; Exact = $true }
         @{ Source = $response; Rule = 'SEL009'; Count = 21; Exact = $true; Child = $child }
         @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
@@ -342,7 +360,7 @@ internal class MisplacedConfiguration
                 $result = dotnet build $directory --no-restore -m:1 -v:q 2>&1
             }
             $status = $LASTEXITCODE
-            if ($project.EndsWith('.Tests') -and $sample.Rule -in 'SEL001', 'SEL004', 'SEL005', 'SEL007', 'SEL008', 'SEL009', 'SEL010', 'SEL011') {
+            if ($project.EndsWith('.Tests') -and $sample.Rule -in 'SEL001', 'SEL004', 'SEL005', 'SEL007', 'SEL008', 'SEL009', 'SEL010', 'SEL011', 'SEL012') {
                 if ($status -ne 0) { throw "Test exemption failed. $result" }
             } else {
                 $diagnostics = @($result -match "error $($sample.Rule)" | Sort-Object -Unique)

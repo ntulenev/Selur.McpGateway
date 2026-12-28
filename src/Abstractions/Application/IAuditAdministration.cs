@@ -62,7 +62,10 @@ public interface IAuditAdministration
     /// <param name="evidence">
     /// A case identifier without payloads.
     /// </param>
-    void RecordFinding(string correlation, string result, string evidence);
+    void RecordFinding(
+        string correlation,
+        FindingOutcome result,
+        EvidenceReference evidence);
 
     /// <summary>
     /// Checks an uncertain REST write at the original destination.
@@ -73,7 +76,7 @@ public interface IAuditAdministration
     /// <param name="token">
     /// Signals caller cancellation.
     /// </param>
-    Task<string> LookupAsync(string correlation, CancellationToken token);
+    Task<FindingOutcome> LookupAsync(string correlation, CancellationToken token);
 
     /// <summary>
     /// Lists standing access and its attributed dispatch history.

@@ -98,7 +98,10 @@ public interface IAuditTrail
     /// <param name="evidence">
     /// A case identifier without payloads.
     /// </param>
-    void RecordFinding(string correlation, string result, string evidence);
+    void RecordFinding(
+        string correlation,
+        FindingOutcome result,
+        EvidenceReference evidence);
 
     /// <summary>
     /// Locates an unresolved operation within its lookup window.

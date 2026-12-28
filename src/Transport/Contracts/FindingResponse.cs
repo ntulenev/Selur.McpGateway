@@ -35,7 +35,7 @@ public sealed record FindingResponse(
         return new(
             item.At,
             item.Actor,
-            item.Result,
-            item.Evidence);
+            item.Result.Value,
+            item.Evidence.Value);
     }
 }
