@@ -81,8 +81,12 @@ public sealed class Grant
             using var schema = System.Text.Json.JsonDocument.Parse(tool.Schema);
             foreach (var rule in Rules.Where(rule => !rule.Values.IsEmpty))
             {
-                bool Allowed(string value) => ScalarSchema.Allows(schema.RootElement,
-                    new(rule.Name, value, TypeCode.String));
+                bool Allowed(string value)
+                {
+                    return ScalarSchema.Allows(schema.RootElement,
+                        new(rule.Name, value, TypeCode.String));
+                }
+
                 if (!fromStorage || tool.MandatoryReview)
                 {
                     if (!rule.Values.All(Allowed))
