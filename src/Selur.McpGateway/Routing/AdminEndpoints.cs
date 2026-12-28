@@ -215,8 +215,8 @@ internal static class AdminEndpoints
             });
         api.MapGet("/suites", (IAdministration admin) =>
             admin.Suites().Select(SuiteRequest.From));
-        api.MapPost("/suites", (SuiteRequest input, IAdministration admin) =>
-            SuiteRequest.From(admin.SaveSuite(input.ToSuite())));
+        api.MapPost("/suites", (JsonElement input, IAdministration admin) =>
+            SuiteRequest.From(admin.SaveSuite(SuiteRequest.Read(input).ToSuite())));
         api.MapPost("/access-review/drafts",
             (ReviewSelection input, IPolicyEditor editor) =>
             PolicyPreviewResponse.From(
