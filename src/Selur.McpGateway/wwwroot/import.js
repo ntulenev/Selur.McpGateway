@@ -33,6 +33,7 @@ export function createImport({
         };
         if (!payload.fields.length)
           throw new Error("Choose at least one result field.");
+        const submittedRoute = route.textContent;
         const summary = notice.textContent;
         const preview = await request("openapi/preview", "POST", payload);
         show("Review catalog change", "Import tool", async () => {
@@ -40,7 +41,7 @@ export function createImport({
         });
         fields.append(
           node("strong", preview.change + " · " + preview.tool),
-          node("code", route.textContent),
+          node("code", submittedRoute),
           ...(payload.confirmWrite ? [node("p", summary)] : []),
           node("p", "Destination · " + payload.endpoint),
           node("p", "Project parameter · " + payload.parameter),
