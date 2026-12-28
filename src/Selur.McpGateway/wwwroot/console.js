@@ -18,11 +18,19 @@ export function createConsole(document, window) {
   const endpoint = window.location.origin + "/mcp";
   const copy = (text) => window.navigator.clipboard.writeText(text);
   let navigationDeferred = false;
-  const editor = createEditor(document, view, send, copy, request, () => {
-    if (!navigationDeferred) return;
-    navigationDeferred = false;
-    navigate();
-  });
+  const editor = createEditor(
+    document,
+    view,
+    send,
+    copy,
+    request,
+    () => {
+      if (!navigationDeferred) return;
+      navigationDeferred = false;
+      navigate();
+    },
+    refreshAccounts,
+  );
   let token = "",
     generation = 0,
     session = 0,
@@ -194,6 +202,20 @@ export function createConsole(document, window) {
   const failure = (error) => {
     if (error.name !== "AbortError") notify(error.message, true);
   };
+
+  // A committed credential is available even if the directory is offline.
+  function refreshAccounts() {
+    clock?.stop();
+    work.replaceChildren(view.node("p", "Refreshing accounts…"));
+    if (navigationDeferred) return;
+    const refresh = load();
+    const ticket = generation;
+    refresh.catch((error) => {
+      if (ticket !== generation) return;
+      work.replaceChildren(view.node("p", "Use Refresh to reload accounts."));
+      failure(error);
+    });
+  }
 
   async function send(path, data, method = "POST") {
     let result;

@@ -484,6 +484,52 @@ for (const rotate of [true, false]) {
   );
 }
 
+test("a one-time token is available while the directory stalls and after it fails", async ({
+  operator,
+}) => {
+  const { page, click, signIn, register } = operator;
+  await register();
+  await signIn();
+  await click("Manage");
+  await page.getByLabel("Account action").selectOption("Rotate token");
+  let release, started;
+  const hold = new Promise((resolve) => (release = resolve));
+  const refreshing = new Promise((resolve) => (started = resolve));
+  await page.route(
+    "**/api/state",
+    async (route) => {
+      started();
+      await hold;
+      await route.fulfill({
+        status: 503,
+        json: { detail: "Directory unavailable." },
+      });
+    },
+    { times: 1 },
+  );
+  const output = page.locator("output");
+  let saved;
+  try {
+    await click("Rotate token");
+    await refreshing;
+    await expect(output).toHaveText(/^[0-9A-F]{64}$/);
+    saved = await output.innerText();
+    await expect(
+      page.getByRole("button", { name: "Copy token" }),
+    ).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Done" })).toBeEnabled();
+  } finally {
+    release();
+  }
+  await expect(page.locator("#notice")).toContainText("Directory unavailable.");
+  await expect(output).toHaveText(saved);
+  await click("Done");
+  await expect(output).toHaveCount(0);
+  await expect(page.locator("#work")).toContainText("Use Refresh");
+  await page.locator("#reload").click();
+  await click("Manage");
+});
+
 test("Back and Forward preserve a pending rotation and its one-time result", async ({
   operator,
 }) => {
