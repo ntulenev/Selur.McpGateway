@@ -271,7 +271,10 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             };
             if (handler is null)
                 continue;
-            if (ContainsModel(handler.ReturnType))
+            if (ContainsModel(handler.ReturnType) ||
+                (handler.ReturnType.SpecialType == SpecialType.System_Object &&
+                value is IAnonymousFunctionOperation body &&
+                ReturnsModel(body.Body, context.CancellationToken)))
                 ReportResponse(context, argument);
             foreach (var parameter in handler.Parameters)
             {
@@ -283,6 +286,18 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                     " belong in a route handler."));
             }
         }
+    }
+
+    private static bool ReturnsModel(IOperation operation, CancellationToken token)
+    {
+        if (operation is IAnonymousFunctionOperation or ILocalFunctionOperation)
+            return false;
+        if (operation is IReturnOperation { ReturnedValue: { } result })
+            return Unwrap(result, token).Type is { } type && ContainsModel(type);
+        foreach (var child in operation.ChildOperations)
+            if (ReturnsModel(child, token))
+                return true;
+        return false;
     }
 
     private static IOperation Unwrap(IOperation value, CancellationToken token)
@@ -377,27 +392,44 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             initializer.ArgumentList.Arguments.Any(a =>
                 a.Expression.ToString() == parameter.Name))
             return;
-        var owner = p.Parent?.Parent;
-        if (owner is not (BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax)
+        var owner = p.Parent is SimpleLambdaExpressionSyntax simple
+            ? simple : p.Parent?.Parent;
+        if (owner is not (BaseMethodDeclarationSyntax or LocalFunctionStatementSyntax
+            or AnonymousFunctionExpressionSyntax)
             or BaseMethodDeclarationSyntax { Body: null, ExpressionBody: null }
             or LocalFunctionStatementSyntax { Body: null, ExpressionBody: null })
             return;
-        var body = owner is BaseMethodDeclarationSyntax method
-            ? method.Body : ((LocalFunctionStatementSyntax)owner).Body;
+        var body = owner switch
+        {
+            BaseMethodDeclarationSyntax method => method.Body,
+            LocalFunctionStatementSyntax local => local.Body,
+            AnonymousFunctionExpressionSyntax anonymous => anonymous.Block,
+            _ => null
+        };
+        bool IsGuard(ExpressionSyntax expression, out bool matches)
+        {
+            matches = false;
+            if (expression is not InvocationExpressionSyntax call ||
+                context.SemanticModel.GetSymbolInfo(call).Symbol is not IMethodSymbol
+                { Name: "ThrowIfNull", ContainingType.Name: "ArgumentNullException" })
+                return false;
+            var argument = call.ArgumentList.Arguments.FirstOrDefault()?.Expression;
+            matches = argument != null &&
+                parameter.Equals(context.SemanticModel.GetSymbolInfo(argument).Symbol,
+                    SymbolEqualityComparer.Default);
+            return true;
+        }
+
+        if (owner is LambdaExpressionSyntax { ExpressionBody: { } expression } &&
+            IsGuard(expression, out var guarded) && guarded)
+            return;
         if (body != null)
             foreach (var statement in body.Statements)
             {
-                if (statement is not ExpressionStatementSyntax
-                    {
-                        Expression: InvocationExpressionSyntax call
-                    } ||
-                    context.SemanticModel.GetSymbolInfo(call).Symbol is not IMethodSymbol
-                    { Name: "ThrowIfNull", ContainingType.Name: "ArgumentNullException" })
+                if (statement is not ExpressionStatementSyntax invocation ||
+                    !IsGuard(invocation.Expression, out var matches))
                     break;
-                var argument = call.ArgumentList.Arguments.FirstOrDefault()?.Expression;
-                if (argument != null &&
-                    parameter.Equals(context.SemanticModel.GetSymbolInfo(argument).Symbol,
-                    SymbolEqualityComparer.Default))
+                if (matches)
                     return;
             }
         Report(context, _logging,

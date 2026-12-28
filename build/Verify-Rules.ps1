@@ -53,6 +53,18 @@ internal sealed class Unguarded
             ArgumentNullException.ThrowIfNull(log);
             log.LogInformation("Checked");
         }
+        Action<ILogger> missing = (ILogger log) => log.LogInformation("Missing");
+        Action<ILogger> anonymous = delegate(ILogger log) { log.LogInformation("Missing"); };
+        Action<ILogger> guarded = (ILogger log) =>
+        {
+            ArgumentNullException.ThrowIfNull(log);
+            log.LogInformation("Checked");
+        };
+        Action<ILogger> guard = log => ArgumentNullException.ThrowIfNull(log);
+        missing(source);
+        anonymous(source);
+        guarded(source);
+        guard(source);
         Missing(source);
         Late(source);
         Checked(source);
@@ -104,6 +116,19 @@ internal static class LeakingResponse
             object alias = response;
             return Results.Ok(alias);
         });
+        app.MapGet("/erased", (IAdministration admin) =>
+        {
+            object current = admin.Read();
+            object alias = current;
+            return alias;
+        });
+        app.MapGet("/scalar", (IAdministration admin) =>
+        {
+            object Nested() => admin.Read();
+            _ = (Func<object>)Nested;
+            object scalar = admin.Read().Revision;
+            return scalar;
+        });
         app.MapGet("/reassigned", (IAdministration admin) =>
         {
             object response = admin.Read();
@@ -154,10 +179,10 @@ internal class MisplacedConfiguration
         @{ Source = $configuration; Rule = 'SEL004'; Count = 1 }
         @{ Source = $missing; Rule = 'SEL001'; Count = 9 }
         @{ Source = $publicDocs; Rule = 'SEL001'; Count = 2 }
-        @{ Source = $logger; Rule = 'SEL003'; Count = 4; Exact = $true }
+        @{ Source = $logger; Rule = 'SEL003'; Count = 6; Exact = $true }
         @{ Source = $route; Rule = 'SEL007'; Count = 5 }
         @{ Source = $contract; Rule = 'SEL008'; Count = 4; Child = $true }
-        @{ Source = $response; Rule = 'SEL009'; Count = 7; Exact = $true; Child = $true }
+        @{ Source = $response; Rule = 'SEL009'; Count = 8; Exact = $true; Child = $true }
         @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
         @{ Source = $numbers; Rule = 'SEL005'; Count = 2; Exact = $true }
         @{ Source = 'internal interface IFirst { } internal interface ISecond { }'; Rule = 'SEL006'; Count = 1 }
