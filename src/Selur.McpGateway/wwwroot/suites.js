@@ -47,7 +47,9 @@ export function createSuites({ show, field, fields, view, dialog, request }) {
             )
               throw new Error("Keep the original name and version.");
             // Preserve duplicate properties and exact numeric tokens for validation.
-            const document = new Blob([input.value], { type: "application/json" });
+            const document = new Blob([input.value], {
+              type: "application/json",
+            });
             const saved = await request("suites", "POST", document);
             if (current) rows.splice(rows.indexOf(current), 1, saved);
             else rows.push(saved);

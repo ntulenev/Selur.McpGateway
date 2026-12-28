@@ -31,6 +31,7 @@ public static class AdminMapper
                 })],
             [.. state.Grants.Select(GrantDetails)])
         {
+            AsOf = state.AsOf,
             Revision = state.Revision,
             Budgets = [.. state.Budgets.Select(UsageResponse.From)],
             Capacity = [.. state.Capacity.Select(UsageResponse.From)],

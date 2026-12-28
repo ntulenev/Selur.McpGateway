@@ -7,7 +7,7 @@ export function createInspector(document, view) {
   panel.querySelector("button").onclick = () => panel.close();
   panel.onclose = () => content.replaceChildren();
 
-  function open(agent, bindings) {
+  function render(agent, bindings, now) {
     panel.querySelector("h2").textContent = agent;
     content.replaceChildren();
     if (!bindings.length)
@@ -19,7 +19,7 @@ export function createInspector(document, view) {
       const heading = node("h3");
       heading.append(
         node("code", assignment.project, "project"),
-        assignment.role + remaining(assignment),
+        assignment.role + remaining(assignment, now),
       );
       group.append(heading);
       if (!grants.length)
@@ -28,14 +28,27 @@ export function createInspector(document, view) {
         const entry = node("div", null, "permission");
         entry.append(
           node("code", qualified(grant)),
-          node("p", restrictions(grant) + remaining(grant), "rule-summary"),
+          node(
+            "p",
+            restrictions(grant) + remaining(grant, now),
+            "rule-summary",
+          ),
         );
         group.append(entry);
       }
       content.append(group);
     }
+  }
+  function refresh(accounts, now) {
+    if (!panel.open) return;
+    const agent = panel.querySelector("h2").textContent;
+    const account = accounts.find((item) => item.name === agent);
+    if (account) render(agent, account.bindings, now);
+  }
+  function open(agent, bindings, now) {
+    render(agent, bindings, now);
     panel.showModal();
     panel.scrollTop = 0;
   }
-  return { open, close: () => panel.close() };
+  return { open, refresh, close: () => panel.close() };
 }
