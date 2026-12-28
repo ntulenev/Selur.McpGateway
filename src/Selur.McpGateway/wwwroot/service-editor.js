@@ -136,7 +136,9 @@ export function createServiceEditor({
         fields.append(
           node(
             "p",
-            "Applying fetches the latest catalog. Changed and removed tools lose their grants.",
+            changes.some((change) => change.roles.length)
+              ? "Applying fetches the latest catalog and revokes only the grants listed above."
+              : "Applying fetches the latest catalog. No grants will be revoked.",
           ),
         );
         dialog.showModal();
