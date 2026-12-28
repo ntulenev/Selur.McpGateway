@@ -1,6 +1,6 @@
-using Selur.McpGateway.Models.Access;
-
 using System.Collections.Immutable;
+
+using Selur.McpGateway.Models.Access;
 
 namespace Selur.McpGateway.Gateway.Unit.Tests;
 
