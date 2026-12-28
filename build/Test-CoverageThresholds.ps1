@@ -7,7 +7,8 @@ function New-Layer([string]$Name, [int]$Hits) {
         $covered = [int]($number -le $Hits)
         "<line number='$number' hits='$covered' />"
     }
-    "<package name='Selur.McpGateway.$Name'><classes><class filename='$Name.cs'>" +
+    $assembly = if ($Name -eq 'Host') { 'Selur.McpGateway' } else { "Selur.McpGateway.$Name" }
+    "<package name='$assembly'><classes><class filename='$Name.cs'>" +
         "<lines>$lines</lines></class></classes></package>"
 }
 
@@ -22,23 +23,32 @@ function Assert-Rejected([xml]$Report, [xml]$Merged, [string]$Expected) {
 }
 
 $check = Join-Path $PSScriptRoot 'Assert-Coverage.ps1'
-$layers = (New-Layer Models 90) + (New-Layer Logic 85) + (New-Layer Transport 80)
-$unit = [xml]"<coverage><packages>$layers</packages></coverage>"
-$others = "<package name='Selur.McpGateway'/><package name='Selur.McpGateway.Persistence'/>" +
-    "<package name='Selur.McpGateway.Abstractions'/>"
-$full = [xml]("<coverage branches-covered='85' branches-valid='100'>" +
-    "<packages>$layers$others</packages></coverage>")
+$common = (New-Layer Abstractions 100) + (New-Layer Models 98) + (New-Layer Logic 98) +
+    (New-Layer Transport 95) + (New-Layer Host 85)
+$unit = [xml]"<coverage><packages>$common$(New-Layer Persistence 20)</packages></coverage>"
+$full = [xml]("<coverage branches-covered='87' branches-valid='100'>" +
+    "<packages>$common$(New-Layer Persistence 95)</packages></coverage>")
 $null = & $check -Unit $unit -Combined $full
-foreach ($layer in 'Models', 'Logic', 'Transport') {
+foreach ($layer in 'Abstractions', 'Models', 'Logic', 'Transport', 'Persistence', 'Host') {
     $below = $unit.Clone()
-    $below.SelectSingleNode("//package[@name='Selur.McpGateway.$layer']//line").hits = '0'
-    Assert-Rejected $below $full "Coverage failed. $layer"
+    $below.SelectSingleNode("//class[@filename='$layer.cs']//line").hits = '0'
+    Assert-Rejected $below $full "Coverage failed. $layer unit lines"
 }
 $below = $full.Clone()
-$below.coverage.'branches-covered' = '84'
+$below.SelectSingleNode("//class[@filename='Persistence.cs']//line").hits = '0'
+Assert-Rejected $unit $below 'Coverage failed. Persistence combined lines'
+$below = $full.Clone()
+$below.coverage.'branches-covered' = '86'
 Assert-Rejected $unit $below 'Coverage failed. Combined branches'
 $below.coverage.'branches-valid' = '0'
 Assert-Rejected $unit $below 'invalid coverage counts'
-Assert-Rejected $unit $unit 'Expected one coverage entry'
+$empty = $unit.Clone()
+$empty.SelectSingleNode("//class[@filename='Host.cs']/lines").RemoveAll()
+Assert-Rejected $empty $full 'invalid coverage counts'
+$duplicate = $unit.Clone()
+$package = $duplicate.SelectSingleNode("//package[@name='Selur.McpGateway']")
+$null = $package.ParentNode.AppendChild($package.Clone())
+Assert-Rejected $duplicate $full 'Expected one coverage entry'
+Assert-Rejected $unit ([xml]'<coverage/>') 'Expected one coverage entry'
 Assert-Rejected ([xml]'<coverage/>') $full 'Expected one coverage entry'
 Write-Output 'All coverage threshold checks passed.'

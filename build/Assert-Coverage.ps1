@@ -23,9 +23,7 @@ function Get-AssemblyReport([xml]$Report, [string]$Name) {
     return $packages[0]
 }
 
-$thresholds = [ordered]@{ Models = 90; Logic = 85; Transport = 80 }
-foreach ($layer in $thresholds.Keys) {
-    $package = Get-AssemblyReport $Unit "Selur.McpGateway.$layer"
+function Assert-Lines([string]$Metric, [System.Xml.XmlElement]$Package, [int]$Minimum) {
     # Count source lines once, even when several methods share one sequence point.
     $lines = @{}
     foreach ($class in $package.SelectNodes('classes/class')) {
@@ -35,12 +33,23 @@ foreach ($layer in $thresholds.Keys) {
         }
     }
     $covered = @($lines.Values | Where-Object { $_ }).Count
-    Assert-Rate "$layer unit lines" $covered $lines.Count $thresholds[$layer]
+    Assert-Rate $Metric $covered $lines.Count $Minimum
 }
 
-foreach ($assembly in 'Selur.McpGateway', 'Selur.McpGateway.Abstractions',
-    'Selur.McpGateway.Models', 'Selur.McpGateway.Logic',
-    'Selur.McpGateway.Transport', 'Selur.McpGateway.Persistence') {
-    $null = Get-AssemblyReport $Combined $assembly
+$thresholds = [ordered]@{
+    Abstractions = 100
+    Models = 98
+    Logic = 98
+    Transport = 95
+    Persistence = 20
+    Host = 85
 }
-Assert-Rate 'Combined branches' $Combined.coverage.'branches-covered' $Combined.coverage.'branches-valid' 85
+foreach ($layer in $thresholds.Keys) {
+    $assembly = if ($layer -eq 'Host') { 'Selur.McpGateway' } else { "Selur.McpGateway.$layer" }
+    Assert-Lines "$layer unit lines" (Get-AssemblyReport $Unit $assembly) $thresholds[$layer]
+    $merged = Get-AssemblyReport $Combined $assembly
+    if ($layer -eq 'Persistence') {
+        Assert-Lines 'Persistence combined lines' $merged 95
+    }
+}
+Assert-Rate 'Combined branches' $Combined.coverage.'branches-covered' $Combined.coverage.'branches-valid' 87
