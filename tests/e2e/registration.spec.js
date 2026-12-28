@@ -1,6 +1,8 @@
 import { expect } from "@playwright/test";
 import { test } from "./operator-fixture.js";
 
+test.describe.configure({ timeout: 75000 });
+
 const headers = () => ({
   Authorization: "Bearer " + process.env.SELUR_TEST_TOKEN,
 });
@@ -17,7 +19,9 @@ for (const agent of [true, false]) {
       await signIn();
       if (!agent) await nav("Services");
       await click("Manage");
-      await page.getByLabel(name + " action").selectOption("Remove");
+      await page
+        .getByLabel(agent ? "Account action" : "Service action")
+        .selectOption("Remove");
       const path = agent ? "/api/agents/dev" : "/api/services/jira";
       expect(
         (await request.delete(path, { headers: headers() })).status(),
@@ -37,6 +41,20 @@ for (const agent of [true, false]) {
       expect(after.revision).toBe(before.revision);
       expect(after.assignments).toEqual(before.assignments);
       expect(after.grants).toEqual(before.grants);
+      await click("Cancel");
+      await click("Refresh");
+      await expect(page.getByText("Refreshed.", { exact: true })).toBeVisible();
+      await click("Manage");
+      await page
+        .getByLabel(agent ? "Account action" : "Service action")
+        .selectOption("Remove");
+      const confirmed = page.waitForResponse(
+        "**" + path + "?revision=" + before.revision,
+      );
+      await page.locator("#submit").click();
+      expect((await confirmed).status()).toBe(204);
+      const current = await read();
+      expect(agent ? current.agents : current.services).toHaveLength(0);
     },
   );
 }
