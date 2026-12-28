@@ -66,7 +66,7 @@ OpenAPI pilot stops.
   constrained evidence reference, actor and timestamp. Preserve the original outcome. Keep unresolved
   records through retention. Recording a finding never calls a tool or restores a consumed approval.
 
-**Release check** · Extend the [interruption test](../src/Gateway.Tests/AuditTests.cs). Stop after a
+**Release check** · Extend the [interruption test](../src/Gateway.Integration.Tests/AuditTests.cs). Stop after a
 synthetic service commits a change, restart Selur, record the finding and restart again. Verify one
 remote change, the original event and the finding. Reject a read-only operator's attempt to resolve it.
 

@@ -132,8 +132,8 @@ records measurements from both upgrade paths.
       browser workflows and a clean publish pass on Windows and Ubuntu.
 - [x] [Client checks](pilot.md#client-matrix) cover discovery, permitted calls and revocation. Integration tests
       verify zero downstream requests for hidden tools, wrong projects, expired grants and unapproved operations.
-- [x] Code review and regression tests cover [credential isolation](../src/Gateway.Tests/CredentialTests.cs),
-      [audit records](../src/Gateway.Tests/AuditTests.cs) and [approval consumption](../src/Gateway.Tests/ApprovalTests.cs).
+- [x] Code review and regression tests cover [credential isolation](../src/Gateway.Integration.Tests/CredentialTests.cs),
+      [audit records](../src/Gateway.Integration.Tests/AuditTests.cs) and [approval consumption](../src/Gateway.Integration.Tests/ApprovalTests.cs).
       No known access bypass, credential disclosure, data loss or duplicate dispatch issue remains open.
 - [x] The [restore drill](recovery.md) and pilot verify a second installation, authenticated reads and rollback
       using the original backup and binary.

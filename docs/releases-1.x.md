@@ -133,17 +133,17 @@ measured 35.41 ms p95 with zero errors and no extra calls. These are local obser
 Use your own workload to size a deployment. The [client matrix](pilot.md#client-matrix) also checked
 Codex app-server and Selkie inspector discovery, execution and denial after revocation.
 
-Run `dotnet test src/Gateway.Tests -c Release --filter Category=Measurement --logger "console;verbosity=detailed"`
-to repeat the [latency tests](../src/Gateway.Tests/LatencyTests.cs). The MCP overhead is the p95
+Run `dotnet test src/Gateway.Integration.Tests -c Release --filter Category=Measurement --logger "console;verbosity=detailed"`
+to repeat the [latency tests](../src/Gateway.Integration.Tests/LatencyTests.cs). The MCP overhead is the p95
 of 200 paired differences after 20 warm-ups. On 1.5.0, separate loopback REST runs measured
 12.673 ms p95 for a summary and 11.818 ms p95 for an approved transition. Each used 50 serial
 dispatches after five warm-ups. Transition timing excludes the initial review request and decision.
 Each approved call produced one distinct effect at the synthetic destination.
 
-The [notification tests](../src/Gateway.Tests/NotificationTests.cs) disconnected a local HTTP receiver,
+The [notification tests](../src/Gateway.Integration.Tests/NotificationTests.cs) disconnected a local HTTP receiver,
 continued an independent read, restarted the gateway and checked the same ID on redelivery.
 They also checked stale review rejection, destination isolation, payload fields and the retry ceiling.
-The [transition test](../src/Gateway.Tests/TransitionTests.cs) raced two retries against one approval
+The [transition test](../src/Gateway.Integration.Tests/TransitionTests.cs) raced two retries against one approval
 and checked a lost response after restart. Verify real destination behavior before enabling these pilots.
 
 ## 1.6.0 · Access decisions
