@@ -149,7 +149,7 @@ export function createPolicyEditor({
         area.append(
           node(
             "p",
-            "Enable each permitted field. Enter exact values as a JSON list of strings.",
+            "Enable each permitted field. Exact values are available for strings only.",
           ),
         );
       rules = names.map((name) => {
@@ -169,6 +169,7 @@ export function createPolicyEditor({
           checked,
           current,
           item.mandatoryReview,
+          item.constraints?.find((field) => field.name === name),
         );
       });
     };

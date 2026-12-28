@@ -44,4 +44,9 @@ public sealed record ToolResponse(
     /// Gets whether disabling human review is prohibited.
     /// </summary>
     public bool MandatoryReview { get; init; }
+
+    /// <summary>
+    /// Gets the input constraints used to edit exact grant values.
+    /// </summary>
+    public FieldConstraintResponse[] Constraints { get; init; } = [];
 }

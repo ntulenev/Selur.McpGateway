@@ -20,6 +20,30 @@ public sealed class Grant
     /// The allowed fields other than project.
     /// </param>
     public Grant(RoleId role, ToolDefinition tool, IEnumerable<ParameterRule> rules)
+        : this(role, tool, rules, fromStorage: false)
+    {
+    }
+
+    /// <summary>
+    /// Restores existing restrictions without turning impossible values into access.
+    /// </summary>
+    /// <param name="role">
+    /// The role receiving access.
+    /// </param>
+    /// <param name="tool">
+    /// The approved definition.
+    /// </param>
+    /// <param name="rules">
+    /// The exact rules for this grant.
+    /// </param>
+    /// <param name="fromStorage">
+    /// Whether the rules were previously persisted.
+    /// </param>
+    internal Grant(
+        RoleId role,
+        ToolDefinition tool,
+        IEnumerable<ParameterRule> rules,
+        bool fromStorage)
     {
         ArgumentNullException.ThrowIfNull(role);
         ArgumentNullException.ThrowIfNull(tool);
@@ -30,9 +54,7 @@ public sealed class Grant
 
         if (tool.MandatoryReview &&
             (!tool.Review || Rules.Length != 1 || Rules[0].Name.Value != "status" ||
-            Rules[0].Values.IsDefaultOrEmpty || Rules[0].Values.Any(value =>
-                !ScalarSchema.Allows(tool.Schema,
-                    new(new("status"), value, TypeCode.String)))))
+            Rules[0].Values.IsDefaultOrEmpty))
         {
             throw new ArgumentException("Choose explicit permitted target statuses.");
         }
@@ -46,7 +68,39 @@ public sealed class Grant
             throw new ArgumentException("Check the required and permitted fields.",
                 nameof(rules));
         }
+
+        if (Rules.Any(rule => !rule.Values.IsEmpty))
+        {
+            if (!tool.Supported)
+            {
+                if (!fromStorage)
+                    throw new ArgumentException("Unsupported tool schema.", nameof(tool));
+                Incompatible = true;
+                return;
+            }
+            using var schema = System.Text.Json.JsonDocument.Parse(tool.Schema);
+            foreach (var rule in Rules.Where(rule => !rule.Values.IsEmpty))
+            {
+                bool Allowed(string value) => ScalarSchema.Allows(schema.RootElement,
+                    new(rule.Name, value, TypeCode.String));
+                if (!fromStorage || tool.MandatoryReview)
+                {
+                    if (!rule.Values.All(Allowed))
+                        throw new ArgumentException(
+                            "Exact strings must match the field schema.", nameof(rules));
+                }
+                else if (tool.Required.Contains(rule.Name) && !rule.Values.Any(Allowed))
+                {
+                    Incompatible = true;
+                }
+            }
+        }
     }
+
+    /// <summary>
+    /// Gets whether a stored restriction makes a required argument impossible.
+    /// </summary>
+    public bool Incompatible { get; }
 
     /// <summary>
     /// Gets the role that may use this grant.
@@ -72,7 +126,8 @@ public sealed class Grant
     public bool VisibleTo(Assignment assignment)
     {
         ArgumentNullException.ThrowIfNull(assignment);
-        return assignment.Role == Role && Tool.Scoped != (assignment.Project == _global);
+        return !Incompatible && assignment.Role == Role &&
+            Tool.Scoped != (assignment.Project == _global);
     }
 
     /// <summary>

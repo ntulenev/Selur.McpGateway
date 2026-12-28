@@ -86,7 +86,8 @@ internal static class SnapshotReader
             var id = new ToolId(new((string)r["source"]), new((string)r["tool"]));
             var rules = JsonSerializer.Deserialize<StoredRule[]>((string)r["rules"])!;
             return new Grant(new((string)r["role"]), definitions[id],
-                rules.Select(p => ParameterRule.Restore(new(p.Name), [.. p.Values])))
+                rules.Select(p => ParameterRule.Restore(new(p.Name), [.. p.Values])),
+                fromStorage: true)
             {
                 Expires = Expiry(r),
                 Version = r["version"] is string version

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Selur.McpGateway.Transport.Contracts;
 
 /// <summary>
@@ -29,7 +31,13 @@ public sealed record PolicyContract(
     /// <summary>
     /// Gets the optional precondition for direct policy changes.
     /// </summary>
-    [System.Text.Json.Serialization.JsonIgnore(
-        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [JsonIgnore(
+        Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PolicyConditionRequest? Condition { get; init; }
+
+    /// <summary>
+    /// Flags an existing grant whose required field has no matching value.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Incompatible { get; init; }
 }

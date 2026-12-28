@@ -88,7 +88,21 @@ internal static class ScalarSchema
     internal static bool Allows(string schema, Argument value)
     {
         using var document = JsonDocument.Parse(schema);
-        if (!document.RootElement.TryGetProperty("properties", out var fields) ||
+        return Allows(document.RootElement, value);
+    }
+
+    /// <summary>
+    /// Checks one scalar against an already parsed supported schema.
+    /// </summary>
+    /// <param name="schema">
+    /// The root of the input schema.
+    /// </param>
+    /// <param name="value">
+    /// The proposed scalar.
+    /// </param>
+    internal static bool Allows(JsonElement schema, Argument value)
+    {
+        if (!schema.TryGetProperty("properties", out var fields) ||
             !fields.TryGetProperty(value.Name.Value, out var field))
         {
             return false;

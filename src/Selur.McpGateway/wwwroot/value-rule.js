@@ -23,6 +23,7 @@ export function createValueRule(
   checked,
   current,
   mandatory,
+  constraint,
 ) {
   const box = node("div");
   const any = node("input");
@@ -33,6 +34,52 @@ export function createValueRule(
     label.append(any, "Allow any scalar for " + name);
     box.append(label);
   }
+  if (constraint && constraint.type !== "string") {
+    box.append(
+      node(
+        "small",
+        name +
+          " uses the " +
+          constraint.type +
+          " type" +
+          ". Only values allowed by the tool schema can be used. Exact string lists do not apply.",
+      ),
+    );
+    if (current?.values.length)
+      box.append(
+        node(
+          "p",
+          "Stored restriction " +
+            JSON.stringify(current.values) +
+            " cannot match. Select Allow any scalar to change this grant.",
+          "error",
+        ),
+      );
+    const update = () => {
+      box.hidden = !checked.checked;
+      any.required = checked.checked;
+    };
+    checked.onchange = update;
+    update();
+    area.append(box);
+    return {
+      name,
+      checked,
+      values: () => {
+        if (!any.checked)
+          throw new Error("Confirm Allow any scalar for " + name + ".");
+        return [];
+      },
+    };
+  }
+  const limits = [];
+  if (constraint?.choices)
+    limits.push("Allowed strings " + JSON.stringify(constraint.choices));
+  if (constraint?.minimumLength != null)
+    limits.push("Minimum length " + constraint.minimumLength);
+  if (constraint?.maximumLength != null)
+    limits.push("Maximum length " + constraint.maximumLength);
+  if (limits.length) box.append(node("small", limits.join(" · ")));
   const input = node("textarea");
   input.rows = 2;
   input.placeholder = '["Open", "Done"]';
@@ -51,6 +98,21 @@ export function createValueRule(
   return {
     name,
     checked,
-    values: () => (any.checked ? [] : exactValues(input.value)),
+    values: () => {
+      if (any.checked) return [];
+      const values = exactValues(input.value);
+      for (const value of values) {
+        const length = [...value].length;
+        if (
+          (constraint?.choices && !constraint.choices.includes(value)) ||
+          (constraint?.minimumLength != null &&
+            length < constraint.minimumLength) ||
+          (constraint?.maximumLength != null &&
+            length > constraint.maximumLength)
+        )
+          throw new Error("Check the allowed values for " + name + ".");
+      }
+      return values;
+    },
   };
 }

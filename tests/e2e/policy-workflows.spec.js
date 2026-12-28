@@ -682,3 +682,40 @@ test("New suite cannot replace an existing required suite", async ({
   await expect(input).toHaveValue(replacement);
   expect(requests).toEqual(["GET"]);
 });
+
+test("schema-aware grants require an explicit choice for numeric fields", async ({
+  page,
+  request,
+}) => {
+  const call = api(request);
+  const source = "numbers";
+  await connect(call, source, {
+    count: { type: "integer" },
+    status: { type: "string", enum: ["Done", "Open"] },
+  });
+  await openAccess(page);
+  await click(page, "+ Grant tool");
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .locator("select[name=qualified]")
+    .selectOption("numbers__transition");
+  await dialog.locator("input[name=role]").fill("numeric");
+  await dialog.getByLabel("count", { exact: true }).check();
+  await expect(dialog.getByLabel("Allowed values for count")).toHaveCount(0);
+  const any = dialog.getByLabel("Allow any scalar for count");
+  await expect(any).not.toBeChecked();
+  await expect(dialog).toContainText("integer");
+  await expect(dialog).toContainText('["Done","Open"]');
+  const status = dialog.getByLabel("Allowed values for status");
+  await status.fill('["Other"]');
+  await click(page, "Save grant");
+  await expect(any).toBeFocused();
+  await any.check();
+  await click(page, "Save grant");
+  await expect(dialog).toContainText("Check the allowed values for status");
+  await status.fill('["Done"]');
+  await click(page, "Save grant");
+  await expect(dialog).toBeHidden();
+  const saved = (await call("state")).grants.find((g) => g.source === source);
+  expect(saved.rules.find((r) => r.name === "count").values).toEqual([]);
+});
