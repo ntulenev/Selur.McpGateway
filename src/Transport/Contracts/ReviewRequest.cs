@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Selur.McpGateway.Transport.Contracts;
 
 /// <summary>
@@ -15,7 +17,7 @@ namespace Selur.McpGateway.Transport.Contracts;
 public sealed record ReviewRequest(
     string Source,
     string Tool,
-    bool Review)
+    [property: JsonRequired] bool Review)
 {
     /// <summary>
     /// Gets the permitted structured fields, empty to allow text.
@@ -25,7 +27,7 @@ public sealed record ReviewRequest(
     /// <summary>
     /// Gets the optional precondition for direct policy changes.
     /// </summary>
-    [System.Text.Json.Serialization.JsonIgnore(
-        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [JsonIgnore(
+        Condition = JsonIgnoreCondition.WhenWritingNull)]
     public PolicyConditionRequest? Condition { get; init; }
 }

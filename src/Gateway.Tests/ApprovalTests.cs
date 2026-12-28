@@ -104,4 +104,42 @@ public sealed class ApprovalTests
         Assert.Equal("Access denied.", await GatewayTests.ReadAsync(first, "jira"));
         Assert.Equal(before, jira.Requests);
     }
+
+    [Fact]
+    public async Task MissingDecisionsLeaveControlsAndPendingReviewsIntactAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var token = await host.RegisterAsync(jira);
+        using var admin = host.Client(host.OperatorToken);
+        const string controls = "/api/review";
+        var update = new { source = "jira", tool = "read", projection = new[] { "title" } };
+        (await admin.PostAsJsonAsync(controls, new { update.source, update.tool, review = true }))
+            .EnsureSuccessStatusCode();
+        var revision = host.Admin.Read().Revision;
+        await using var client = await GatewayTests.ClientAsync(host.Endpoint, token);
+        Assert.Contains("Approval required", await GatewayTests.ReadAsync(client, "jira"));
+        var approval = Assert.Single(host.Reviews.Waiting(false));
+        var url = $"/api/approvals/{approval.Id.Value:N}";
+
+        using var incomplete = await admin.PostAsJsonAsync(controls, update);
+        Assert.Equal(HttpStatusCode.BadRequest, incomplete.StatusCode);
+        var state = host.Admin.Read();
+        Assert.Equal(revision, state.Revision);
+        var tool = state.Tools.Single(t => t.Id.Qualified == "jira__read");
+        Assert.True(tool.Review);
+        Assert.Empty(tool.Projection);
+        using var missing = await admin.PostAsJsonAsync(url, new { reason = "Verified" });
+        Assert.Equal(HttpStatusCode.BadRequest, missing.StatusCode);
+        Assert.Equal(approval.Id, Assert.Single(host.Reviews.Waiting(false)).Id);
+
+        (await admin.PostAsJsonAsync(url, new { approve = false, reason = "Outside scope" }))
+            .EnsureSuccessStatusCode();
+        Assert.Equal("Rejected", Assert.Single(host.Reviews.Approvals()).Status);
+        (await admin.PostAsJsonAsync(controls, new { update.source, update.tool, review = false }))
+            .EnsureSuccessStatusCode();
+        Assert.False(host.Admin.Read().Tools.Single(t => t.Id.Qualified == "jira__read").Review);
+    }
 }
