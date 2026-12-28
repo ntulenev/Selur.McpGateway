@@ -171,6 +171,7 @@ public sealed class AccountStore : IAccountStore
     {
         ArgumentNullException.ThrowIfNull(agent);
         _writer.SetLimit("Agent budget", agent.Value, limit,
+            "SELECT budget FROM agents WHERE id=$p0",
             "UPDATE agents SET budget=$p0 WHERE id=$p1", revision);
     }
 

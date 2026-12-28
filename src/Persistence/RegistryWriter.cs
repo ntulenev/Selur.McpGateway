@@ -48,6 +48,22 @@ public sealed class RegistryWriter : IRegistryWriter
         DirectPolicyWrite? direct = null)
     {
         ArgumentNullException.ThrowIfNull(change);
+        return Commit(action, target, tx =>
+        {
+            change(tx);
+            return true;
+        }, review, edits, proposal, direct);
+    }
+
+    private long Commit(
+        string action,
+        string target,
+        Func<SqliteTransaction, bool> apply,
+        ReviewEvidence? review = null,
+        ImmutableArray<PolicyEdit> edits = default,
+        ProposalReference? proposal = null,
+        DirectPolicyWrite? direct = null)
+    {
         using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
@@ -57,7 +73,8 @@ public sealed class RegistryWriter : IRegistryWriter
                 SnapshotReader.Workspace(tx, _clock.GetUtcNow());
             if (direct != null && !direct.RequiresWrite(before!, edits.Single()))
                 return before!.Directory.Revision;
-            change(tx);
+            if (!apply(tx))
+                return tx.Revision();
             if (!edits.IsDefaultOrEmpty)
             {
                 var now = _clock.GetUtcNow();
@@ -99,17 +116,21 @@ public sealed class RegistryWriter : IRegistryWriter
         string action,
         string id,
         int limit,
+        string readLimit,
         string sql,
         long? revision = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(limit);
-        Write(action, id, tx =>
+        Commit(action, id, tx =>
         {
             tx.RequireRevision(revision);
-            if (tx.Execute(sql, limit, id) == 0)
-            {
+            var current = tx.Query(readLimit, row => (int?)row.GetInt32(0), id)
+                .SingleOrDefault() ?? throw new ConflictException("Unknown target.");
+            if (current == limit)
+                return false;
+            if (tx.Execute(sql, limit, id) != 1)
                 throw new ConflictException("Unknown target.");
-            }
+            return true;
         });
     }
 

@@ -170,6 +170,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     {
         ArgumentNullException.ThrowIfNull(source);
         _writer.SetLimit("Service capacity", source.Value, limit,
+            "SELECT capacity FROM services WHERE id=$p0",
             "UPDATE services SET capacity=$p0 WHERE id=$p1", revision);
     }
 
