@@ -87,3 +87,81 @@ test("rejected previews retain duplicate arguments and clear the previous result
   }
   expect(calls).toHaveLength(0);
 });
+
+for (const draft of [false, true]) {
+  test(
+    "changes to a " +
+      (draft ? "draft" : "live") +
+      " sample discard old results and errors",
+    async ({ operator }) => {
+      const { page, click, request, calls } = operator;
+      const headers = {
+        Authorization: "Bearer " + process.env.SELUR_TEST_TOKEN,
+      };
+      const extra = await request.post("/api/services", {
+        headers,
+        data: {
+          source: "zeta",
+          key: operator.key,
+          endpoint: operator.endpoint,
+        },
+      });
+      expect(extra.ok()).toBeTruthy();
+      const second = await request.post("/api/agents", {
+        headers,
+        data: { agent: "second" },
+      });
+      expect(second.ok()).toBeTruthy();
+      await openPolicy(operator);
+      if (draft) await changeApproval(operator, "Required");
+      else await click("Test access");
+      const dialog = page.getByRole("dialog");
+      const input = dialog.getByLabel("Arguments (JSON)");
+      const action = draft ? "Check access" : "Check policy";
+      const output = dialog.getByRole("status");
+      await dialog.getByLabel("Agent").selectOption("dev");
+      await dialog.getByLabel("Tool").selectOption("jira__transition");
+      const error = dialog.locator(".error");
+      const path = draft ? "**/api/drafts/*/test" : "**/api/preview";
+      const denied = args.replace("CORE", "OTHER");
+      for (const text of [args, '{"project":"CORE","project":"OTHER"}']) {
+        let release;
+        const pending = new Promise((resolve) => (release = resolve));
+        await page.route(
+          path,
+          async (route) => {
+            const response = await route.fetch();
+            await pending;
+            await route.fulfill({ response });
+          },
+          { times: 1 },
+        );
+        await input.fill(text);
+        const sent = page.waitForRequest(path);
+        await click(action);
+        await sent;
+        await input.fill(denied);
+        release();
+        await expect(
+          dialog.getByRole("button", { name: action }),
+        ).toBeEnabled();
+        await expect(output).toBeEmpty();
+        await expect(error).toBeEmpty();
+      }
+      await click(action);
+      await expect(output).toContainText("Project mismatch");
+      await input.fill(args);
+      await expect(output).toBeEmpty();
+      await click(action);
+      await expect(output).toContainText("Allow");
+      await dialog.getByLabel("Agent").selectOption("second");
+      await expect(output).toBeEmpty();
+      await input.fill("[]");
+      await click(action);
+      await expect(error).toContainText("JSON object");
+      await dialog.getByLabel("Tool").selectOption("zeta__transition");
+      await expect(error).toBeEmpty();
+      expect(calls).toHaveLength(0);
+    },
+  );
+}
