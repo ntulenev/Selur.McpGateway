@@ -19,6 +19,7 @@ export function createEditor(
   copy,
   fetchData,
   releaseToken,
+  refreshAccounts,
 ) {
   const { node } = view;
   const dialog = document.querySelector("#changes");
@@ -47,7 +48,9 @@ export function createEditor(
     const ticket = generation;
     protectingToken = true;
     try {
-      return await send(path, data);
+      const result = await request(path, "POST", data);
+      refreshAccounts();
+      return result;
     } catch (problem) {
       if (ticket === generation) endProtection();
       throw problem;
