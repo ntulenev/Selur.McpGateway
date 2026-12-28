@@ -11,7 +11,7 @@ Selur runs as a single ASP.NET Core process. Kestrel serves the operator console
 | Transport | Administration contracts, MCP wire conversion and downstream SDK client | Abstractions, Models |
 | Selur.McpGateway | Authentication, options validation, DI composition, routes, static browser modules | All runtime projects |
 | Analyzers | Error-level source rules for the compiler and IDE | Roslyn only |
-| Gateway.Unit.Tests | Domain rules, application orchestration and transport contracts | Logic and Transport, with in-memory dependencies |
+| Gateway.Unit.Tests | Domain rules, application behavior, wire contracts, storage boundaries, host registration and request handlers | All six runtime assemblies, with in-memory dependencies |
 | Gateway.Integration.Tests | Storage, loopback HTTP, restart and latency checks | Gateway host and runtime projects |
 
 ## Backoffice modules
