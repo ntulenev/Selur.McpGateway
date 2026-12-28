@@ -126,7 +126,10 @@ interruption can cause duplicate delivery with the same event ID. See the
 
 The response check follows type arguments, arrays and anonymous object members. For local
 `object` and `Delegate` variables initialized in a block, it follows the initializer when
-data flow shows no subsequent write in that block. Reassigned variables, values erased
+data flow shows no subsequent write in that block. The check follows the returned
+values of synchronous and async mapped lambdas, including conditional, switch and
+null-coalescing expressions. Reading a model in the condition alone is safe.
+Reassigned variables, values erased
 across method boundaries and custom untyped result implementations still need review. JSON compatibility tests cover the access report, usage, metrics and policy
 identifiers.
 
@@ -152,6 +155,29 @@ expiry is a change. Staged publication continues to use its own revision checks.
 Control history records the effective field list from the REST binding or MCP
 projection at the time of the change. Only an explicit `trustedText: true` records
 trusted text. An old empty projection without that marker is inconclusive.
+
+## Registration changes
+
+When managing an agent or service, keep the `revision` from the directory you
+displayed. The backoffice includes it as a query parameter, for example
+`DELETE /api/agents/atlas?revision=42`. The following operations accept it.
+
+| Target | Operations |
+| --- | --- |
+| `/api/agents/{agent}` | DELETE the agent or POST to `/suspension/{suspended}`, `/budget/{limit}`, `/rotate` or `/handover` under that path |
+| `/api/services/{source}` | DELETE the service or POST to `/suspension/{disabled}`, `/capacity/{limit}` or `/monitor/{minutes}` under that path |
+| `/api/refresh` | POST a service refresh with the replacement credential |
+
+The writer checks the revision in the same transaction as the change. Refresh
+also checks it before discovery. Finishing or cancelling a handover identifies
+the current credential in the path. Operator accounts have a separate lifecycle.
+Use the opaque `registration` returned by `GET /api/operators` when calling
+`DELETE /api/operators/{name}?registration={registration}`.
+
+These query parameters are optional for existing clients. Omitting them leaves
+the operation vulnerable to changes made under the same name. On HTTP 409, load
+the current record and ask for confirmation again. Removing a missing agent or
+service also returns HTTP 409 and leaves the revision and history unchanged.
 
 ## Releases
 

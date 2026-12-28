@@ -65,7 +65,7 @@ Open `/` and sign in with the operator token. The examples below use synthetic d
 | --- | --- |
 | [![Effective access for release-bot in APP and CORE](docs/backoffice/effective-access.png)](docs/backoffice/effective-access.png) | **Effective access** shows which tools each role grants in each project and which argument values are allowed. For example, `release-bot` can change issue status in `APP` but can only read issues in `CORE`. [View the mobile layout](docs/backoffice/mobile-preview.png). |
 | [![Connected services and tool catalog with a closed publishing tool](docs/backoffice/services.png)](docs/backoffice/services.png) | **Services** lets you connect MCP servers, refresh their catalogs and rotate service keys. **Monitor** schedules optional comparisons. **Rediscover** shows affected roles and policy tests and checks the catalog again before applying changes. Administrators can [import an OpenAPI operation](#import-an-openapi-operation) and preview affected grants. Filter by source or search descriptions and roles. A tool marked **Closed** has no grants. Select **Grant access** to approve it for a role. |
-| [![Development assignments and grants with permitted input values](docs/backoffice/access.png)](docs/backoffice/access.png) | **Access** lets you assign or revoke roles and edit or remove tool grants. Filter by role to review affected agents alongside their permissions. Save synthetic examples under **Policy tests**. Use **Review access** to inspect observed use and stage withdrawals or earlier expiry. **Stage changes** compares drafts against live policy. Required tests apply to drafts and reversals. Immediate edits check the revision you opened. If another operator changed the policy, compare your unsaved inputs with the latest settings before reopening the editor. |
+| [![Development assignments and grants with permitted input values](docs/backoffice/access.png)](docs/backoffice/access.png) | **Access** lets you assign or revoke roles and edit or remove tool grants. Filter by role to review affected agents alongside their permissions. Save synthetic examples under **Policy tests**. Use **Review access** to inspect observed use and stage withdrawals or earlier expiry. **Stage changes** compares drafts against live policy. Test a sample to see whether each policy allows the call, denies it or requires review. Required tests apply to drafts and reversals. Immediate edits check the revision you opened. If another operator changed the policy, compare your unsaved inputs with the latest settings before reopening the editor. |
 | [![Peer review of a submitted permission](docs/backoffice/change-requests.png)](docs/backoffice/change-requests.png) | **Change requests** shows the submitted edits, affected projects, policy tests and approval deadline. Review the live comparison before publishing. |
 | [![Inspecting a broadened grant](docs/backoffice/role-comparison.png)](docs/backoffice/role-comparison.png) | **Role comparison** shows what changed since a role was pinned. Select individual corrections or record an exception with a review deadline. |
 | [![Standing access with dispatch counts and coverage](docs/backoffice/standing-access.png)](docs/backoffice/standing-access.png) | **Review access** shows which assignment and grant versions authorized calls, when they were last used and where history is incomplete. Filter by agent, role, project or tool. Selected rows remain visible as you refine the search. |
@@ -370,7 +370,7 @@ This release supports a single self-hosted instance, manually provisioned bearer
 
 See the [1.x release notes](docs/releases-1.x.md) for upgrade steps, limitations and pilot results,
 including the [standalone pilot in 1.15.1](docs/releases-1.x.md#1151--standalone-agent-pilot)
-and the [1.15.2 through 1.15.9 fixes](docs/releases-1.x.md#1152--grant-editing-and-write-reconciliation).
+and the [1.15.2 through 1.15.10 fixes](docs/releases-1.x.md#1152--grant-editing-and-write-reconciliation).
 When upgrading, replace the entire published folder so the backoffice loads all browser modules.
 Check the version in the sidebar or request `/version`.
 
@@ -402,7 +402,7 @@ dotnet format src/Selur.McpGateway.slnx --verify-no-changes --no-restore
 ./build/Verify-Rules.ps1
 ./build/Test-Clean.ps1
 npm ci
-./build/Test-Pilot.ps1 -FromVersion v1.15.8
+./build/Test-Pilot.ps1 -FromVersion v1.15.9
 ./demo/Start-Demo.ps1
 npm test
 npx playwright install chromium
