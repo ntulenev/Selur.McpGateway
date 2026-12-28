@@ -537,3 +537,10 @@ namespaces. Regression coverage includes the previous storage representations.
 - Windows and Linux CI enforce [unit line minimums per assembly](../README.md#test-coverage), combined persistence line coverage and combined branch coverage. The unit report now includes the host and persistence. Compare individual assembly rates when reviewing older reports.
 - Host registration can be exercised independently of startup. SQL execution, migrations, live HTTP and recovery remain integration tests.
 - No database migration or configuration changes are required from 1.15.17. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
+
+## 1.15.19 · Persistence and host coverage
+
+- Isolated store tests cover transaction decisions, credential handovers, audit evidence, catalog changes, policy publication and approval queues. A SQLite integration test verifies rollback of both the mutation and its journal entry.
+- Host tests exercise MCP identity and cancellation, Backoffice mutations and background worker recovery with controlled timers.
+- CI raises the [line coverage minimums](../README.md#test-coverage) for Persistence and Host and checks unit branch coverage independently of the combined report.
+- No database migration or configuration changes are required from 1.15.18. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).

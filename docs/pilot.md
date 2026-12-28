@@ -90,7 +90,7 @@ to check the upgrade from the previous patch.
 
 ```powershell
 ./demo/Start-Demo.ps1
-./build/Test-Pilot.ps1 -FromVersion v1.15.17
+./build/Test-Pilot.ps1 -FromVersion v1.15.18
 dotnet test src/Gateway.Integration.Tests -c Release --filter Category=Measurement --logger "console;verbosity=detailed"
 ```
 
