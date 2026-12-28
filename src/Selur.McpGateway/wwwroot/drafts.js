@@ -223,20 +223,20 @@ export function createDrafts({
       if (state.agents.length && state.tools.length) {
         const sample = () => {
           show("Test both policies", "Check access", async (data) => {
+            output.textContent = "";
             const result = await request(
               "drafts/" + draft.id + "/test",
               "POST",
               { ...data, arguments: parsePolicyJson(data.arguments) },
             );
-            const effect = (value) => (value ? "Allowed" : "Denied");
             output.textContent =
               "Live · " +
-              effect(result.before) +
+              result.beforeResult +
               " (" +
               result.beforeReason +
               ")" +
               " → Draft · " +
-              effect(result.after) +
+              result.afterResult +
               " (" +
               result.afterReason +
               ")";

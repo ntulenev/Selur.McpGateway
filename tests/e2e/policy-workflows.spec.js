@@ -312,7 +312,7 @@ test("preview, draft comparison and saved tests preserve exact numeric limits", 
   await fillSample();
   await click(page, "Check access");
   await expect(dialog).toContainText(
-    "Live · Denied (Invalid input) → Draft · Denied (Invalid input)",
+    "Live · Deny (Invalid input) → Draft · Deny (Invalid input)",
   );
   await click(page, "Cancel");
   await click(page, "Policy tests");
