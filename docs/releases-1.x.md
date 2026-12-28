@@ -467,3 +467,12 @@ namespaces. Regression coverage includes the previous storage representations.
 - Agent counts, filters and inspection results follow grant and assignment deadlines using the server observation time. The Access page also updates expiry labels.
 - SEL003 checks logger guards in anonymous functions. SEL009 checks mapped lambdas returning domain objects through single-assignment object variables. The browser suite separates registration, audit, credentials, catalog, approvals, history, role templates, operators and proposals into independent workflows.
 - No database migration or configuration changes are required.
+
+## 1.15.10 · Registration safeguards and policy previews
+
+- The backoffice [checks the registration you opened](architecture.md#registration-changes) when removing an agent, service or operator. Agent and service management also checks the directory revision. Removing an absent agent or service returns HTTP 409 without invalidating pending drafts.
+- Signing out clears the editor. Late responses from earlier sessions or tasks can no longer replace an open form or reopen a dismissed dialog.
+- Draft samples show **Allow**, **Deny** and **Require review** for the live and proposed policies. Live and draft previews preserve numeric precision and reject duplicate JSON properties. Invalid samples clear the previous result.
+- Agent access counts, filters and details account for time spent waiting for alerts.
+- SEL009 follows asynchronous mapped lambdas and conditional, switch and null-coalescing return values. Compiler probes cover model responses and permitted scalar results.
+- No database migration or configuration changes are required.
