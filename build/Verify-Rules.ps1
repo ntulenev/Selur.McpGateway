@@ -97,6 +97,20 @@ public sealed record LeakingContract(
     IReadOnlyList<Selur.McpGateway.Models.Access.Usage[]> Nested,
     Details.ProbeChild Child);
 "@
+$ids = @"
+using Selur.McpGateway.Abstractions.Application;
+using Selur.McpGateway.Models.Access;
+using Selur.McpGateway.Models.Audit;
+internal static class MixedIdentifiers
+{
+    private static void Wrong(IApprovalAdministration reviews, IAccountAdministration accounts,
+        AgentId agent, ApprovalId approval, CredentialId credential)
+    {
+        reviews.Decide(credential, true, "Verified");
+        accounts.CloseHandover(agent, approval, true);
+    }
+}
+"@
 $response = @"
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -161,6 +175,25 @@ internal static class LeakingResponse
         {
             object[] items = [admin.Read(), "ready"];
             return items;
+        });
+        app.MapGet("/list-initializer", (IAdministration admin) =>
+            Results.Ok(new List<object> { admin.Read() }));
+        app.MapGet("/local-list", (IAdministration admin) =>
+        {
+            List<object> data = [admin.Read()];
+            return data;
+        });
+        app.MapGet("/local-interface", (IAdministration admin) =>
+        {
+            IReadOnlyList<object> data = new List<object> { admin.Read() };
+            return Results.Ok(data);
+        });
+        app.MapGet("/scalar-list", (IAdministration admin) =>
+            Results.Ok(new List<object> { admin.Read().Revision }));
+        app.MapGet("/scalar-local-list", (IAdministration admin) =>
+        {
+            List<object> data = [admin.Read().Revision];
+            return data;
         });
         app.MapGet("/scalar-collection", (IAdministration admin) =>
         {
@@ -259,7 +292,8 @@ internal class MisplacedConfiguration
         @{ Source = $logger; Rule = 'SEL003'; Count = 6; Exact = $true }
         @{ Source = $route; Rule = 'SEL007'; Count = 5 }
         @{ Source = $contract; Rule = 'SEL008'; Count = 4; Child = $true }
-        @{ Source = $response; Rule = 'SEL009'; Count = 18; Exact = $true; Child = $true }
+        @{ Source = $ids; Rule = 'CS1503'; Count = 2; Exact = $true }
+        @{ Source = $response; Rule = 'SEL009'; Count = 21; Exact = $true; Child = $true }
         @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
         @{ Source = $numbers; Rule = 'SEL005'; Count = 2; Exact = $true }
         @{ Source = 'internal interface IFirst { } internal interface ISecond { }'; Rule = 'SEL006'; Count = 1 }

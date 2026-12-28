@@ -290,7 +290,13 @@ public sealed class ProjectRules : DiagnosticAnalyzer
     private static bool MayWrapPayload(ITypeSymbol? type) =>
         type?.SpecialType == SpecialType.System_Object ||
         type is IArrayTypeSymbol or INamedTypeSymbol { IsAnonymousType: true } ||
-        (type is INamedTypeSymbol { IsGenericType: true } task && IsTask(task));
+        (type is INamedTypeSymbol { IsGenericType: true } wrapper &&
+            (IsTask(wrapper) || IsCollection(wrapper)));
+
+    private static bool IsCollection(INamedTypeSymbol type) =>
+        type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T ||
+        type.AllInterfaces.Any(contract => contract.OriginalDefinition.SpecialType ==
+            SpecialType.System_Collections_Generic_IEnumerable_T);
 
     private static bool IsTask(INamedTypeSymbol type) =>
         type.Name is "Task" or "ValueTask" &&
@@ -316,6 +322,10 @@ public sealed class ProjectRules : DiagnosticAnalyzer
                     .Any(member => PayloadHasModel(member.Value, token, seen)),
             ICollectionExpressionOperation collection =>
                 collection.Elements.Any(item => PayloadHasModel(item, token, seen)),
+            IObjectCreationOperation { Initializer: { } initializer } =>
+                initializer.Initializers.OfType<IInvocationOperation>()
+                    .Any(add => add.IsImplicit && add.TargetMethod.Name == "Add" &&
+                        add.Arguments.Any(arg => PayloadHasModel(arg.Value, token, seen))),
             IArrayCreationOperation { Initializer: { } items } =>
                 PayloadHasModel(items, token, seen),
             IArrayInitializerOperation elements =>
