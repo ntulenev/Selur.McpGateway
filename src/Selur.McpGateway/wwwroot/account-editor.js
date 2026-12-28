@@ -39,7 +39,7 @@ export function createAccountEditor({
     );
     return true;
   }
-  function limit(usage, service) {
+  function limit(usage, service, revision) {
     const title = service ? "Concurrent calls" : "Calls per minute";
     show(
       usage.name + " · " + title.toLowerCase(),
@@ -48,7 +48,7 @@ export function createAccountEditor({
         const path = service
           ? "services/" + usage.name + "/capacity/"
           : "agents/" + usage.name + "/budget/";
-        await send(path + data.limit, {});
+        await send(path + data.limit + "?revision=" + revision, {});
       },
     );
     const input = field(title, "limit", {
@@ -63,6 +63,7 @@ export function createAccountEditor({
   function manage(state, name) {
     const suspended = state.suspended?.includes(name);
     const path = "agents/" + encodeURIComponent(name);
+    const condition = "?revision=" + state.revision;
     const actions = [
       suspended ? "Resume" : "Suspend",
       "Rotate token",
@@ -73,9 +74,9 @@ export function createAccountEditor({
       "Confirm",
       async (data) => {
         if (data.action === "Rotate token")
-          return reveal((await send(path + "/rotate", {})).token, "agent");
-        if (data.action === "Remove") await send(path + "?revision=" + state.revision, null, "DELETE");
-        else await send(path + "/suspension/" + !suspended, {});
+          return reveal((await send(path + "/rotate" + condition, {})).token, "agent");
+        if (data.action === "Remove") await send(path + condition, null, "DELETE");
+        else await send(path + "/suspension/" + !suspended + condition, {});
       },
       true,
     );
@@ -83,7 +84,7 @@ export function createAccountEditor({
       credentials.disabled = true;
       try {
         const result = await request(path + "/credentials");
-        if (credentials.isConnected) activity(path, result);
+        if (credentials.isConnected) activity(path, result, condition);
       } catch (problem) {
         error.textContent = problem.message;
       } finally {
@@ -114,7 +115,7 @@ export function createAccountEditor({
     );
     dialog.showModal();
   }
-  function activity(path, pair) {
+  function activity(path, pair, condition) {
     const active = !!pair.previous;
     show(
       "Agent credentials",
@@ -123,7 +124,7 @@ export function createAccountEditor({
         if (!active)
           return reveal(
             (
-              await send(path + "/handover", {
+              await send(path + "/handover" + condition, {
                 until: new Date(data.until + "Z").toISOString(),
               })
             ).token,

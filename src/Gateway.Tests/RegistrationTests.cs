@@ -74,4 +74,35 @@ public sealed class RegistrationTests
         Assert.Equal(revision, host.Admin.Read().Revision);
         Assert.NotEqual(registration, Assert.Single(host.Accounts.Operators()).Registration);
     }
+
+    [Fact]
+    public async Task OutdatedManagementFormsCannotMutateRegistrationsAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        await host.RegisterAsync(jira);
+        using var op = host.Client(host.OperatorToken);
+        var revision = host.Admin.Read().Revision;
+        host.Accounts.Create(new("other"));
+        var latest = host.Admin.Read().Revision;
+        var requests = jira.Requests;
+        foreach (var path in new[]
+        {
+            "agents/reports/budget/5", "agents/reports/suspension/true", "agents/reports/rotate",
+            "agents/reports/handover", "services/jira/capacity/5", "services/jira/suspension/true",
+            "services/jira/monitor/30", "refresh"
+        })
+        {
+            var body = new { source = "jira", key = jira.Key, until = DateTimeOffset.UtcNow.AddMinutes(10) };
+            var result = await op.PostAsJsonAsync("/api/" + path + "?revision=" + revision, body);
+            Assert.Equal(HttpStatusCode.Conflict, result.StatusCode);
+        }
+        Assert.Equal(requests, jira.Requests);
+        Assert.Equal(latest, host.Admin.Read().Revision);
+        Assert.Equal(0, host.Catalog.Monitor(new("jira")).Minutes);
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await op.PostAsJsonAsync("/api/agents/reports/budget/5?revision=" + latest, new { })).StatusCode);
+    }
 }

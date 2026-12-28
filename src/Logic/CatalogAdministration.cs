@@ -71,10 +71,14 @@ public sealed class CatalogAdministration : ICatalogAdministration
     public async Task RefreshAsync(
         SourceId source,
         ServiceKey? replacement,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        long? revision = null)
     {
         var service = _directory.Read().Services.SingleOrDefault(s => s.Id == source)
             ?? throw new ConflictException("Unknown source.");
+        if (revision.HasValue && service.Revision != revision)
+            throw new ConflictException(
+                "Directory changed. Refresh before rotating a service key.");
         var key = replacement ?? _secrets.Get(service);
         var tools = await _servers.DiscoverAsync(service,
             key, cancellationToken).ConfigureAwait(false);
@@ -82,11 +86,12 @@ public sealed class CatalogAdministration : ICatalogAdministration
     }
 
     /// <inheritdoc/>
-    public void Capacity(SourceId source, int limit) => _registry.Capacity(source, limit);
+    public void Capacity(SourceId source, int limit, long? revision = null) =>
+        _registry.Capacity(source, limit, revision);
 
     /// <inheritdoc/>
-    public void Disable(SourceId source, bool disabled) =>
-        _registry.Disable(source, disabled);
+    public void Disable(SourceId source, bool disabled, long? revision = null) =>
+        _registry.Disable(source, disabled, revision);
 
     /// <inheritdoc/>
     public void Disconnect(SourceId source, long? revision = null) =>
@@ -179,9 +184,8 @@ public sealed class CatalogAdministration : ICatalogAdministration
     public CatalogStatus Monitor(SourceId source) => _registry.Monitor(source);
 
     /// <inheritdoc/>
-    public void Schedule(
-        SourceId source,
-        int minutes) => _registry.Schedule(source, minutes);
+    public void Schedule(SourceId source, int minutes, long? revision = null) =>
+        _registry.Schedule(source, minutes, revision);
 
     /// <inheritdoc/>
     public async Task<bool> CheckNextAsync(CancellationToken token)

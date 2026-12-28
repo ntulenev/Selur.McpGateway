@@ -166,19 +166,20 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     }
 
     /// <inheritdoc/>
-    public void Capacity(SourceId source, int limit)
+    public void Capacity(SourceId source, int limit, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         _writer.SetLimit("Service capacity", source.Value, limit,
-            "UPDATE services SET capacity=$p0 WHERE id=$p1");
+            "UPDATE services SET capacity=$p0 WHERE id=$p1", revision);
     }
 
     /// <inheritdoc/>
-    public void Disable(SourceId source, bool disabled)
+    public void Disable(SourceId source, bool disabled, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         _writer.Write(disabled ? "Suspend service" : "Resume service", source.Value, tx =>
         {
+            tx.RequireRevision(revision);
             if (tx.Execute("UPDATE services SET disabled=$p0 WHERE id=$p1",
                 disabled, source.Value) != 1)
             {
@@ -217,7 +218,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     }
 
     /// <inheritdoc/>
-    public void Schedule(SourceId source, int minutes)
+    public void Schedule(SourceId source, int minutes, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         const int minimum = 5;
@@ -229,6 +230,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
         using var writer = _database.Writer.EnterScope();
         using var connection = _database.Open();
         using var tx = connection.BeginTransaction();
+        tx.RequireRevision(revision);
         if (tx.Execute("""
             INSERT INTO catalog_checks(source,minutes,due,actor)
                 SELECT id,$p1,0,$p2 FROM services WHERE id=$p0 AND binding IS NULL

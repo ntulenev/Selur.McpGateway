@@ -43,7 +43,10 @@ public interface ICatalogStore
     /// <param name="limit">
     /// Maximum concurrent calls, zero to disable.
     /// </param>
-    void Capacity(SourceId source, int limit);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Capacity(SourceId source, int limit, long? revision = null);
 
     /// <summary>
     /// Suspends or resumes a destination.
@@ -54,7 +57,10 @@ public interface ICatalogStore
     /// <param name="disabled">
     /// Whether agent use is blocked.
     /// </param>
-    void Disable(SourceId source, bool disabled);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Disable(SourceId source, bool disabled, long? revision = null);
 
     /// <summary>
     /// Removes a destination, its key, catalog and grants.
@@ -84,7 +90,10 @@ public interface ICatalogStore
     /// <param name="minutes">
     /// The interval in minutes, or zero to stop.
     /// </param>
-    void Schedule(SourceId source, int minutes);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Schedule(SourceId source, int minutes, long? revision = null);
 
     /// <summary>
     /// Claims one due check outside the policy revision.

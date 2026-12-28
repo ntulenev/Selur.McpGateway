@@ -43,7 +43,7 @@ export function createDirectory(
     return label;
   }
 
-  function budget(records, name, service = false) {
+  function budget(records, name, revision, service = false) {
     const usage = records?.find((row) => row.name === name) ?? {
       name,
       limit: 0,
@@ -52,7 +52,7 @@ export function createDirectory(
     const label = service ? "Capacity" : "Budget";
     return button(
       label + (usage.limit ? " " + usage.used + "/" + usage.limit : ""),
-      () => editor.limit(usage, service),
+      () => editor.limit(usage, service, revision),
     );
   }
 

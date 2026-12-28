@@ -36,10 +36,14 @@ public interface ICatalogAdministration
     /// <param name="cancellationToken">
     /// Signals cancellation.
     /// </param>
+    /// <param name="revision">
+    /// The directory revision observed before replacing the key.
+    /// </param>
     Task RefreshAsync(
         SourceId source,
         ServiceKey? replacement,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        long? revision = null);
 
     /// <summary>
     /// Sets the in-flight call ceiling.
@@ -50,7 +54,10 @@ public interface ICatalogAdministration
     /// <param name="limit">
     /// Maximum concurrent calls, zero to disable.
     /// </param>
-    void Capacity(SourceId source, int limit);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Capacity(SourceId source, int limit, long? revision = null);
 
     /// <summary>
     /// Suspends or resumes a destination.
@@ -61,7 +68,10 @@ public interface ICatalogAdministration
     /// <param name="disabled">
     /// Whether agent use is blocked.
     /// </param>
-    void Disable(SourceId source, bool disabled);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Disable(SourceId source, bool disabled, long? revision = null);
 
     /// <summary>
     /// Removes a destination, its key, catalog and grants.
@@ -118,7 +128,10 @@ public interface ICatalogAdministration
     /// <param name="minutes">
     /// The interval in minutes, or zero to stop.
     /// </param>
-    void Schedule(SourceId source, int minutes);
+    /// <param name="revision">
+    /// The directory revision seen by the editor, if supplied.
+    /// </param>
+    void Schedule(SourceId source, int minutes, long? revision = null);
 
     /// <summary>
     /// Compares one due source without changing the catalog.
