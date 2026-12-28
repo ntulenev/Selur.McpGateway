@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  accessClock,
   agentAccess,
   auditRows,
   qualified,
@@ -73,4 +74,50 @@ test("a trailing comma cannot accidentally open a value restriction", () => {
   assert.throws(() => parseValues("Open,"));
   assert.deepEqual(parseValues("Open, Done, Open"), ["Open", "Done"]);
   assert.deepEqual(parseValues("  "), []);
+});
+
+test("resuming a hidden tab catches up once and closing the page removes the timer", (t) => {
+  let time = 0;
+  t.mock.method(Date, "now", () => time);
+  const document = new EventTarget();
+  const timers = new Map();
+  const window = {
+    setTimeout(callback, delay) {
+      timers.set(callback, delay);
+      return callback;
+    },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
+  };
+  const clock = accessClock(
+    {
+      asOf: "2030-01-01T00:00:00Z",
+      assignments: [{ expires: "2030-01-01T00:00:05Z" }],
+      grants: [
+        { expires: "2030-01-01T00:00:03Z" },
+        { expires: "2030-01-01T00:00:15Z" },
+      ],
+    },
+    window,
+    document,
+  );
+  let updates = 0;
+  clock.listen(() => updates++);
+  assert.deepEqual([...timers.values()], [3000]);
+  const visibility = (hidden) => {
+    document.hidden = hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  visibility(true);
+  assert.equal(timers.size, 0);
+  time = 8000;
+  visibility(false);
+  assert.equal(updates, 1);
+  assert.deepEqual([...timers.values()], [7000]);
+  clock.stop();
+  time = 16000;
+  visibility(false);
+  assert.equal(timers.size, 0);
+  assert.equal(updates, 1);
 });
