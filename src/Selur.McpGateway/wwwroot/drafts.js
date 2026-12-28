@@ -1,8 +1,8 @@
-import { previewBody } from "./policy-json.js";
 import { reviewDetails } from "./access-review.js";
 import { qualified, supportedTool } from "./policy.js";
 
 export function createDrafts({
+  compare,
   field,
   fields,
   dialog,
@@ -221,40 +221,14 @@ export function createDrafts({
       }
       fields.append(actions);
       if (state.agents.length && state.tools.length) {
-        const sample = () => {
-          show("Test both policies", "Check access", async (data) => {
-            output.textContent = "";
-            const result = await request(
-              "drafts/" + draft.id + "/test",
-              "POST",
-              previewBody(data),
+        actions.append(
+          button("Test sample", () => {
+            compare(state, draft.id);
+            fields.append(
+              button("Back to comparison", () => review(draft, reversing)),
             );
-            output.textContent =
-              "Live · " +
-              result.beforeResult +
-              " (" +
-              result.beforeReason +
-              ")" +
-              " → Draft · " +
-              result.afterResult +
-              " (" +
-              result.afterReason +
-              ")";
-            return true;
-          });
-          field("Agent", "agent", { items: state.agents });
-          field("Tool", "tool", { items: state.tools.map(qualified) });
-          field("Arguments (JSON)", "arguments", {
-            value: '{"project":"CORE"}',
-          });
-          const output = node("p");
-          output.setAttribute("role", "status");
-          fields.append(
-            output,
-            button("Back to comparison", () => review(draft, reversing)),
-          );
-        };
-        actions.append(button("Test sample", sample));
+          }),
+        );
       }
     }
     if (existing) review(existing, inverse);

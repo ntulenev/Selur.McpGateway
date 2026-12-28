@@ -1,4 +1,3 @@
-import { previewBody } from "./policy-json.js";
 import { createValueRule } from "./value-rule.js";
 import { qualified, supportedTool } from "./policy.js";
 
@@ -10,7 +9,6 @@ export function createPolicyEditor({
   dialog,
   form,
   send,
-  request,
   idPattern,
 }) {
   const { node } = view;
@@ -54,54 +52,6 @@ export function createPolicyEditor({
   const deadline = (data) =>
     data.expires ? new Date(data.expires + "Z").toISOString() : null;
 
-  function preview(state, call) {
-    if (
-      call &&
-      (!state.agents.includes(call.agent) ||
-        !state.tools.map(qualified).includes(call.tool))
-    )
-      throw new Error("The agent or tool is no longer registered.");
-    const result = node("p");
-    result.setAttribute("role", "status");
-    show("Test access", "Check policy", async (data) => {
-      result.textContent = "";
-      const reply = await request("preview", "POST", previewBody(data));
-      result.textContent = reply.allowed
-        ? "Granted by " + reply.role + " in " + reply.project + "."
-        : "Denied. " + reply.reason + ".";
-      result.textContent +=
-        " " +
-        reply.result +
-        " · Revision " +
-        reply.revision +
-        " · " +
-        new Date(reply.asOf).toLocaleString();
-      return true;
-    });
-    if (call)
-      fields.append(
-        node(
-          "p",
-          "Recorded · " +
-            (call.policy
-              ? call.policy.reason + " · Revision " + call.policy.revision
-              : "Reason unavailable") +
-            " · " +
-            new Date(call.started).toLocaleString(),
-        ),
-      );
-    field("Agent", "agent", { items: state.agents, value: call?.agent });
-    field("Tool", "tool", {
-      items: state.tools.map(qualified),
-      value: call?.tool,
-    });
-    field("Arguments (JSON)", "arguments", {
-      value: call ? "{}" : '{"project":"CORE"}',
-      help: "Checks policy only. No service is contacted.",
-    });
-    fields.append(result);
-    if (!dialog.open) dialog.showModal();
-  }
   function assign(state, agent, existing, stage) {
     show("Assign role", stage ? "Compare access" : "Assign", async (data) => {
       if (stage) return stage({ ...data, expires: deadline(data) });
@@ -227,5 +177,5 @@ export function createPolicyEditor({
     dialog.showModal();
   }
 
-  return { role, preview, assign, policy };
+  return { role, assign, policy };
 }

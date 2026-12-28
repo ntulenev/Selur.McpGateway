@@ -9,6 +9,7 @@ import { createTimeline } from "./timeline.js";
 import { createImport } from "./import.js";
 import { createAccountEditor } from "./account-editor.js";
 import { createServiceEditor } from "./service-editor.js";
+import { createPolicySample } from "./policy-sample.js";
 import { createPolicyEditor } from "./policy-editor.js";
 
 export function createEditor(document, view, submitChange, copy, fetchData) {
@@ -173,11 +174,13 @@ export function createEditor(document, view, submitChange, copy, fetchData) {
   };
   const accounts = createAccountEditor({ ...shared, copy });
   const services = createServiceEditor(shared);
-  const { role, preview, assign, policy } = createPolicyEditor({
+  const { preview, compare } = createPolicySample(shared);
+  const { role, assign, policy } = createPolicyEditor({
     ...shared,
     form,
   });
   const drafts = createDrafts({
+    compare,
     field,
     fields,
     dialog,
