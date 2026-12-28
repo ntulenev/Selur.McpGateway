@@ -457,3 +457,13 @@ namespaces. Regression coverage includes the previous storage representations.
 - Policy history records output fields. An output-only change cannot be reversed. Reversing an approval change retains the current output settings.
 - Permission deadlines must be representable in whole milliseconds. Clients sending finer precision should set the deadline explicitly to the desired millisecond before submitting.
 - Compiler probes now cover logger guards in local functions, numeric literals in local calculations and domain responses hidden by single-assignment locals. Constructor documentation describes each dependency's role.
+
+## 1.15.9 · Concurrent policy editing and access visibility
+
+- The backoffice checks the revision and intended operation for direct changes to assignments, grants and tool controls. A conflict keeps unsaved fields visible for comparison. [API clients can opt in to the same guard](architecture.md#immediate-policy-writes).
+- Identical direct saves keep the revision, approval decisions, usage history and pending drafts intact.
+- Policy tests send the original JSON for strict validation. Repeated properties are rejected without changing a saved suite. A delayed suite list cannot replace a different editor.
+- Control history retains the selected REST fields across reimports and restarts. Earlier empty snapshots with no output mode show **Not recorded**. Reversal still changes approval only.
+- Agent counts, filters and inspection results follow grant and assignment deadlines using the server observation time. The Access page also updates expiry labels.
+- SEL003 checks logger guards in anonymous functions. SEL009 checks mapped lambdas returning domain objects through single-assignment object variables. The browser suite separates registration, audit, credentials, catalog, approvals, history, role templates, operators and proposals into independent workflows.
+- No database migration or configuration changes are required.

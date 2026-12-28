@@ -31,7 +31,8 @@ public sealed class Administration : IAdministration
     public void Assign(
         Assignment assignment,
         bool enabled,
-        PolicyCondition? condition = null) => _registry.Assign(assignment, enabled, condition);
+        PolicyCondition? condition = null) =>
+        _registry.Assign(assignment, enabled, condition);
 
     /// <inheritdoc/>
     public void Allow(

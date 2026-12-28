@@ -116,13 +116,13 @@ interruption can cause duplicate delivery with the same event ID. See the
 | --- | --- |
 | SEL001 | XML documentation, layout, summary or inherited contract and exact parameter coverage |
 | SEL002 | Constructors and methods precede fields |
-| SEL003 | Required loggers and guards, including local functions, and rejection of null logger substitutes |
+| SEL003 | Required loggers and guards, including local functions and anonymous functions, and rejection of null logger substitutes |
 | SEL004 | Configuration reads confined to composition and DI registration |
 | SEL005 | Name nontrivial numbers, including literals inside local calculations. Test data is exempt. |
 | SEL006 | One handwritten type per file, including tests |
 | SEL007 | Handler dependencies are application interfaces or transport contracts, including local delegates, arrays and generics |
 | SEL008 | Public transport contract properties and fields cannot contain domain types, including nested records, collections and child namespaces |
-| SEL009 | Check delegate results and ASP.NET Core result payloads, including single-assignment local aliases |
+| SEL009 | Check delegate results, direct object returns in mapped lambdas and ASP.NET Core result payloads |
 
 The response check follows type arguments, arrays and anonymous object members. For local
 `object` and `Delegate` variables initialized in a block, it follows the initializer when
@@ -131,6 +131,27 @@ across method boundaries and custom untyped result implementations still need re
 identifiers.
 
 `build/Verify-Rules.ps1` inserts temporary source files and checks compiler diagnostics. Run it separately from normal compilation. Supply `-MSBuild` with the full path to Visual Studio MSBuild to repeat the checks there.
+
+## Immediate policy writes
+
+The backoffice reads `revision` and `asOf` from `GET /api/state`. The latter is the
+server observation time for the directory. On `POST /api/assign`, `/api/revoke`,
+`/api/grant`, `/api/deny` and `/api/review`, include a condition alongside the
+usual fields. For example, an update to an existing permission could use
+`"condition": {"revision": 42, "create": false}`. Use `create: true` only for
+new assignments and grants. An unrelated policy revision can invalidate an edit.
+On HTTP 409, read the current directory and compare the intended change before
+submitting again. A client that omits the condition keeps the earlier API behavior
+and can still overwrite a concurrent change.
+
+The writer checks the revision and target inside the SQLite transaction before
+comparing the requested change with the current permission. An unchanged direct
+save leaves the revision, permission identity and recorded usage intact. A new
+expiry is a change. Staged publication continues to use its own revision checks.
+
+Control history records the effective field list from the REST binding or MCP
+projection at the time of the change. Only an explicit `trustedText: true` records
+trusted text. An old empty projection without that marker is inconclusive.
 
 ## Releases
 
