@@ -6,7 +6,7 @@ export function createAccountEditor({
   dialog,
   submit,
   cancel,
-  error,
+  runExclusive,
   send,
   request,
   copy,
@@ -82,21 +82,14 @@ export function createAccountEditor({
           await send(path + condition, null, "DELETE");
         else await send(path + "/suspension/" + !suspended + condition, {});
       },
-      true,
+      { danger: true },
     );
-    const credentials = view.button("Credentials", async () => {
-      credentials.disabled = true;
-      try {
+    const credentials = view.button("Credentials", () =>
+      runExclusive(async () => {
         const result = await request(path + "/credentials");
-        if (dialog.open && credentials.isConnected)
-          activity(path, result, condition);
-      } catch (problem) {
-        if (dialog.open && credentials.isConnected)
-          error.textContent = problem.message;
-      } finally {
-        credentials.disabled = false;
-      }
-    });
+        activity(path, result, condition);
+      }),
+    );
     fields.append(credentials);
     const choice = field("Account action", "action", { items: actions });
     const message = node("p");

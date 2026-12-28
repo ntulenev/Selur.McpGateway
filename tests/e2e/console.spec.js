@@ -433,3 +433,53 @@ test("literal values stay distinct from alternatives in proposals and published 
   await click("Close");
   await click("Sign out");
 });
+
+for (const rotate of [true, false]) {
+  const operation = rotate ? "rotation" : "credential inspection";
+  test(
+    "agent " + operation + " owns its pending dialog",
+    async ({ operator }) => {
+      const { page, click, signIn, register } = operator;
+      await register();
+      await signIn();
+      await click("Manage");
+      const action = page.getByLabel("Account action");
+      await action.selectOption("Rotate token");
+      const path = rotate
+        ? "**/api/agents/dev/rotate?*"
+        : "**/api/agents/dev/credentials";
+      let release;
+      const held = new Promise((resolve) => (release = resolve));
+      await page.route(path, async (route) => {
+        const response = await route.fetch();
+        await held;
+        await route.fulfill({ response });
+      });
+      const requested = page.waitForRequest(path);
+      await click(rotate ? "Rotate token" : "Credentials");
+      await requested;
+      try {
+        await expect(action).toBeDisabled();
+        await expect(
+          page.getByRole("button", { name: "Credentials" }),
+        ).toBeDisabled();
+        await expect(page.locator("#submit")).toBeDisabled();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("dialog")).toBeVisible();
+      } finally {
+        release();
+      }
+      if (rotate) {
+        await expect(page.locator("output")).toHaveText(/^[0-9A-F]{64}$/);
+        await click("Done");
+      } else {
+        await expect(page.getByRole("dialog")).toContainText(
+          "Agent credentials",
+        );
+        await click("Cancel");
+      }
+      await click("Manage");
+      await expect(action).toBeEnabled();
+    },
+  );
+}

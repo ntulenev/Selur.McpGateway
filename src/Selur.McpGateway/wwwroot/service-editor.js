@@ -157,7 +157,7 @@ export function createServiceEditor({
             {},
           );
       },
-      true,
+      { danger: true },
     );
     field("Service action", "action", {
       items: [service.disabled ? "Resume" : "Suspend", "Remove"],
