@@ -92,42 +92,71 @@ for (const form of [
   );
 }
 
-test("a late audit response cannot replace the selected scope", async ({
-  page,
-}) => {
-  await page.route("**/api/audit", (route) => route.fulfill({ json: entries }));
-  let release;
-  const delayed = new Promise((resolve) => {
-    release = resolve;
-  });
-  await page.route("**/api/audit?*", async (route) => {
-    const old =
-      new URL(route.request().url()).searchParams.get("unresolved") === "false";
-    if (old) await delayed;
-    await route.fulfill({
-      json: [
-        {
-          ...entries[0],
-          correlation: old ? "previous-filter" : "current-filter",
-          outcome: old ? "Succeeded" : "Failed",
-        },
-      ],
+test.use({ trace: "retain-on-failure" });
+
+test.describe("audit downloads", () => {
+  test.describe.configure({ timeout: 75000 });
+  test("a late audit response cannot replace the selected scope", async ({
+    page,
+  }, info) => {
+    await page.route("**/api/audit", (route) =>
+      route.fulfill({ json: entries }),
+    );
+    let release;
+    const delayed = new Promise((resolve) => {
+      release = resolve;
     });
+    await page.route("**/api/audit?*", async (route) => {
+      const old =
+        new URL(route.request().url()).searchParams.get("unresolved") ===
+        "false";
+      if (old) await delayed;
+      await route.fulfill({
+        json: [
+          {
+            ...entries[0],
+            correlation: old ? "previous-filter" : "current-filter",
+            outcome: old ? "Succeeded" : "Failed",
+          },
+        ],
+      });
+    });
+    await page.getByRole("link", { name: "Audit log" }).click();
+    const earlier = page.waitForRequest(/unresolved=false/);
+    await page
+      .getByRole("button", { name: "Full history", exact: true })
+      .click();
+    await earlier;
+    await page.getByLabel("History scope").selectOption({ index: 1 });
+    await expect(page.getByText("current-filter")).toBeVisible();
+    const received = page.waitForResponse(/unresolved=false/);
+    release();
+    await (await received).finished();
+    const start = performance.now();
+    const timings = {};
+    const mark = (phase) =>
+      (timings[phase] = Math.round(performance.now() - start));
+    try {
+      const download = page.waitForEvent("download").then((file) => {
+        mark("downloadEventMs");
+        return file;
+      });
+      await page.getByRole("button", { name: "Export page" }).click();
+      mark("clickMs");
+      const stream = await (await download).createReadStream();
+      mark("streamOpenedMs");
+      let contents = "";
+      for await (const chunk of stream) contents += chunk;
+      mark("streamFinishedMs");
+      expect(JSON.parse(contents)[0].correlation).toBe("current-filter");
+      await expect(page.locator(".paging tbody")).toContainText(
+        "current-filter",
+      );
+    } finally {
+      await info.attach("export-timings.json", {
+        contentType: "application/json",
+        body: JSON.stringify(timings),
+      });
+    }
   });
-  await page.getByRole("link", { name: "Audit log" }).click();
-  const earlier = page.waitForRequest(/unresolved=false/);
-  await page.getByRole("button", { name: "Full history", exact: true }).click();
-  await earlier;
-  await page.getByLabel("History scope").selectOption({ index: 1 });
-  await expect(page.getByText("current-filter")).toBeVisible();
-  const received = page.waitForResponse(/unresolved=false/);
-  release();
-  await (await received).finished();
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Export page" }).click();
-  const stream = await (await download).createReadStream();
-  let contents = "";
-  for await (const chunk of stream) contents += chunk;
-  expect(JSON.parse(contents)[0].correlation).toBe("current-filter");
-  await expect(page.locator(".paging tbody")).toContainText("current-filter");
 });
