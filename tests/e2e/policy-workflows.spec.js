@@ -499,3 +499,38 @@ test("REST approval history shows imported fields and labels missing legacy data
   await expect(history).toContainText("Output · Not recorded");
   await expect(history).not.toContainText("Trusted text");
 });
+
+for (const status of [200, 500]) {
+  test("a delayed policy suite response preserves the next editor · " + status, async ({
+    page,
+    request,
+  }) => {
+    const agent = "delayed" + status;
+    await api(request)("agents", { agent });
+    let release;
+    const pending = new Promise((resolve) => (release = resolve));
+    await page.route("**/api/suites", async (route) => {
+      await pending;
+      await route.fulfill({ status, json: [] });
+    });
+    await openAccess(page);
+    const started = page.waitForRequest("**/api/suites");
+    await click(page, "Policy tests");
+    await started;
+    await click(page, "Cancel");
+    await click(page, "Assign role");
+    await page.locator("#editor select[name=agent]").selectOption(agent);
+    await page.locator("#editor input[name=project]").fill("OPS");
+    const role = page.locator("#editor input[name=role]");
+    await role.fill("unsaved");
+    const response = page.waitForResponse("**/api/suites");
+    release();
+    await (await response).finished();
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(role).toBeFocused();
+    await expect(role).toHaveValue("unsaved");
+    const saved = page.waitForResponse("**/api/assign");
+    await click(page, "Assign");
+    expect((await saved).status()).toBe(204);
+  });
+}
