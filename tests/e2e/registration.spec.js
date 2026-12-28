@@ -58,3 +58,29 @@ for (const agent of [true, false]) {
     },
   );
 }
+
+test("concurrent monitoring changes require a fresh interval", async ({
+  operator,
+}) => {
+  const { page, request, catalog, signIn, nav, click } = operator;
+  await catalog();
+  await signIn();
+  await nav("Services");
+  await click("Monitor");
+  const interval = page.getByLabel("Check interval (minutes)");
+  await expect(interval).toHaveValue("0");
+  const changed = await request.post("/api/services/jira/monitor/5", {
+    headers: headers(),
+  });
+  expect(changed.status()).toBe(204);
+  await click("Save schedule");
+  await expect(page.getByRole("dialog")).toContainText("The schedule changed");
+  await click("Cancel");
+  await click("Monitor");
+  await expect(interval).toHaveValue("5");
+  await interval.fill("0");
+  await click("Save schedule");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await click("Monitor");
+  await expect(interval).toHaveValue("0");
+});

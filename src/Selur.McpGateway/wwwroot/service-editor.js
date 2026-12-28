@@ -52,7 +52,11 @@ export function createServiceEditor({
           "Catalog monitoring · " + service.source,
           "Save schedule",
           async (data) => {
-            await send(path + "/" + data.minutes + "?revision=" + revision, {});
+            const query = new URLSearchParams({
+              revision,
+              expectedMinutes: status.minutes,
+            });
+            await send(path + "/" + data.minutes + "?" + query, {});
           },
         );
         const minutes = field("Check interval (minutes)", "minutes", {

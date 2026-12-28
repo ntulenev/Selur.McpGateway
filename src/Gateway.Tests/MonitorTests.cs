@@ -91,4 +91,32 @@ public sealed class MonitorTests(ITestOutputHelper output)
         Assert.Equal(transition, Assert.Single(host.Admin.Read().Grants).Tool.Id);
         Assert.Equal(0, jira.Invocations);
     }
+
+    [Fact]
+    public async Task ScheduleChecksOnlyTheDirectoryAndTheObservedIntervalAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        await jira.StartAsync();
+        await using var host = new GatewayHost { Clock = new TestClock() };
+        await host.StartAsync();
+        await host.RegisterAsync(jira);
+        var source = new SourceId("jira");
+        var revision = host.Admin.Read().Revision;
+        host.Catalog.Schedule(source, 5, revision, 0);
+        Assert.Throws<ConflictException>(() => host.Catalog.Schedule(source, 0, revision, 0));
+        Assert.Equal(5, host.Catalog.Monitor(source).Minutes);
+        Assert.True(await host.Catalog.CheckNextAsync(default));
+        host.Catalog.Schedule(source, 5, revision, 5);
+        Assert.False(await host.Catalog.CheckNextAsync(default));
+        host.Catalog.Schedule(source, 10, revision, 5);
+        Assert.Equal(10, host.Catalog.Monitor(source).Minutes);
+        Assert.Equal(revision, host.Admin.Read().Revision);
+        await host.RestartAsync();
+        Assert.Throws<ConflictException>(() => host.Catalog.Schedule(source, 30, revision, 5));
+        Assert.Throws<ConflictException>(() => host.Catalog.Schedule(source, 10, revision - 1, 10));
+        Assert.Throws<ConflictException>(() => host.Catalog.Schedule(new("missing"), 0, revision, 0));
+        host.Catalog.Schedule(source, 0, revision, 10);
+        Assert.Equal(0, host.Catalog.Monitor(source).Minutes);
+        Assert.Equal(revision, host.Admin.Read().Revision);
+    }
 }

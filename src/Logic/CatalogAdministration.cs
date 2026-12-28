@@ -184,8 +184,12 @@ public sealed class CatalogAdministration : ICatalogAdministration
     public CatalogStatus Monitor(SourceId source) => _registry.Monitor(source);
 
     /// <inheritdoc/>
-    public void Schedule(SourceId source, int minutes, long? revision = null) =>
-        _registry.Schedule(source, minutes, revision);
+    public void Schedule(
+        SourceId source,
+        int minutes,
+        long? revision = null,
+        int? expectedMinutes = null) =>
+        _registry.Schedule(source, minutes, revision, expectedMinutes);
 
     /// <inheritdoc/>
     public async Task<bool> CheckNextAsync(CancellationToken token)
