@@ -123,8 +123,9 @@ public sealed class RestBinding
     public bool Matches(RestBinding other) =>
         other != null && Operation == other.Operation &&
             Route == other.Route && Parameter == other.Parameter &&
-        RetentionHours == other.RetentionHours && Schema == other.Schema &&
-            Fields.SequenceEqual(other.Fields);
+            RetentionHours == other.RetentionHours &&
+            Fields.SequenceEqual(other.Fields) &&
+            SchemaComparison.Equivalent(Schema, other.Schema);
 
     private const int MAX_PATH = 512;
     private const int MAX_FIELDS = 32;

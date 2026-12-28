@@ -129,7 +129,7 @@ public sealed class CatalogAdministration : ICatalogAdministration
             {
                 result.Add(new(item.Id.Qualified, "Added", []));
             }
-            else if (item.Schema != previous.Schema)
+            else if (!SchemaComparison.Equivalent(previous.Schema, item.Schema))
             {
                 result.Add(new(item.Id.Qualified, "Schema changed", Roles(item.Id)));
             }
@@ -263,7 +263,12 @@ public sealed class CatalogAdministration : ICatalogAdministration
                 Source = source.Value,
                 SuiteVersions = suites.Select(s => new { s.Name, s.Version }),
                 Definitions = tools.OrderBy(t => t.Id.Qualified, StringComparer.Ordinal)
-                .Select(t => new { t.Id.Qualified, t.Schema, t.Description })
+                    .Select(t => new
+                    {
+                        t.Id.Qualified,
+                        Schema = SchemaComparison.ComparisonKey(t.Schema),
+                        t.Description
+                    })
             }));
         if (confirmation != null)
         {

@@ -130,7 +130,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
             foreach (var old in prior)
             {
                 if (!tools.Any(t => t.Id.Name.Value == old.Name &&
-                    t.Schema == old.Schema))
+                    SchemaComparison.Equivalent(old.Schema, t.Schema)))
                 {
                     // Foreign key cascade revokes old grants on removal or schema drift.
                     tx.Execute("DELETE FROM tools WHERE source=$p0 AND name=$p1",
