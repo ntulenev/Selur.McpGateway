@@ -97,6 +97,22 @@ public sealed record LeakingContract(
     IReadOnlyList<Selur.McpGateway.Models.Access.Usage[]> Nested,
     Details.ProbeChild Child);
 "@
+$decisions = @"
+namespace Selur.McpGateway.Transport.Contracts.Policy;
+public sealed record UpdateRequest(bool Approve, bool Enabled)
+{
+    public bool Review { get; init; }
+}
+"@
+$required = @"
+using System.Text.Json.Serialization;
+namespace Selur.McpGateway.Transport.Contracts;
+public sealed record GuardedRequest([property: JsonRequired] bool Approve)
+{
+    public required bool Enabled { get; init; }
+    public bool? Review { get; init; }
+}
+"@
 $ids = @"
 using Selur.McpGateway.Abstractions.Application;
 using Selur.McpGateway.Models.Access;
@@ -291,16 +307,17 @@ internal class MisplacedConfiguration
         @{ Source = $publicDocs; Rule = 'SEL001'; Count = 2 }
         @{ Source = $logger; Rule = 'SEL003'; Count = 6; Exact = $true }
         @{ Source = $route; Rule = 'SEL007'; Count = 5 }
-        @{ Source = $contract; Rule = 'SEL008'; Count = 4; Child = $true }
+        @{ Source = $contract; Rule = 'SEL008'; Count = 4; Child = $child }
+        @{ Source = $decisions; Rule = 'SEL010'; Count = 3; Exact = $true; Child = $required }
         @{ Source = $ids; Rule = 'CS1503'; Count = 2; Exact = $true }
-        @{ Source = $response; Rule = 'SEL009'; Count = 21; Exact = $true; Child = $true }
+        @{ Source = $response; Rule = 'SEL009'; Count = 21; Exact = $true; Child = $child }
         @{ Source = 'internal class Late { private int _x; private int Read() => ++_x; }'; Rule = 'SEL002'; Count = 1 }
         @{ Source = $numbers; Rule = 'SEL005'; Count = 2; Exact = $true }
         @{ Source = 'internal interface IFirst { } internal interface ISecond { }'; Rule = 'SEL006'; Count = 1 }
         @{ Source = 'internal class Outer { private class Inner { } }'; Rule = 'SEL006'; Count = 1 }
     )) {
         try {
-            if ($sample.Child) { Set-Content -LiteralPath $childPath -Value $child }
+            if ($sample.Child) { Set-Content -LiteralPath $childPath -Value $sample.Child }
             Set-Content -LiteralPath $path -Value $sample.Source
             if ($MSBuild) {
                 $file = Get-ChildItem -LiteralPath $directory -Filter '*.csproj'
@@ -309,7 +326,7 @@ internal class MisplacedConfiguration
                 $result = dotnet build $directory --no-restore -m:1 -v:q 2>&1
             }
             $status = $LASTEXITCODE
-            if ($project.EndsWith('.Tests') -and $sample.Rule -in 'SEL001', 'SEL004', 'SEL005', 'SEL007', 'SEL008', 'SEL009') {
+            if ($project.EndsWith('.Tests') -and $sample.Rule -in 'SEL001', 'SEL004', 'SEL005', 'SEL007', 'SEL008', 'SEL009', 'SEL010') {
                 if ($status -ne 0) { throw "Test exemption failed. $result" }
             } else {
                 $diagnostics = @($result -match "error $($sample.Rule)" | Sort-Object -Unique)
