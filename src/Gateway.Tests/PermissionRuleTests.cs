@@ -162,4 +162,81 @@ public sealed class PermissionRuleTests
         }
         Assert.Empty(draft.Preview.Impact);
     }
+
+    [Theory]
+    [InlineData("number")]
+    [InlineData("integer")]
+    [InlineData("boolean")]
+    public void NonStringFieldsRequireExplicitUnrestrictedRules(string type)
+    {
+        var flag = new ParameterName("count");
+        var schema = JsonSerializer.Serialize(new { properties = new { count = new { type } } });
+        var tool = new ToolDefinition(new(new("jira"), new("items")), "", schema, [flag], []);
+        var role = new RoleId("dev");
+        Assert.Throws<ArgumentException>(() => new Grant(role, tool, [new(flag, ["1"])]));
+        Assert.False(new Grant(role, tool, [new(flag, [])]).Incompatible);
+    }
+
+    [Fact]
+    public void EveryLiteralMustSatisfyTheStringConstraints()
+    {
+        var name = new ParameterName("choice");
+        const string schema = """
+            {"properties":{"choice":{"type":"string","enum":["A","AB","ABC"],"minLength":2,"maxLength":2}}}
+            """;
+        var tool = new ToolDefinition(new(new("jira"), new("select")), "", schema, [name], [name]);
+        var role = new RoleId("dev");
+        foreach (var value in new[] { "A", "ABC", "XY", "ab" })
+            Assert.Throws<ArgumentException>(() => new Grant(role, tool, [new(name, ["AB", value])]));
+        Assert.False(new Grant(role, tool, [new(name, ["AB"])]).Incompatible);
+    }
+
+    [Fact]
+    public async Task IncompatibleStoredGrantsStayClosedUntilExplicitlyRepairedAsync()
+    {
+        await using var jira = new SyntheticService("jira");
+        jira.ReadSchema = JsonSerializer.SerializeToElement(new
+        {
+            type = "object",
+            properties = new { project = new { type = "string" }, count = new { type = "integer" } },
+            required = new[] { "project", "count" }
+        });
+        await jira.StartAsync();
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        await host.Catalog.ConnectAsync(new(new("jira"), new(jira.Endpoint)), new(jira.Key), default);
+        host.Accounts.Create(new("reports"));
+        host.Admin.Assign(new(new("reports"), new("reporting"), new("CORE")), true);
+        using var admin = host.Client(host.OperatorToken);
+        var grant = new
+        {
+            role = "reporting", source = "jira", tool = "read",
+            rules = new[] { new { name = "count", values = new[] { "1" } } }
+        };
+        var revision = host.Admin.Read().Revision;
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsJsonAsync("/api/grant", grant)).StatusCode);
+        var edits = new[] { new { kind = "grant", enabled = true, grant } };
+        var draft = await admin.PostAsJsonAsync("/api/drafts", new { revision, edits });
+        Assert.Equal(HttpStatusCode.BadRequest, draft.StatusCode);
+        Assert.Equal(revision, host.Admin.Read().Revision);
+        var valid = grant with { rules = new[] { new { name = "count", values = Array.Empty<string>() } } };
+        (await admin.PostAsJsonAsync("/api/grant", valid)).EnsureSuccessStatusCode();
+        using (var connection = host.Resolve<IDatabase>().Open())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = """
+                UPDATE grants SET rules='[{"Name":"count","Values":["1"]}]' WHERE tool='read'
+                """;
+            Assert.Equal(1, command.ExecuteNonQuery());
+        }
+        var state = host.Admin.Read();
+        Assert.Empty(state.Effective(new("reports")));
+        Assert.True(Assert.Single(state.Grants).Incompatible);
+        var response = await admin.GetFromJsonAsync<DirectoryResponse>("/api/state");
+        Assert.True(Assert.Single(response!.Grants).Incompatible);
+        var read = response.Tools.Single(t => t.Tool == "read");
+        Assert.Equal("integer", read.Constraints.Single(f => f.Name == "count").Type);
+        (await admin.PostAsJsonAsync("/api/grant", valid)).EnsureSuccessStatusCode();
+        Assert.Single(host.Admin.Read().Effective(new("reports")));
+    }
 }

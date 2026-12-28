@@ -105,8 +105,12 @@ public sealed record PolicyEdit(
             {
                 Tools = state.Tools.Replace(tool, updated),
                 Grants = [.. state.Grants.Select(g => g.Tool.Id == tool.Id ?
-                    new Grant(g.Role, updated,
-                        g.Rules) { Expires = g.Expires, Origin = g.Origin, Version = g.Version } : g)]
+                    new Grant(g.Role, updated, g.Rules, fromStorage: true)
+                    {
+                        Expires = g.Expires,
+                        Origin = g.Origin,
+                        Version = g.Version
+                    } : g)]
             }, this with { Enabled = tool.Review });
         }
         var existing = state.Grants.SingleOrDefault(g =>

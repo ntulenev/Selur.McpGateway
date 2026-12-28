@@ -6,14 +6,15 @@ export function qualified(tool) {
 
 export function restrictions(grant) {
   return (
-    grant.rules
-      .map(
-        (rule) =>
-          rule.name +
-          " = " +
-          (rule.values.length ? JSON.stringify(rule.values) : "any scalar"),
-      )
-      .join(", ") || "No extra fields"
+    (grant.incompatible ? "Needs review · " : "") +
+      grant.rules
+        .map(
+          (rule) =>
+            rule.name +
+            " = " +
+            (rule.values.length ? JSON.stringify(rule.values) : "any scalar"),
+        )
+        .join(", ") || "No extra fields"
   );
 }
 
@@ -61,6 +62,7 @@ export function auditRows(entries, includes, outcome, sort) {
 export function matches(binding, policy, tools, now = Date.now()) {
   const definition = tools.find((t) => qualified(t) === qualified(policy));
   return (
+    !policy.incompatible &&
     binding.role === policy.role &&
     definition &&
     definition.supported !== false &&

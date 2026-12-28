@@ -54,14 +54,36 @@ public static class AdminMapper
         {
             MandatoryReview = tool.MandatoryReview,
             Supported = tool.Supported,
+            Constraints = Constraints(tool),
             Review = tool.Review,
             Projection = [.. tool.Projection.Select(f => f.Value)]
         };
+
+    private static FieldConstraintResponse[] Constraints(ToolDefinition tool)
+    {
+        if (!tool.Supported || tool.Parameters.IsEmpty)
+            return [];
+        using var document = JsonDocument.Parse(tool.Schema);
+        var properties = document.RootElement.GetProperty("properties");
+        return [.. properties.EnumerateObject().Select(field =>
+        {
+            var rule = field.Value;
+            return new FieldConstraintResponse(field.Name,
+                rule.GetProperty("type").GetString()!,
+                rule.TryGetProperty("enum", out var choices)
+                    ? [.. choices.EnumerateArray()
+                        .Where(item => item.ValueKind == JsonValueKind.String)
+                        .Select(item => item.GetString()!)] : null,
+                rule.TryGetProperty("minLength", out var min) ? min.GetInt32() : null,
+                rule.TryGetProperty("maxLength", out var max) ? max.GetInt32() : null);
+        })];
+    }
 
     private static PolicyContract GrantDetails(Grant grant) =>
         new(grant.Role.Value, grant.Tool.Id.Source.Value, grant.Tool.Id.Name.Value,
             [.. grant.Rules.Select(r => new RuleContract(r.Name.Value, [.. r.Values]))])
         {
+            Incompatible = grant.Incompatible,
             Expires = grant.Expires
         };
 
