@@ -530,3 +530,10 @@ namespaces. Regression coverage includes the previous storage representations.
 - New regression tests cover policy deadlines, review evidence, version conflicts, dispatch outcomes, catalog reconciliation, MCP and REST contracts, and OpenAPI import limits.
 - Windows and Linux CI publish unit and combined coverage reports and enforce the [coverage minimums](../README.md#test-coverage). The combined report includes the gateway host and persistence.
 - No database migration or configuration changes are required from 1.15.16. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
+
+## 1.15.18 · Unit coverage across all layers
+
+- The unit suite now exercises all six runtime assemblies. New tests cover policy revisions, catalog comparisons, stored data compatibility, authorization, Backoffice request handling, webhook delivery and transport validation.
+- Windows and Linux CI enforce [unit line minimums per assembly](../README.md#test-coverage), combined persistence line coverage and combined branch coverage. The unit report now includes the host and persistence. Compare individual assembly rates when reviewing older reports.
+- Host registration can be exercised independently of startup. SQL execution, migrations, live HTTP and recovery remain integration tests.
+- No database migration or configuration changes are required from 1.15.17. Replace the complete publish directory and follow the [upgrade checks](recovery.md#backoffice-verification-after-an-upgrade).
