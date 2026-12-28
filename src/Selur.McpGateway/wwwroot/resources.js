@@ -112,6 +112,29 @@ export function createResources({
     ];
   }
 
+  function rediscover(service) {
+    const control = button("Rediscover", async () => {
+      control.disabled = true;
+      control.textContent = "Discovering…";
+      try {
+        await editor.diff(service);
+      } catch (error) {
+        notify(error.message, true);
+      } finally {
+        control.disabled = false;
+        control.textContent = "Rediscover";
+      }
+    });
+    if (!service.disabled) return control;
+    control.disabled = true;
+    const wrapper = node("div");
+    wrapper.append(
+      control,
+      node("small", "Resume the service to rediscover tools."),
+    );
+    return wrapper;
+  }
+
   function services(state) {
     const rows = state.services.map((s) => [
       node("strong", s.source + (s.disabled ? " · Suspended" : "")),
@@ -124,19 +147,7 @@ export function createResources({
       group(
         s.importedFields
           ? button("Reimport", () => editor.importApi(state.revision, s))
-          : button("Rediscover", async (event) => {
-              const target = event.currentTarget;
-              target.disabled = true;
-              target.textContent = "Discovering…";
-              try {
-                await editor.diff(s);
-              } catch (error) {
-                notify(error.message, true);
-              } finally {
-                target.disabled = false;
-                target.textContent = "Rediscover";
-              }
-            }),
+          : rediscover(s),
         ...(!s.importedFields
           ? [
               button("Monitor", () =>

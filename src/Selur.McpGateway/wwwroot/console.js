@@ -120,6 +120,13 @@ export function createConsole(document, window) {
     return response.json();
   }
 
+  function selectPage(name) {
+    for (const link of document.querySelectorAll("nav a")) {
+      if (link.hash === "#" + name) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+  }
+
   async function load() {
     const current = ++generation;
     const name = page();
@@ -143,10 +150,7 @@ export function createConsole(document, window) {
           : directory(),
     ]);
     if (current !== generation) return;
-    for (const link of document.querySelectorAll("nav a")) {
-      if (link.hash === "#" + name) link.setAttribute("aria-current", "page");
-      else link.removeAttribute("aria-current");
-    }
+    selectPage(name);
     showCounts(counts);
     inspector.close();
     clock?.stop();
@@ -207,12 +211,19 @@ export function createConsole(document, window) {
   function refreshAccounts() {
     clock?.stop();
     work.replaceChildren(view.node("p", "Refreshing accounts…"));
-    if (navigationDeferred) return;
+    if (!navigationDeferred) loadPage();
+  }
+
+  function loadPage() {
     const refresh = load();
     const ticket = generation;
     refresh.catch((error) => {
       if (ticket !== generation) return;
-      work.replaceChildren(view.node("p", "Use Refresh to reload accounts."));
+      clock?.stop();
+      selectPage(page());
+      work.replaceChildren(
+        view.node("p", "Use Refresh to retry loading this page."),
+      );
       failure(error);
     });
   }
@@ -315,7 +326,7 @@ export function createConsole(document, window) {
       return;
     }
     editor.reset();
-    if (token && !workspace.hidden) load().catch(failure);
+    if (token && !workspace.hidden) loadPage();
   }
   window.addEventListener("hashchange", navigate);
   window.addEventListener("beforeunload", (event) => {

@@ -569,8 +569,22 @@ test("Back and Forward preserve a pending rotation and its one-time result", asy
   await page.goBack();
   await expect(page).toHaveURL(/#access$/);
   await expect(output).toHaveText(token);
+  await page.route(
+    "**/api/state",
+    (route) =>
+      route.fulfill({ status: 503, json: { detail: "Page unavailable." } }),
+    { times: 1 },
+  );
   await click("Done");
   await expect(output).toHaveCount(0);
+  await expect(page.locator("#notice")).toContainText("Page unavailable.");
+  await expect(page.locator("#work")).toContainText("Use Refresh");
+  await expect(page.locator("#work")).not.toContainText("Refreshing accounts");
+  await expect(page.locator("nav [aria-current]")).toHaveText("Access");
+  await page.locator("#reload").click();
+  await expect(
+    page.getByRole("heading", { name: "Access", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Access", exact: true }),
   ).toHaveAttribute("aria-current", "page");
@@ -578,4 +592,51 @@ test("Back and Forward preserve a pending rotation and its one-time result", asy
   await click("Manage");
   await page.goBack();
   await expect(dialog).toBeHidden();
+});
+
+test("catalog warnings reflect revoked grants and suspension disables rediscovery", async ({
+  operator,
+}) => {
+  const { page, click, nav, signIn, catalog } = operator;
+  await catalog();
+  await signIn();
+  await nav("Services");
+  const dialog = page.getByRole("dialog");
+  for (const [change, roles] of [
+    ["Description changed", []],
+    ["Schema changed", ["development"]],
+  ]) {
+    await page.route(
+      "**/api/services/jira/catalog",
+      (route) =>
+        route.fulfill({
+          json: {
+            revision: 1,
+            confirmation: "test",
+            examples: [],
+            changes: [{ tool: "jira__transition", change, roles }],
+          },
+        }),
+      { times: 1 },
+    );
+    await click("Rediscover");
+    await expect(dialog).toContainText(change);
+    if (roles.length) {
+      await expect(dialog).toContainText("Revokes development");
+      await expect(dialog).toContainText(
+        "revokes only the grants listed above",
+      );
+    } else await expect(dialog).toContainText("No grants will be revoked");
+    await click("Cancel");
+  }
+  await click("Manage");
+  await click("Confirm");
+  const rediscover = page.getByRole("button", { name: "Rediscover" });
+  await expect(rediscover).toBeDisabled();
+  await expect(
+    page.getByText("Resume the service to rediscover tools."),
+  ).toBeVisible();
+  await click("Manage");
+  await click("Confirm");
+  await expect(rediscover).toBeEnabled();
 });
