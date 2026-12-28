@@ -107,6 +107,8 @@ public sealed class PolicyJournalTests
         var editor = host.Resolve<IPolicyEditor>();
         var item = editor.History(new(Tool: "jira__read"))[0];
         var change = Assert.Single(item.Changes);
+        Assert.True(change.Before.TrustedText);
+        Assert.False(change.After.TrustedText);
         Assert.Empty(change.Before.Projection!.Value);
         Assert.Equal("result", Assert.Single(change.After.Projection!.Value).Value);
         Assert.False(change.SupportsReversal());

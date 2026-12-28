@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import { startCatalog } from "./mcp-fixture.js";
 import { directory } from "./guide-data.js";
@@ -460,4 +462,40 @@ test("duplicate suite fields stay visible for correction and leave the saved ver
   expect((await call("suites")).find((s) => s.name === original.name)).toEqual(
     original,
   );
+});
+
+test("REST approval history shows imported fields and labels missing legacy data", async ({
+  page,
+  request,
+}) => {
+  const call = api(request);
+  const source = "historyrest";
+  await call("openapi", {
+    source,
+    operation: "summary",
+    document: readFileSync("docs/examples/tracker.json", "utf8"),
+    parameter: "project",
+    endpoint: "http://127.0.0.1:58331",
+    fields: ["project", "openCount"],
+    key: randomUUID(),
+    revision: (await call("state")).revision,
+  });
+  await call("review", { source, tool: "summary", review: true });
+  const revision = (await call("state")).revision;
+  const entries = await call("policy-history?revision=" + revision);
+  const change = entries[0].changes[0];
+  expect(change.before.projection).toEqual(["openCount", "project"]);
+  expect(change.after.projection).toEqual(change.before.projection);
+  delete change.before.trustedText;
+  change.before.projection = [];
+  await page.route("**/api/policy-history?*", (route) =>
+    route.fulfill({ json: entries }),
+  );
+  await openAccess(page);
+  await page.getByRole("link", { name: "Operators", exact: true }).click();
+  await click(page, "Policy history");
+  const history = page.getByRole("dialog");
+  await expect(history).toContainText("Output · openCount, project");
+  await expect(history).toContainText("Output · Not recorded");
+  await expect(history).not.toContainText("Trusted text");
 });

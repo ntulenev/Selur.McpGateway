@@ -43,6 +43,7 @@ public sealed record PolicyPointResponse(
             item.Generation,
             item.Controls?.Value)
         {
+            TrustedText = item.TrustedText,
             Projection = item.Projection?.Select(field => field.Value).ToArray()
         };
     }
@@ -51,4 +52,9 @@ public sealed record PolicyPointResponse(
     /// Gets recorded output fields, or null when no projection was captured.
     /// </summary>
     public string[]? Projection { get; init; }
+
+    /// <summary>
+    /// Gets whether output uses trusted text, or null if the mode was not recorded.
+    /// </summary>
+    public bool? TrustedText { get; init; }
 }

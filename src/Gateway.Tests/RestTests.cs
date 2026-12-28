@@ -17,6 +17,32 @@ namespace Selur.McpGateway.Gateway.Tests;
 public sealed class RestTests
 {
     [Fact]
+    public async Task ApprovalHistoryRetainsImportedFieldsAcrossRestartAndReimportAsync()
+    {
+        await using var host = new GatewayHost();
+        await host.StartAsync();
+        var request = new ImportRequest(Fixture, "tracker", "http://127.0.0.1:58331", "summary",
+            "project", ["project", "openCount"], Guid.NewGuid().ToString("N"), host.Admin.Read().Revision);
+        using var op = host.Client(host.OperatorToken);
+        (await op.PostAsJsonAsync("/api/openapi", request)).EnsureSuccessStatusCode();
+        host.Admin.Review(new(new("tracker"), new("summary")), true);
+        var revision = host.Admin.Read().Revision;
+        await host.RestartAsync();
+        using var next = host.Client(host.OperatorToken);
+        var changed = request with { Fields = ["project"], Revision = revision };
+        (await next.PostAsJsonAsync("/api/openapi", changed)).EnsureSuccessStatusCode();
+        using var history = JsonDocument.Parse(await next.GetStringAsync("/api/policy-history?revision=" + revision));
+        var entry = history.RootElement[0].GetProperty("changes")[0];
+        Assert.True(entry.GetProperty("supportsReversal").GetBoolean());
+        foreach (var side in new[] { "before", "after" })
+        {
+            var point = entry.GetProperty(side).Deserialize<PolicyPointResponse>(JsonSerializerOptions.Web)!;
+            Assert.False(point.TrustedText);
+            Assert.Equal(new[] { "openCount", "project" }, point.Projection);
+        }
+    }
+
+    [Fact]
     public async Task MapsLocalSummaryAndDeniesSubstitutionBeforeHttpAsync()
     {
         var builder = WebApplication.CreateBuilder();
