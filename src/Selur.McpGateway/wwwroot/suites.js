@@ -3,11 +3,12 @@ export function createSuites({ show, field, fields, view, dialog, request }) {
   const { node, button } = view;
   return async function suites() {
     show("Policy tests", "Done", async () => {});
-    fields.append(node("p", "Loading test suites…"));
+    const pending = node("p", "Loading test suites…");
+    fields.append(pending);
     dialog.showModal();
     try {
       const rows = await request("suites");
-      if (!dialog.open) return;
+      if (!dialog.open || !pending.isConnected) return;
       const display = () => {
         show("Policy tests", "Done", async () => {});
         fields.append(
@@ -87,6 +88,7 @@ export function createSuites({ show, field, fields, view, dialog, request }) {
       }
       display();
     } catch (error) {
+      if (!dialog.open || !pending.isConnected) return;
       fields.replaceChildren(node("p", error.message, "error"));
     }
   };

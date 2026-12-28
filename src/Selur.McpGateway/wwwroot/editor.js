@@ -24,6 +24,7 @@ export function createEditor(document, view, send, copy, request) {
     if (submit.disabled) event.preventDefault();
   };
   dialog.onclose = () => {
+    if (dialog.open) return;
     fields.replaceChildren();
     form.onsubmit = null;
   };
