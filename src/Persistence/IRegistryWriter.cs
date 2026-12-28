@@ -45,7 +45,7 @@ public interface IRegistryWriter
         DirectPolicyWrite? direct = null);
 
     /// <summary>
-    /// Validates and records a quota or capacity change.
+    /// Records a changed limit or suspension flag after checking the revision.
     /// </summary>
     /// <param name="action">
     /// The recorded change type.
@@ -53,11 +53,11 @@ public interface IRegistryWriter
     /// <param name="id">
     /// The affected registration.
     /// </param>
-    /// <param name="limit">
-    /// The new bound or zero for no bound.
+    /// <param name="value">
+    /// The nonnegative integer stored for this registration setting.
     /// </param>
-    /// <param name="readLimit">
-    /// The store's query for the current limit by registration name.
+    /// <param name="query">
+    /// The store's query for the current value by registration name.
     /// </param>
     /// <param name="sql">
     /// The store's parameterized update.
@@ -65,11 +65,11 @@ public interface IRegistryWriter
     /// <param name="revision">
     /// The observed revision of the affected directory.
     /// </param>
-    void SetLimit(
+    void SetRegistrationValue(
         string action,
         string id,
-        int limit,
-        string readLimit,
+        int value,
+        string query,
         string sql,
         long? revision = null);
 }

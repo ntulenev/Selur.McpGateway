@@ -169,7 +169,7 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     public void Capacity(SourceId source, int limit, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(source);
-        _writer.SetLimit("Service capacity", source.Value, limit,
+        _writer.SetRegistrationValue("Service capacity", source.Value, limit,
             "SELECT capacity FROM services WHERE id=$p0",
             "UPDATE services SET capacity=$p0 WHERE id=$p1", revision);
     }
@@ -178,15 +178,10 @@ public sealed class CatalogStore : ICatalogStore, ISecretStore
     public void Disable(SourceId source, bool disabled, long? revision = null)
     {
         ArgumentNullException.ThrowIfNull(source);
-        _writer.Write(disabled ? "Suspend service" : "Resume service", source.Value, tx =>
-        {
-            tx.RequireRevision(revision);
-            if (tx.Execute("UPDATE services SET disabled=$p0 WHERE id=$p1",
-                disabled, source.Value) != 1)
-            {
-                throw new ConflictException("Unknown service.");
-            }
-        });
+        _writer.SetRegistrationValue(disabled ? "Suspend service" : "Resume service",
+            source.Value, Convert.ToInt32(disabled),
+            "SELECT disabled FROM services WHERE id=$p0",
+            "UPDATE services SET disabled=$p0 WHERE id=$p1", revision);
     }
 
     /// <inheritdoc/>
